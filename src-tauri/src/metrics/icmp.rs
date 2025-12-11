@@ -1,4 +1,3 @@
-
 /// ICMP pinger for network latency measurement
 #[allow(dead_code)]
 pub struct IcmpPinger {

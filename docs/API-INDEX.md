@@ -59,6 +59,17 @@ Navigation guide for StratumTest documentation. Use this index to find relevant 
   - Packet loss tracking
   - **PRD Section:** 3.2, 3.7
 
+### Server Assessment
+- [**25 - Server Assessment**](modules/25-server-assessment.md) (COMPLETE)
+  - Server processing time calculation (Stratum response - ICMP RTT)
+  - Protocol capability detection (Stratum V1 extensions, V2 sub-protocols)
+  - Server software identification
+  - Rating system (Excellent < 20ms, Good 20-50ms, Acceptable 50-100ms, Poor > 100ms)
+  - Integration with TestSession for dynamic capability observation
+  - Integration with TestReport for overall score weighting
+  - Jitter calculation (server processing time variability)
+  - **PRD Sections:** 3.7, 5.1
+
 ## Disconnection Handling & Reconnection (Iteration 4)
 
 ### Reconnection Logic
@@ -102,8 +113,8 @@ Navigation guide for StratumTest documentation. Use this index to find relevant 
 | 3.3 (Configuration) | 01-Core Models | 1 |
 | 3.5 (Report Generation) | 30-Report Generation | 6 |
 | 3.6 (Disconnection) | 01-Core Models, 21-Disconnection | 1, 4 |
-| 3.7 (Server Processing) | 01-Core Models, 20-Metrics | 1, 3 |
-| Section 5 (Data Model) | 01-Core Models | 1 |
+| 3.7 (Server Processing) | 25-Server Assessment, 20-Metrics | 3, 3 |
+| Section 5 (Data Model) | 01-Core Models, 25-Server Assessment | 1, 3 |
 | Section 6 (UI/UX) | 22-Dashboard, Tauri IPC | 1, 5 |
 
 ### By Iteration
@@ -126,14 +137,16 @@ src-tauri/src/
 ├── main.rs                 # Tauri entry point, IPC command definitions
 ├── lib.rs                  # Library root exports
 │
-├── models/                 # Iteration 1 (COMPLETE)
+├── models/                 # Iteration 1 (COMPLETE) + Iteration 3 (Server Assessment)
 │   ├── mod.rs             # Module exports & error types
 │   ├── config.rs          # ConnectionConfig, ProtocolVersion
 │   ├── session.rs         # TestSession, SessionStatus, CurrentMetrics
 │   ├── measurement.rs     # LatencyMeasurement
 │   ├── event.rs           # ConnectionEvent, EventType, DisconnectType, DisconnectStats
 │   ├── rating.rs          # Rating enum with threshold functions
-│   └── report.rs          # TestReport, ExportFormat
+│   ├── server.rs          # ServerAssessment, ProtocolCapabilities, StratumV1Capabilities, StratumV2Capabilities
+│   ├── report.rs          # TestReport, ExportFormat
+│   └── tests.rs           # Comprehensive unit tests (includes 64 server assessment tests)
 │
 ├── stratum/               # Iterations 2 & 7
 │   ├── mod.rs            # StratumClient trait, factory function
@@ -231,5 +244,5 @@ For bugs or missing documentation:
 
 ---
 
-**Last Updated:** Iteration 1 - Project Setup & Core Structures
-**Next Review:** After Iteration 2 (Stratum V1 Implementation)
+**Last Updated:** Iteration 3 - Server Assessment Implementation
+**Next Review:** After Iteration 4 (Disconnection & Reconnection Implementation)

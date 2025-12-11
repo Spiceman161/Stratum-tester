@@ -1,4 +1,3 @@
-
 /// Latency tracker for collecting and analyzing measurements
 #[allow(dead_code)]
 pub struct LatencyTracker {
