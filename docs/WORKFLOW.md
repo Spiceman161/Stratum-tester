@@ -1,8 +1,8 @@
-# MaxMini Development Workflow
+# StratumTest Development Workflow
 
 ## Обзор
 
-Этот документ описывает полный цикл разработки для проекта MaxMini - от планирования до коммита.
+Этот документ описывает полный цикл разработки для проекта StratumTest - от планирования до коммита.
 
 ## Философия разработки
 
@@ -21,7 +21,7 @@
 
 - **Leverage existing patterns** - использовать существующий код
 - **Extend before creating** - расширять, а не создавать новое
-- **Verify through reactivity** - проверять реактивность
+- **Verify through testing** - проверять через тесты
 - **Eliminate duplication** - устранять дублирование
 - **Reduce complexity** - уменьшать сложность
 
@@ -60,7 +60,7 @@
 │ 5. CODE REVIEW (code-reviewer agent)                       │
 │    - Input: PRD + TESTING-GUIDE.md + код + документация     │
 │    - Checks: функциональность, типизация, security          │
-│    - Runs: pytest, mypy, ruff                               │
+│    - Runs: cargo test, cargo clippy                         │
 │    - Output: Structured Report (Critical/Warning/OK)        │
 └────────────────────┬────────────────────────────────────────┘
                      ↓
@@ -101,7 +101,7 @@
 ## Этап 1: Planning Phase
 
 ### Входные данные
-- PRD (docs/PRD-MaxMini-2025-01-26_1.md)
+- PRD (docs/PRD.md)
 - Текущее состояние кодовой базы
 - optimization-principles.md
 
@@ -127,37 +127,38 @@
 ### Действия
 1. Писать код согласно PRD спецификации
 2. Следовать optimization-principles.md
-3. Использовать type hints (mypy-совместимые)
-4. Добавлять docstrings для публичных API
+3. Использовать Rust type system (Result<T, E>, Option<T>)
+4. Добавлять doc comments (///) для публичных API
 5. **ВАЖНО:** Отмечать каждую задачу как completed сразу после завершения
 
 ### ⚠️ КРИТИЧЕСКИ ВАЖНО: НЕ пишите тесты напрямую!
 
 **Главный агент НЕ ДОЛЖЕН создавать тестовые файлы:**
-- ❌ НЕ создавать файлы типа `test_*.py`, `*_test.py`
-- ❌ НЕ создавать manual test scripts (`test_db_manual.py`, `validate_*.py`)
-- ❌ НЕ создавать тесты в `backend/`, `frontend/` или любых других местах
+- ❌ НЕ создавать тесты в `src-tauri/src/*/tests.rs` напрямую
+- ❌ НЕ создавать integration tests в `tests/` напрямую
+- ❌ НЕ создавать manual test scripts
 - ✅ Вместо этого: завершить implementation и передать задачу test-builder агенту
 
 **Единственное исключение:**
-- Если нужен быстрый validation script для инфраструктуры (DB schema check, Docker connectivity)
-- Такие скрипты должны иметь четкое имя вида `validate_*.py` (не `test_*.py`)
-- И **всегда** должны быть заменены pytest тестами на этапе 3 (test-builder)
+- Если нужен быстрый validation script для проверки сборки
+- Такие скрипты должны быть документированы
+- И **всегда** должны быть заменены cargo tests на этапе 3 (test-builder)
 
 **Правильный workflow:**
 1. Implementation: написать код (без тестов)
 2. Передать test-builder: "Create tests for [module]"
-3. Test-builder создаст `tests/unit/` + `tests/integration/` + обновит `TESTING-GUIDE.md`
+3. Test-builder создаст unit + integration tests + обновит TESTING-GUIDE.md
 
 ### Качественные критерии
 - Полное соответствие PRD acceptance criteria
-- Type hints для всех функций/методов
-- Async/await где применимо
-- Docstrings в Google/NumPy стиле
+- Rust type system для всех функций/методов
+- Async/await где применимо (Tokio runtime)
+- Doc comments (///) в Rustdoc формате
 - Никаких hardcoded credentials
+- Proper error handling (Result, не unwrap в production)
 
 ### Выходные данные
-- Рабочий код в `backend/app/` или `frontend/src/`
+- Рабочий код в `src-tauri/src/`
 - Завершенный todo list
 
 ## Этап 3: Test Generation (test-builder agent)
@@ -177,22 +178,22 @@ PRD section: [relevant section number]
 ### Что агент сделает
 
 1. **Прочитает** PRD секцию для понимания acceptance criteria
-2. **Создаст** unit tests (tests/unit/) с мокированием зависимостей
-3. **Создаст** integration tests (tests/integration/) для полных флоу
+2. **Создаст** unit tests (в модулях или tests/) с мокированием зависимостей
+3. **Создаст** integration tests (tests/) для полных флоу
 4. **Обновит** `docs/TESTING-GUIDE.md` с coverage results
-5. **Предложит** команду для запуска: `cd backend && pytest tests/ --cov=app`
+5. **Предложит** команду для запуска: `cd src-tauri && cargo test`
 
 ### Критерии качества
 
-- Unit tests: 80%+ coverage
-- Integration tests: 100% critical paths
+- Unit tests: 70%+ coverage
+- Integration tests: 90%+ critical paths
 - Все PRD acceptance criteria покрыты тестами
 
 ### После завершения агента
 
 1. Просмотреть сгенерированные тесты
-2. Запустить локально: `cd backend && pytest tests/`
-3. Проверить coverage report
+2. Запустить локально: `cd src-tauri && cargo test`
+3. Проверить coverage report (tarpaulin)
 4. Зафиксировать тесты вместе с кодом
 
 ## Этап 4: Documentation (doc-writer agent)
@@ -214,8 +215,7 @@ PRD sections: [relevant sections]
 1. **Прочитает** `docs/API-INDEX.md` для определения следующего module number
 2. **Создаст** документацию в `docs/modules/XX-name.md` (one file = one concept)
 3. **Обновит** `docs/API-INDEX.md` с навигационными ссылками
-4. **Добавит** architecture docs если паттерн сложный (Lazy Cache, Three-Headed Dragon)
-5. **Использует** Context7 MCP для проверки актуальности документации третьих библиотек
+4. **Добавит** architecture docs если паттерн сложный
 
 ### LLM-оптимизация
 
@@ -227,7 +227,7 @@ PRD sections: [relevant sections]
 ### После завершения агента
 
 1. Проверить точность документации
-2. Протестировать code examples (они должны работать)
+2. Протестировать code examples (они должны компилироваться)
 3. Убедиться в правильной нумерации модулей
 4. **Проверить отсутствие артефактов:**
    - ❌ Никаких summary файлов в корне проекта
@@ -244,8 +244,8 @@ docs/modules/XX-module-name.md
 docs/API-INDEX.md (updated)
 
 # Неправильно:
-VKMAX_DOCUMENTATION_SUMMARY.md  # ❌ Не в корне!
-docs/modules/XX-SUMMARY.txt     # ❌ Не нужен!
+STRATUMTEST_DOCUMENTATION_SUMMARY.md  # ❌ Не в корне!
+docs/modules/XX-SUMMARY.txt           # ❌ Не нужен!
 ```
 
 **Инструменты агента:**
@@ -273,10 +273,10 @@ Documentation: [doc files]
 1. **Прочитает контекст** в строгом порядке: PRD → TESTING-GUIDE → modules → код → optimization-principles
 2. **Выполнит 5-dimensional review**:
    - **Functionality**: PRD compliance, acceptance criteria
-   - **Quality**: mypy, ruff, black checks
-   - **Security**: Encryption, JWT, SQL injection, rate limiting
-   - **Testing**: Coverage, test quality (запросит `pytest tests/`)
-   - **Architecture**: Three-Headed Dragon, Lazy Cache, async patterns
+   - **Quality**: cargo clippy, rustfmt checks
+   - **Security**: Credential handling, network safety, input validation
+   - **Testing**: Coverage, test quality (запросит `cargo test`)
+   - **Architecture**: Tauri patterns, async patterns, module organization
 3. **Создаст structured report** с Critical/Warning/Recommendation секциями
 4. **Даст вердикт**: APPROVED / APPROVED WITH WARNINGS / BLOCKED
 
@@ -313,7 +313,7 @@ Documentation: [doc files]
 ### Критерии завершения
 - Все критические issues resolved
 - Все тесты проходят
-- mypy/ruff/black clean
+- cargo clippy/rustfmt clean
 
 ## Этап 6b: User Decides (warnings)
 
@@ -355,22 +355,25 @@ Documentation: [doc files]
 
 ### Типы валидации
 
-#### Infrastructure (DB, Docker)
+#### Build & Run
 ```bash
-docker compose up -d db
-docker compose exec db psql -U maxmini -d maxmini -c "\dt"
+cd src-tauri
+cargo build --release
+cargo run
 ```
 
-#### API Endpoints
+#### Tests
 ```bash
-curl -X POST http://localhost:8000/api/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"initData": "..."}'
+cargo test
+cargo test --release
 ```
 
-#### Business Logic
-- Повторный code-reviewer с фокусом на integration
-- Или manual testing инструкции
+#### Manual Testing
+- Запустить приложение
+- Подключиться к реальному пулу
+- Проверить metrics в реальном времени
+- Сгенерировать отчет
+- Экспортировать в PDF/PNG/HTML
 
 ### Критерии прохождения
 - Manual tests pass ИЛИ
@@ -402,42 +405,16 @@ Co-Authored-By: Claude <noreply@anthropic.com>
    ```bash
    git add .
    git commit -m "..."
+   git push
    ```
-
-## MCP Servers
-
-### Context7 MCP (Подключен)
-
-**Назначение:** Доступ к актуальной, version-specific документации библиотек
-
-**Автоматическое использование:**
-- Always use Context7 when you need code generation, setup/configuration steps, or library/API documentation
-- Automatically resolve library ID and get docs without user explicitly asking
-- This ensures up-to-date information for FastAPI, SQLAlchemy, Aiogram, Vue 3, Pinia, Vite
-
-**Примеры автоматического применения:**
-- При написании FastAPI кода → Context7 проверяет актуальный синтаксис
-- При работе с SQLAlchemy async → Context7 получает latest best practices
-- При интеграции Aiogram → Context7 проверяет актуальные API методы
-
-### Дополнительные MCP (опционально)
-
-#### postgres-mcp-server (MEDIUM priority)
-- **Назначение:** Read-only PostgreSQL inspection
-- **Use case:** Verify migrations, debug schema
-- **Install:** `pip install postgres-mcp-server`
-
-#### GitHub MCP (LOW priority, Phase 2+)
-- **Назначение:** Issues, PRs, CI/CD automation
-- **Use case:** Workflow automation
 
 ## Quality Gates
 
 Перед коммитом должны быть выполнены:
 
-- [x] Тесты проходят
-- [x] Type checking passes (mypy)
-- [x] Linting passes (ruff, black)
+- [x] Тесты проходят (cargo test)
+- [x] Clippy passes (cargo clippy)
+- [x] Formatting passes (cargo fmt)
 - [x] Security review complete
 - [x] Coverage targets met
 - [x] Manual validation done
@@ -445,60 +422,81 @@ Co-Authored-By: Claude <noreply@anthropic.com>
 
 ## Iteration Plan (Phase 1 - MVP)
 
-### Iteration 1: Database Foundation (~3-4 часа)
-- Config + Encryption + DB Setup
-- Все 5 моделей
-- Alembic миграция
-- Валидация: schema в PostgreSQL
+### Iteration 1: Project Setup & Core Structures (~2-3 часа)
+- Tauri project initialization
+- Basic UI structure (HTML/CSS/JS)
+- Rust data models (ConnectionConfig, TestSession, etc.)
+- Валидация: проект компилируется и запускается
 
-### Iteration 2: FastAPI Core + Auth (~3-4 часа)
-- FastAPI app
-- JWT + Telegram initData
-- Auth endpoints (3 шт)
-- Валидация: curl тесты
+### Iteration 2: Stratum V1 Client (~3-4 часа)
+- TCP connection to pool
+- JSON-RPC implementation (subscribe, authorize)
+- Receive mining.notify
+- Валидация: успешное подключение к реальному пулу
 
-### Iteration 3: MAX Integration (~3-4 часа)
-- vkmax wrapper
-- MaxClient Manager (3 режима)
-- Валидация: реальная auth в MAX
+### Iteration 3: Metrics Collection (~3-4 часа)
+- ICMP ping implementation
+- Stratum latency measurement
+- Metrics aggregation (min/avg/max/jitter)
+- Валидация: точные измерения latency
 
-### Iteration 4: Chats API (~4-5 часов)
-- GET /api/chats
-- GET /api/chats/{id}/messages (Lazy Cache)
-- WebSocket
-- Валидация: API тесты
+### Iteration 4: Real-time Dashboard (~4-5 часов)
+- Frontend display of metrics
+- Live graph (Chart.js)
+- Connection status indicators
+- Валидация: UI обновляется в реальном времени
+
+### Iteration 5: Disconnection Classification (~3-4 часа)
+- Classification logic
+- Network Error vs Pool Idle vs Pool Requested
+- Auto-reconnect
+- Валидация: корректная классификация
+
+### Iteration 6: Report Generation (~4-5 часов)
+- Report structure
+- Color-coded ratings
+- Export to PDF/PNG/HTML
+- Валидация: красивые отчеты экспортируются
+
+### Iteration 7: Stratum V2 Support (~4-5 часов)
+- Binary protocol implementation
+- Noise Protocol encryption
+- V2 testing
+- Валидация: работа с V2 пулами
 
 ## Troubleshooting
 
 ### Проблема: Тесты не проходят
 ```bash
-cd backend
-pytest tests/ -v  # Verbose для деталей
-pytest tests/ --lf  # Last failed
+cd src-tauri
+cargo test -- --nocapture  # Verbose для деталей
+cargo test --test specific_test  # Specific test
 ```
 
-### Проблема: mypy errors
+### Проблема: Clippy errors
 ```bash
-mypy app/ --show-error-codes
-# Добавить type hints или type: ignore с комментарием
+cargo clippy -- -D warnings
+# Исправить все warnings или добавить #[allow(clippy::...)] с комментарием
 ```
 
-### Проблема: Docker не стартует
+### Проблема: Проект не компилируется
 ```bash
-docker compose logs backend
-docker compose logs db
+cargo clean
+cargo build
+cargo check
 ```
 
-### Проблема: Migration conflicts
+### Проблема: Tauri не стартует
 ```bash
-alembic downgrade -1
-alembic upgrade head
+cd src-tauri
+cargo tauri dev  # Development mode
+# Проверить логи в консоли
 ```
 
 ## References
 
-- [PRD](docs/PRD-MaxMini-2025-01-26_1.md) - Product requirements
-- [CLAUDE.md](CLAUDE.md) - Project guidance
-- [optimization-principles.md](docs/optimization-principles.md) - Code quality standards
-- [TESTING-GUIDE.md](docs/TESTING-GUIDE.md) - Test results
-- [API-INDEX.md](docs/API-INDEX.md) - Documentation entry point
+- [PRD](PRD.md) - Product requirements
+- [CLAUDE.md](../CLAUDE.md) - Project guidance
+- [optimization-principles.md](optimization-principles.md) - Code quality standards
+- [TESTING-GUIDE.md](TESTING-GUIDE.md) - Test results
+- [API-INDEX.md](API-INDEX.md) - Documentation entry point
