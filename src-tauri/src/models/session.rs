@@ -1,0 +1,347 @@
+/// Test session state and management
+///
+/// Based on PRD Section 5.1
+use super::*;
+
+/// Test session state
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TestSession {
+    /// Unique session identifier
+    pub id: Uuid,
+
+    /// Configuration for this test
+    pub config: ConnectionConfig,
+
+    /// Session start time
+    pub start_time: DateTime<Utc>,
+
+    /// Session end time (None if still running)
+    pub end_time: Option<DateTime<Utc>>,
+
+    /// Current session status
+    pub status: SessionStatus,
+
+    /// All latency measurements
+    #[serde(skip)]
+    pub measurements: Vec<LatencyMeasurement>,
+
+    /// All connection events
+    #[serde(skip)]
+    pub events: Vec<ConnectionEvent>,
+
+    /// Last job ID received
+    pub last_job_id: Option<String>,
+
+    /// Time of last mining.notify
+    pub last_job_time: Option<DateTime<Utc>>,
+
+    /// Number of jobs received
+    pub jobs_received: u32,
+}
+
+impl TestSession {
+    /// Create new test session
+    pub fn new(config: ConnectionConfig) -> Self {
+        Self {
+            id: Uuid::new_v4(),
+            config,
+            start_time: Utc::now(),
+            end_time: None,
+            status: SessionStatus::Running,
+            measurements: Vec::new(),
+            events: Vec::new(),
+            last_job_id: None,
+            last_job_time: None,
+            jobs_received: 0,
+        }
+    }
+
+    /// Stop the session
+    pub fn stop(&mut self) {
+        self.end_time = Some(Utc::now());
+        self.status = SessionStatus::Stopped;
+    }
+
+    /// Mark session as completed
+    #[allow(dead_code)]
+    pub fn complete(&mut self) {
+        self.end_time = Some(Utc::now());
+        self.status = SessionStatus::Completed;
+    }
+
+    /// Mark session as failed
+    #[allow(dead_code)]
+    pub fn fail(&mut self, reason: String) {
+        self.end_time = Some(Utc::now());
+        self.status = SessionStatus::Failed(reason);
+    }
+
+    /// Add a measurement
+    #[allow(dead_code)]
+    pub fn add_measurement(&mut self, measurement: LatencyMeasurement) {
+        self.measurements.push(measurement);
+    }
+
+    /// Add an event
+    #[allow(dead_code)]
+    pub fn add_event(&mut self, event: ConnectionEvent) {
+        self.events.push(event);
+    }
+
+    /// Record a job received
+    #[allow(dead_code)]
+    pub fn record_job(&mut self, job_id: String) {
+        self.last_job_id = Some(job_id);
+        self.last_job_time = Some(Utc::now());
+        self.jobs_received += 1;
+    }
+
+    /// Get current metrics for dashboard display
+    pub fn get_current_metrics(&self) -> CurrentMetrics {
+        let latest_measurement = self.measurements.last();
+
+        let (icmp_current, stratum_current, connection_active) = latest_measurement
+            .map(|m| (m.icmp_ping_ms, m.stratum_latency_ms, m.connection_active))
+            .unwrap_or((None, None, false));
+
+        let elapsed = Utc::now() - self.start_time;
+        let remaining = if let SessionStatus::Running = self.status {
+            let total = Duration::seconds(self.config.test_duration_secs as i64);
+            Some((total - elapsed).num_seconds().max(0) as u64)
+        } else {
+            None
+        };
+
+        CurrentMetrics {
+            session_id: self.id.to_string(),
+            status: self.status.clone(),
+            elapsed_secs: elapsed.num_seconds() as u64,
+            remaining_secs: remaining,
+            icmp_current_ms: icmp_current,
+            stratum_current_ms: stratum_current,
+            connection_active,
+            jobs_received: self.jobs_received,
+            total_disconnects: self.count_disconnects(),
+        }
+    }
+
+    /// Count total disconnections
+    fn count_disconnects(&self) -> u32 {
+        self.events
+            .iter()
+            .filter(|e| matches!(e.event_type, EventType::Disconnected { .. }))
+            .count() as u32
+    }
+
+    /// Generate full test report
+    pub fn generate_report(&self) -> ModelResult<TestReport> {
+        if self.measurements.is_empty() {
+            return Err(ModelError::InsufficientData);
+        }
+
+        // Calculate latency statistics
+        let icmp_stats = self.calculate_icmp_stats();
+        let stratum_stats = self.calculate_stratum_stats();
+        let jitter = self.calculate_jitter();
+        let packet_loss = self.calculate_packet_loss();
+        let uptime = self.calculate_uptime();
+
+        // Analyze disconnections
+        let disconnect_stats = self.analyze_disconnects();
+
+        // Calculate ratings
+        let network_rating = Rating::from_latency(icmp_stats.avg);
+        let stability_rating = Rating::from_uptime(uptime);
+
+        // Overall score (weighted average)
+        let overall_score =
+            self.calculate_overall_score(&network_rating, &stability_rating, packet_loss, jitter);
+
+        Ok(TestReport {
+            session_id: self.id,
+            config: self.config.clone(),
+            start_time: self.start_time,
+            end_time: self.end_time.unwrap_or_else(Utc::now),
+            icmp_min_ms: icmp_stats.min,
+            icmp_avg_ms: icmp_stats.avg,
+            icmp_max_ms: icmp_stats.max,
+            stratum_min_ms: stratum_stats.min,
+            stratum_avg_ms: stratum_stats.avg,
+            stratum_max_ms: stratum_stats.max,
+            jitter_ms: jitter,
+            packet_loss_percent: packet_loss,
+            uptime_percent: uptime,
+            total_jobs_received: self.jobs_received,
+            disconnect_stats,
+            network_rating,
+            stability_rating,
+            overall_rating: Rating::from_score(overall_score),
+            overall_score,
+        })
+    }
+
+    fn calculate_icmp_stats(&self) -> LatencyStats {
+        let values: Vec<f64> = self
+            .measurements
+            .iter()
+            .filter_map(|m| m.icmp_ping_ms)
+            .collect();
+
+        calculate_stats(&values)
+    }
+
+    fn calculate_stratum_stats(&self) -> LatencyStats {
+        let values: Vec<f64> = self
+            .measurements
+            .iter()
+            .filter_map(|m| m.stratum_latency_ms)
+            .collect();
+
+        calculate_stats(&values)
+    }
+
+    fn calculate_jitter(&self) -> f64 {
+        let values: Vec<f64> = self
+            .measurements
+            .iter()
+            .filter_map(|m| m.icmp_ping_ms)
+            .collect();
+
+        if values.len() < 2 {
+            return 0.0;
+        }
+
+        let mean = values.iter().sum::<f64>() / values.len() as f64;
+        let variance = values.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / values.len() as f64;
+        variance.sqrt()
+    }
+
+    fn calculate_packet_loss(&self) -> f64 {
+        let total = self.measurements.len();
+        if total == 0 {
+            return 0.0;
+        }
+
+        let lost = self
+            .measurements
+            .iter()
+            .filter(|m| m.icmp_ping_ms.is_none())
+            .count();
+
+        (lost as f64 / total as f64) * 100.0
+    }
+
+    fn calculate_uptime(&self) -> f64 {
+        let total_duration =
+            (self.end_time.unwrap_or_else(Utc::now) - self.start_time).num_seconds() as f64;
+
+        if total_duration == 0.0 {
+            return 100.0;
+        }
+
+        let connected_measurements = self
+            .measurements
+            .iter()
+            .filter(|m| m.connection_active)
+            .count() as f64;
+
+        let total_measurements = self.measurements.len() as f64;
+
+        if total_measurements == 0.0 {
+            return 0.0;
+        }
+
+        (connected_measurements / total_measurements) * 100.0
+    }
+
+    fn analyze_disconnects(&self) -> DisconnectStats {
+        let mut stats = DisconnectStats::default();
+
+        for event in &self.events {
+            if let EventType::Disconnected { classification } = &event.event_type {
+                stats.total += 1;
+                match classification {
+                    DisconnectType::NetworkError { .. } => stats.network_errors += 1,
+                    DisconnectType::PoolIdleTimeout { .. } => stats.pool_idle_timeouts += 1,
+                    DisconnectType::PoolRequested { .. } => stats.pool_requested += 1,
+                    DisconnectType::Unknown => stats.network_errors += 1,
+                }
+            }
+        }
+
+        stats
+    }
+
+    fn calculate_overall_score(
+        &self,
+        network_rating: &Rating,
+        stability_rating: &Rating,
+        packet_loss: f64,
+        jitter: f64,
+    ) -> u8 {
+        let network_score = network_rating.to_score();
+        let stability_score = stability_rating.to_score();
+        let packet_loss_score = Rating::from_packet_loss(packet_loss).to_score();
+        let jitter_score = Rating::from_jitter(jitter).to_score();
+
+        // Weighted average: network 40%, stability 30%, packet loss 20%, jitter 10%
+        let weighted = (network_score as f64 * 0.4)
+            + (stability_score as f64 * 0.3)
+            + (packet_loss_score as f64 * 0.2)
+            + (jitter_score as f64 * 0.1);
+
+        weighted.round() as u8
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+struct LatencyStats {
+    min: f64,
+    avg: f64,
+    max: f64,
+}
+
+fn calculate_stats(values: &[f64]) -> LatencyStats {
+    if values.is_empty() {
+        return LatencyStats {
+            min: 0.0,
+            avg: 0.0,
+            max: 0.0,
+        };
+    }
+
+    let min = values.iter().copied().fold(f64::INFINITY, f64::min);
+    let max = values.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let avg = values.iter().sum::<f64>() / values.len() as f64;
+
+    LatencyStats { min, avg, max }
+}
+
+/// Current session status
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub enum SessionStatus {
+    /// Test is currently running
+    Running,
+    /// Test completed successfully
+    Completed,
+    /// Test was stopped by user
+    Stopped,
+    /// Test failed with error
+    Failed(String),
+}
+
+/// Current metrics for real-time dashboard display
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CurrentMetrics {
+    pub session_id: String,
+    pub status: SessionStatus,
+    pub elapsed_secs: u64,
+    pub remaining_secs: Option<u64>,
+    pub icmp_current_ms: Option<f64>,
+    pub stratum_current_ms: Option<f64>,
+    pub connection_active: bool,
+    pub jobs_received: u32,
+    pub total_disconnects: u32,
+}
