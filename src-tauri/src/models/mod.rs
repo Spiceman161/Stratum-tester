@@ -15,6 +15,7 @@ pub use event::*;
 pub use measurement::*;
 pub use rating::*;
 pub use report::*;
+pub use server::*;
 pub use session::*;
 
 mod config;
@@ -22,6 +23,7 @@ mod event;
 mod measurement;
 mod rating;
 mod report;
+mod server;
 mod session;
 
 /// Standard error type for model validation and operations

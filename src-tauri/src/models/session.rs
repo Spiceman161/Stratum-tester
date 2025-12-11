@@ -38,11 +38,28 @@ pub struct TestSession {
 
     /// Number of jobs received
     pub jobs_received: u32,
+
+    /// Detected protocol capabilities (updated during session)
+    #[serde(skip)]
+    pub capabilities: ProtocolCapabilities,
+
+    /// Detected server software
+    pub server_software: Option<String>,
 }
 
 impl TestSession {
     /// Create new test session
     pub fn new(config: ConnectionConfig) -> Self {
+        // Initialize capabilities based on protocol version
+        let capabilities = match config.protocol {
+            ProtocolVersion::StratumV1 => {
+                ProtocolCapabilities::V1(StratumV1Capabilities::default())
+            }
+            ProtocolVersion::StratumV2 => {
+                ProtocolCapabilities::V2(StratumV2Capabilities::default())
+            }
+        };
+
         Self {
             id: Uuid::new_v4(),
             config,
@@ -54,6 +71,8 @@ impl TestSession {
             last_job_id: None,
             last_job_time: None,
             jobs_received: 0,
+            capabilities,
+            server_software: None,
         }
     }
 
@@ -95,6 +114,20 @@ impl TestSession {
         self.last_job_id = Some(job_id);
         self.last_job_time = Some(Utc::now());
         self.jobs_received += 1;
+    }
+
+    /// Observe a Stratum message to update capabilities
+    #[allow(dead_code)]
+    pub fn observe_stratum_message(&mut self, method: &str) {
+        if let ProtocolCapabilities::V1(ref mut caps) = self.capabilities {
+            caps.observe_message(method);
+        }
+    }
+
+    /// Set detected server software
+    #[allow(dead_code)]
+    pub fn set_server_software(&mut self, software: String) {
+        self.server_software = Some(software);
     }
 
     /// Get current metrics for dashboard display
@@ -150,13 +183,21 @@ impl TestSession {
         // Analyze disconnections
         let disconnect_stats = self.analyze_disconnects();
 
+        // Generate server assessment (PRD Section 3.7)
+        let server_assessment = self.generate_server_assessment();
+
         // Calculate ratings
         let network_rating = Rating::from_latency(icmp_stats.avg);
         let stability_rating = Rating::from_uptime(uptime);
 
-        // Overall score (weighted average)
-        let overall_score =
-            self.calculate_overall_score(&network_rating, &stability_rating, packet_loss, jitter);
+        // Overall score (weighted average, including server rating if available)
+        let overall_score = self.calculate_overall_score(
+            &network_rating,
+            &stability_rating,
+            packet_loss,
+            jitter,
+            server_assessment.as_ref(),
+        );
 
         Ok(TestReport {
             session_id: self.id,
@@ -174,6 +215,7 @@ impl TestSession {
             uptime_percent: uptime,
             total_jobs_received: self.jobs_received,
             disconnect_stats,
+            server_assessment,
             network_rating,
             stability_rating,
             overall_rating: Rating::from_score(overall_score),
@@ -273,25 +315,71 @@ impl TestSession {
         stats
     }
 
+    /// Generate server assessment from measurements
+    ///
+    /// Based on PRD Section 3.7
+    fn generate_server_assessment(&self) -> Option<ServerAssessment> {
+        // Extract ICMP and Stratum measurements
+        let icmp_values: Vec<f64> = self
+            .measurements
+            .iter()
+            .filter_map(|m| m.icmp_ping_ms)
+            .collect();
+
+        let stratum_values: Vec<f64> = self
+            .measurements
+            .iter()
+            .filter_map(|m| m.stratum_latency_ms)
+            .collect();
+
+        // Need both ICMP and Stratum data
+        if icmp_values.is_empty() || stratum_values.is_empty() {
+            return None;
+        }
+
+        Some(ServerAssessment::from_measurements(
+            self.config.protocol,
+            &icmp_values,
+            &stratum_values,
+            self.capabilities.clone(),
+            self.server_software.clone(),
+        ))
+    }
+
     fn calculate_overall_score(
         &self,
         network_rating: &Rating,
         stability_rating: &Rating,
         packet_loss: f64,
         jitter: f64,
+        server_assessment: Option<&ServerAssessment>,
     ) -> u8 {
         let network_score = network_rating.to_score();
         let stability_score = stability_rating.to_score();
         let packet_loss_score = Rating::from_packet_loss(packet_loss).to_score();
         let jitter_score = Rating::from_jitter(jitter).to_score();
 
-        // Weighted average: network 40%, stability 30%, packet loss 20%, jitter 10%
-        let weighted = (network_score as f64 * 0.4)
-            + (stability_score as f64 * 0.3)
-            + (packet_loss_score as f64 * 0.2)
-            + (jitter_score as f64 * 0.1);
+        // If server assessment available, include it in overall score
+        if let Some(assessment) = server_assessment {
+            let server_score = assessment.server_processing_rating.to_score();
 
-        weighted.round() as u8
+            // Weighted average with server: network 30%, stability 25%, server 20%, packet loss 15%, jitter 10%
+            let weighted = (network_score as f64 * 0.30)
+                + (stability_score as f64 * 0.25)
+                + (server_score as f64 * 0.20)
+                + (packet_loss_score as f64 * 0.15)
+                + (jitter_score as f64 * 0.10);
+
+            weighted.round() as u8
+        } else {
+            // Weighted average without server: network 40%, stability 30%, packet loss 20%, jitter 10%
+            let weighted = (network_score as f64 * 0.40)
+                + (stability_score as f64 * 0.30)
+                + (packet_loss_score as f64 * 0.20)
+                + (jitter_score as f64 * 0.10);
+
+            weighted.round() as u8
+        }
     }
 }
 

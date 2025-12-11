@@ -1197,3 +1197,786 @@ mod uptime_tests {
         assert_eq!(report.uptime_percent, 0.0);
     }
 }
+
+// ============================================================================
+// SERVER ASSESSMENT TESTS (PRD Section 3.7)
+// ============================================================================
+
+mod server_assessment_tests {
+    use super::*;
+
+    // ========================================================================
+    // Server Processing Time Calculation Tests
+    // ========================================================================
+
+    #[test]
+    fn test_server_processing_time_basic_calculation() {
+        // Formula: Server Processing Time = Stratum Response Time - ICMP RTT
+        // Example: 78ms - 45ms = 33ms
+        let icmp_measurements = vec![45.0];
+        let stratum_measurements = vec![78.0];
+        let capabilities = ProtocolCapabilities::V1(StratumV1Capabilities::default());
+
+        let assessment = ServerAssessment::from_measurements(
+            ProtocolVersion::StratumV1,
+            &icmp_measurements,
+            &stratum_measurements,
+            capabilities,
+            None,
+        );
+
+        assert_eq!(assessment.server_processing_avg_ms, 33.0);
+    }
+
+    #[test]
+    fn test_server_processing_time_multiple_measurements() {
+        // Multiple measurements should calculate min/avg/max/jitter
+        let icmp_measurements = vec![40.0, 45.0, 50.0];
+        let stratum_measurements = vec![70.0, 80.0, 90.0];
+        let capabilities = ProtocolCapabilities::V1(StratumV1Capabilities::default());
+
+        let assessment = ServerAssessment::from_measurements(
+            ProtocolVersion::StratumV1,
+            &icmp_measurements,
+            &stratum_measurements,
+            capabilities,
+            None,
+        );
+
+        // Processing times: [30, 35, 40]
+        assert_eq!(assessment.server_processing_min_ms, 30.0);
+        assert_eq!(assessment.server_processing_max_ms, 40.0);
+        assert_eq!(assessment.server_processing_avg_ms, 35.0);
+        // Jitter (std dev): sqrt(((30-35)^2 + (35-35)^2 + (40-35)^2) / 3)
+        // = sqrt((25 + 0 + 25) / 3) = sqrt(16.666...) ≈ 4.08
+        assert!((assessment.server_processing_jitter_ms - 4.08).abs() < 0.1);
+    }
+
+    #[test]
+    fn test_server_processing_time_empty_measurements() {
+        // Empty measurements should return zeros
+        let icmp_measurements: Vec<f64> = vec![];
+        let stratum_measurements: Vec<f64> = vec![];
+        let capabilities = ProtocolCapabilities::V1(StratumV1Capabilities::default());
+
+        let assessment = ServerAssessment::from_measurements(
+            ProtocolVersion::StratumV1,
+            &icmp_measurements,
+            &stratum_measurements,
+            capabilities,
+            None,
+        );
+
+        assert_eq!(assessment.server_processing_min_ms, 0.0);
+        assert_eq!(assessment.server_processing_avg_ms, 0.0);
+        assert_eq!(assessment.server_processing_max_ms, 0.0);
+        assert_eq!(assessment.server_processing_jitter_ms, 0.0);
+    }
+
+    #[test]
+    fn test_server_processing_time_mismatched_lengths() {
+        // When arrays have different lengths, only common indices are used
+        let icmp_measurements = vec![40.0, 45.0];
+        let stratum_measurements = vec![70.0, 80.0, 90.0, 100.0];
+        let capabilities = ProtocolCapabilities::V1(StratumV1Capabilities::default());
+
+        let assessment = ServerAssessment::from_measurements(
+            ProtocolVersion::StratumV1,
+            &icmp_measurements,
+            &stratum_measurements,
+            capabilities,
+            None,
+        );
+
+        // Should only calculate for indices 0 and 1: [30, 35]
+        assert_eq!(assessment.server_processing_min_ms, 30.0);
+        assert_eq!(assessment.server_processing_max_ms, 35.0);
+        assert_eq!(assessment.server_processing_avg_ms, 32.5);
+    }
+
+    #[test]
+    fn test_server_processing_time_stratum_less_than_icmp() {
+        // If stratum < icmp, that measurement is skipped
+        let icmp_measurements = vec![50.0, 45.0, 40.0];
+        let stratum_measurements = vec![40.0, 80.0, 90.0]; // First is skipped: 40 < 50
+        let capabilities = ProtocolCapabilities::V1(StratumV1Capabilities::default());
+
+        let assessment = ServerAssessment::from_measurements(
+            ProtocolVersion::StratumV1,
+            &icmp_measurements,
+            &stratum_measurements,
+            capabilities,
+            None,
+        );
+
+        // Only [35, 50] are valid (second and third)
+        assert_eq!(assessment.server_processing_min_ms, 35.0);
+        assert_eq!(assessment.server_processing_max_ms, 50.0);
+        assert_eq!(assessment.server_processing_avg_ms, 42.5);
+    }
+
+    #[test]
+    fn test_server_processing_time_zero_icmp() {
+        // Zero ICMP values should be skipped
+        let icmp_measurements = vec![0.0, 45.0, 50.0];
+        let stratum_measurements = vec![80.0, 80.0, 90.0];
+        let capabilities = ProtocolCapabilities::V1(StratumV1Capabilities::default());
+
+        let assessment = ServerAssessment::from_measurements(
+            ProtocolVersion::StratumV1,
+            &icmp_measurements,
+            &stratum_measurements,
+            capabilities,
+            None,
+        );
+
+        // Only [35, 40] are valid (skipping first)
+        assert_eq!(assessment.server_processing_min_ms, 35.0);
+        assert_eq!(assessment.server_processing_max_ms, 40.0);
+        assert_eq!(assessment.server_processing_avg_ms, 37.5);
+    }
+
+    // ========================================================================
+    // Server Processing Time Rating Tests
+    // ========================================================================
+
+    #[test]
+    fn test_server_processing_rating_excellent() {
+        // < 20ms = Excellent
+        let icmp_measurements = vec![45.0];
+        let stratum_measurements = vec![60.0]; // 15ms processing
+        let capabilities = ProtocolCapabilities::V1(StratumV1Capabilities::default());
+
+        let assessment = ServerAssessment::from_measurements(
+            ProtocolVersion::StratumV1,
+            &icmp_measurements,
+            &stratum_measurements,
+            capabilities,
+            None,
+        );
+
+        assert_eq!(assessment.server_processing_rating, Rating::Excellent);
+    }
+
+    #[test]
+    fn test_server_processing_rating_good() {
+        // 20-50ms = Good
+        let icmp_measurements = vec![45.0];
+        let stratum_measurements = vec![75.0]; // 30ms processing
+        let capabilities = ProtocolCapabilities::V1(StratumV1Capabilities::default());
+
+        let assessment = ServerAssessment::from_measurements(
+            ProtocolVersion::StratumV1,
+            &icmp_measurements,
+            &stratum_measurements,
+            capabilities,
+            None,
+        );
+
+        assert_eq!(assessment.server_processing_rating, Rating::Good);
+    }
+
+    #[test]
+    fn test_server_processing_rating_acceptable() {
+        // 50-100ms = Acceptable
+        let icmp_measurements = vec![45.0];
+        let stratum_measurements = vec![120.0]; // 75ms processing
+        let capabilities = ProtocolCapabilities::V1(StratumV1Capabilities::default());
+
+        let assessment = ServerAssessment::from_measurements(
+            ProtocolVersion::StratumV1,
+            &icmp_measurements,
+            &stratum_measurements,
+            capabilities,
+            None,
+        );
+
+        assert_eq!(assessment.server_processing_rating, Rating::Acceptable);
+    }
+
+    #[test]
+    fn test_server_processing_rating_poor() {
+        // > 100ms = Poor
+        let icmp_measurements = vec![45.0];
+        let stratum_measurements = vec![200.0]; // 155ms processing
+        let capabilities = ProtocolCapabilities::V1(StratumV1Capabilities::default());
+
+        let assessment = ServerAssessment::from_measurements(
+            ProtocolVersion::StratumV1,
+            &icmp_measurements,
+            &stratum_measurements,
+            capabilities,
+            None,
+        );
+
+        assert_eq!(assessment.server_processing_rating, Rating::Poor);
+    }
+
+    #[test]
+    fn test_server_processing_rating_threshold_boundaries() {
+        let capabilities = ProtocolCapabilities::V1(StratumV1Capabilities::default());
+
+        // Test boundary: 19.9ms = Excellent
+        let assessment1 = ServerAssessment::from_measurements(
+            ProtocolVersion::StratumV1,
+            &vec![45.0],
+            &vec![64.9],
+            capabilities.clone(),
+            None,
+        );
+        assert_eq!(assessment1.server_processing_rating, Rating::Excellent);
+
+        // Test boundary: 20.0ms = Good
+        let assessment2 = ServerAssessment::from_measurements(
+            ProtocolVersion::StratumV1,
+            &vec![45.0],
+            &vec![65.0],
+            capabilities.clone(),
+            None,
+        );
+        assert_eq!(assessment2.server_processing_rating, Rating::Good);
+
+        // Test boundary: 50.0ms = Good
+        let assessment3 = ServerAssessment::from_measurements(
+            ProtocolVersion::StratumV1,
+            &vec![45.0],
+            &vec![95.0],
+            capabilities.clone(),
+            None,
+        );
+        assert_eq!(assessment3.server_processing_rating, Rating::Good);
+
+        // Test boundary: 50.1ms = Acceptable
+        let assessment4 = ServerAssessment::from_measurements(
+            ProtocolVersion::StratumV1,
+            &vec![45.0],
+            &vec![95.1],
+            capabilities.clone(),
+            None,
+        );
+        assert_eq!(assessment4.server_processing_rating, Rating::Acceptable);
+
+        // Test boundary: 100.0ms = Acceptable
+        let assessment5 = ServerAssessment::from_measurements(
+            ProtocolVersion::StratumV1,
+            &vec![45.0],
+            &vec![145.0],
+            capabilities.clone(),
+            None,
+        );
+        assert_eq!(assessment5.server_processing_rating, Rating::Acceptable);
+
+        // Test boundary: 100.1ms = Poor
+        let assessment6 = ServerAssessment::from_measurements(
+            ProtocolVersion::StratumV1,
+            &vec![45.0],
+            &vec![145.1],
+            capabilities,
+            None,
+        );
+        assert_eq!(assessment6.server_processing_rating, Rating::Poor);
+    }
+
+    // ========================================================================
+    // Server Assessment Structure Tests
+    // ========================================================================
+
+    #[test]
+    fn test_server_assessment_protocol_version() {
+        let icmp_measurements = vec![45.0];
+        let stratum_measurements = vec![78.0];
+        let capabilities = ProtocolCapabilities::V1(StratumV1Capabilities::default());
+
+        let assessment = ServerAssessment::from_measurements(
+            ProtocolVersion::StratumV1,
+            &icmp_measurements,
+            &stratum_measurements,
+            capabilities,
+            None,
+        );
+
+        assert_eq!(assessment.protocol_version, ProtocolVersion::StratumV1);
+    }
+
+    #[test]
+    fn test_server_assessment_server_software() {
+        let icmp_measurements = vec![45.0];
+        let stratum_measurements = vec![78.0];
+        let capabilities = ProtocolCapabilities::V1(StratumV1Capabilities::default());
+
+        let assessment = ServerAssessment::from_measurements(
+            ProtocolVersion::StratumV1,
+            &icmp_measurements,
+            &stratum_measurements,
+            capabilities,
+            Some("ckpool/1.0".to_string()),
+        );
+
+        assert_eq!(assessment.server_software, Some("ckpool/1.0".to_string()));
+    }
+
+    #[test]
+    fn test_server_assessment_capabilities_v1() {
+        let icmp_measurements = vec![45.0];
+        let stratum_measurements = vec![78.0];
+        let mut v1_caps = StratumV1Capabilities::default();
+        v1_caps.mining_set_difficulty = true;
+        let capabilities = ProtocolCapabilities::V1(v1_caps);
+
+        let assessment = ServerAssessment::from_measurements(
+            ProtocolVersion::StratumV1,
+            &icmp_measurements,
+            &stratum_measurements,
+            capabilities,
+            None,
+        );
+
+        match assessment.capabilities {
+            ProtocolCapabilities::V1(caps) => {
+                assert!(caps.mining_set_difficulty);
+            }
+            _ => panic!("Expected V1 capabilities"),
+        }
+    }
+
+    #[test]
+    fn test_server_assessment_capabilities_v2() {
+        let icmp_measurements = vec![45.0];
+        let stratum_measurements = vec![78.0];
+        let capabilities = ProtocolCapabilities::V2(StratumV2Capabilities::default());
+
+        let assessment = ServerAssessment::from_measurements(
+            ProtocolVersion::StratumV2,
+            &icmp_measurements,
+            &stratum_measurements,
+            capabilities,
+            None,
+        );
+
+        match assessment.capabilities {
+            ProtocolCapabilities::V2(caps) => {
+                assert!(caps.mining_protocol);
+            }
+            _ => panic!("Expected V2 capabilities"),
+        }
+    }
+
+    // ========================================================================
+    // StratumV1Capabilities Tests
+    // ========================================================================
+
+    #[test]
+    fn test_stratum_v1_capabilities_default() {
+        let caps = StratumV1Capabilities::default();
+
+        // Core methods always true
+        assert!(caps.mining_subscribe);
+        assert!(caps.mining_authorize);
+        assert!(caps.mining_notify);
+
+        // Extensions default to false
+        assert!(!caps.mining_set_difficulty);
+        assert!(!caps.mining_set_extranonce);
+        assert!(!caps.mining_suggest_difficulty);
+        assert!(!caps.mining_suggest_target);
+        assert!(!caps.client_reconnect);
+        assert!(!caps.client_get_version);
+        assert!(!caps.client_show_message);
+    }
+
+    #[test]
+    fn test_stratum_v1_observe_mining_set_difficulty() {
+        let mut caps = StratumV1Capabilities::default();
+        assert!(!caps.mining_set_difficulty);
+
+        caps.observe_message("mining.set_difficulty");
+        assert!(caps.mining_set_difficulty);
+    }
+
+    #[test]
+    fn test_stratum_v1_observe_mining_set_extranonce() {
+        let mut caps = StratumV1Capabilities::default();
+        caps.observe_message("mining.set_extranonce");
+        assert!(caps.mining_set_extranonce);
+    }
+
+    #[test]
+    fn test_stratum_v1_observe_client_reconnect() {
+        let mut caps = StratumV1Capabilities::default();
+        caps.observe_message("client.reconnect");
+        assert!(caps.client_reconnect);
+    }
+
+    #[test]
+    fn test_stratum_v1_observe_client_get_version() {
+        let mut caps = StratumV1Capabilities::default();
+        caps.observe_message("client.get_version");
+        assert!(caps.client_get_version);
+    }
+
+    #[test]
+    fn test_stratum_v1_observe_client_show_message() {
+        let mut caps = StratumV1Capabilities::default();
+        caps.observe_message("client.show_message");
+        assert!(caps.client_show_message);
+    }
+
+    #[test]
+    fn test_stratum_v1_observe_unknown_message() {
+        let mut caps = StratumV1Capabilities::default();
+        caps.observe_message("unknown.method");
+        // Should not crash, unknown methods are ignored
+        assert!(!caps.mining_set_difficulty);
+    }
+
+    #[test]
+    fn test_stratum_v1_supported_extensions_empty() {
+        let caps = StratumV1Capabilities::default();
+        let extensions = caps.supported_extensions();
+        assert!(extensions.is_empty());
+    }
+
+    #[test]
+    fn test_stratum_v1_supported_extensions_single() {
+        let mut caps = StratumV1Capabilities::default();
+        caps.mining_set_difficulty = true;
+        let extensions = caps.supported_extensions();
+        assert_eq!(extensions.len(), 1);
+        assert!(extensions.contains(&"mining.set_difficulty"));
+    }
+
+    #[test]
+    fn test_stratum_v1_supported_extensions_multiple() {
+        let mut caps = StratumV1Capabilities::default();
+        caps.mining_set_difficulty = true;
+        caps.mining_set_extranonce = true;
+        caps.client_reconnect = true;
+        let extensions = caps.supported_extensions();
+        assert_eq!(extensions.len(), 3);
+        assert!(extensions.contains(&"mining.set_difficulty"));
+        assert!(extensions.contains(&"mining.set_extranonce"));
+        assert!(extensions.contains(&"client.reconnect"));
+    }
+
+    // ========================================================================
+    // StratumV2Capabilities Tests
+    // ========================================================================
+
+    #[test]
+    fn test_stratum_v2_capabilities_default() {
+        let caps = StratumV2Capabilities::default();
+
+        assert!(caps.mining_protocol); // Always true
+        assert!(!caps.job_declaration_protocol);
+        assert!(!caps.template_distribution_protocol);
+        assert!(!caps.header_only_mining);
+        assert_eq!(caps.noise_version, "Noise_NX_25519_ChaChaPoly_BLAKE2s");
+    }
+
+    #[test]
+    fn test_stratum_v2_from_setup_connection_no_flags() {
+        let caps = StratumV2Capabilities::from_setup_connection(0x00);
+
+        assert!(caps.mining_protocol);
+        assert!(!caps.job_declaration_protocol);
+        assert!(!caps.template_distribution_protocol);
+        assert!(!caps.header_only_mining);
+    }
+
+    #[test]
+    fn test_stratum_v2_from_setup_connection_flag_0x01() {
+        // 0x01 = job_declaration_protocol
+        let caps = StratumV2Capabilities::from_setup_connection(0x01);
+
+        assert!(caps.mining_protocol);
+        assert!(caps.job_declaration_protocol);
+        assert!(!caps.template_distribution_protocol);
+        assert!(!caps.header_only_mining);
+    }
+
+    #[test]
+    fn test_stratum_v2_from_setup_connection_flag_0x02() {
+        // 0x02 = template_distribution_protocol
+        let caps = StratumV2Capabilities::from_setup_connection(0x02);
+
+        assert!(caps.mining_protocol);
+        assert!(!caps.job_declaration_protocol);
+        assert!(caps.template_distribution_protocol);
+        assert!(!caps.header_only_mining);
+    }
+
+    #[test]
+    fn test_stratum_v2_from_setup_connection_flag_0x04() {
+        // 0x04 = header_only_mining
+        let caps = StratumV2Capabilities::from_setup_connection(0x04);
+
+        assert!(caps.mining_protocol);
+        assert!(!caps.job_declaration_protocol);
+        assert!(!caps.template_distribution_protocol);
+        assert!(caps.header_only_mining);
+    }
+
+    #[test]
+    fn test_stratum_v2_from_setup_connection_all_flags() {
+        // 0x01 | 0x02 | 0x04 = 0x07
+        let caps = StratumV2Capabilities::from_setup_connection(0x07);
+
+        assert!(caps.mining_protocol);
+        assert!(caps.job_declaration_protocol);
+        assert!(caps.template_distribution_protocol);
+        assert!(caps.header_only_mining);
+    }
+
+    // ========================================================================
+    // TestSession Server Assessment Integration Tests
+    // ========================================================================
+
+    #[test]
+    fn test_session_observe_stratum_message_v1() {
+        let config = ConnectionConfig {
+            pool_address: "pool.com".to_string(),
+            port: 3333,
+            worker: "worker".to_string(),
+            password: "x".to_string(),
+            protocol: ProtocolVersion::StratumV1,
+            test_duration_secs: 600,
+        };
+        let mut session = TestSession::new(config);
+
+        session.observe_stratum_message("mining.set_difficulty");
+
+        if let ProtocolCapabilities::V1(caps) = session.capabilities {
+            assert!(caps.mining_set_difficulty);
+        } else {
+            panic!("Expected V1 capabilities");
+        }
+    }
+
+    #[test]
+    fn test_session_observe_stratum_message_multiple() {
+        let config = ConnectionConfig {
+            pool_address: "pool.com".to_string(),
+            port: 3333,
+            worker: "worker".to_string(),
+            password: "x".to_string(),
+            protocol: ProtocolVersion::StratumV1,
+            test_duration_secs: 600,
+        };
+        let mut session = TestSession::new(config);
+
+        session.observe_stratum_message("mining.set_difficulty");
+        session.observe_stratum_message("client.reconnect");
+        session.observe_stratum_message("mining.set_extranonce");
+
+        if let ProtocolCapabilities::V1(caps) = session.capabilities {
+            assert!(caps.mining_set_difficulty);
+            assert!(caps.client_reconnect);
+            assert!(caps.mining_set_extranonce);
+        } else {
+            panic!("Expected V1 capabilities");
+        }
+    }
+
+    #[test]
+    fn test_session_set_server_software() {
+        let config = ConnectionConfig {
+            pool_address: "pool.com".to_string(),
+            port: 3333,
+            worker: "worker".to_string(),
+            password: "x".to_string(),
+            protocol: ProtocolVersion::StratumV1,
+            test_duration_secs: 600,
+        };
+        let mut session = TestSession::new(config);
+
+        assert!(session.server_software.is_none());
+
+        session.set_server_software("ckpool/1.0".to_string());
+        assert_eq!(session.server_software, Some("ckpool/1.0".to_string()));
+    }
+
+    #[test]
+    fn test_session_generate_server_assessment_with_data() {
+        let config = ConnectionConfig {
+            pool_address: "pool.com".to_string(),
+            port: 3333,
+            worker: "worker".to_string(),
+            password: "x".to_string(),
+            protocol: ProtocolVersion::StratumV1,
+            test_duration_secs: 600,
+        };
+        let mut session = TestSession::new(config);
+
+        // Add measurements with ICMP and Stratum data
+        session.add_measurement(LatencyMeasurement::new(Some(45.0), Some(78.0), true));
+        session.add_measurement(LatencyMeasurement::new(Some(50.0), Some(85.0), true));
+
+        session.set_server_software("ckpool/1.0".to_string());
+
+        let report = session.generate_report().unwrap();
+        assert!(report.server_assessment.is_some());
+
+        let assessment = report.server_assessment.unwrap();
+        assert_eq!(assessment.server_software, Some("ckpool/1.0".to_string()));
+        assert_eq!(assessment.protocol_version, ProtocolVersion::StratumV1);
+    }
+
+    #[test]
+    fn test_session_generate_server_assessment_no_icmp() {
+        let config = ConnectionConfig {
+            pool_address: "pool.com".to_string(),
+            port: 3333,
+            worker: "worker".to_string(),
+            password: "x".to_string(),
+            protocol: ProtocolVersion::StratumV1,
+            test_duration_secs: 600,
+        };
+        let mut session = TestSession::new(config);
+
+        // Only Stratum data, no ICMP
+        session.add_measurement(LatencyMeasurement::new(None, Some(78.0), true));
+        session.add_measurement(LatencyMeasurement::new(None, Some(85.0), true));
+
+        let report = session.generate_report().unwrap();
+        assert!(report.server_assessment.is_none());
+    }
+
+    #[test]
+    fn test_session_generate_server_assessment_no_stratum() {
+        let config = ConnectionConfig {
+            pool_address: "pool.com".to_string(),
+            port: 3333,
+            worker: "worker".to_string(),
+            password: "x".to_string(),
+            protocol: ProtocolVersion::StratumV1,
+            test_duration_secs: 600,
+        };
+        let mut session = TestSession::new(config);
+
+        // Only ICMP data, no Stratum
+        session.add_measurement(LatencyMeasurement::new(Some(45.0), None, true));
+        session.add_measurement(LatencyMeasurement::new(Some(50.0), None, true));
+
+        let report = session.generate_report().unwrap();
+        assert!(report.server_assessment.is_none());
+    }
+
+    // ========================================================================
+    // Overall Score Calculation with Server Assessment
+    // ========================================================================
+
+    #[test]
+    fn test_overall_score_with_server_assessment() {
+        let config = ConnectionConfig {
+            pool_address: "pool.com".to_string(),
+            port: 3333,
+            worker: "worker".to_string(),
+            password: "x".to_string(),
+            protocol: ProtocolVersion::StratumV1,
+            test_duration_secs: 600,
+        };
+        let mut session = TestSession::new(config);
+
+        // Add measurements that will have server assessment
+        session.add_measurement(LatencyMeasurement::new(Some(50.0), Some(80.0), true));
+        session.add_measurement(LatencyMeasurement::new(Some(50.0), Some(80.0), true));
+
+        let report = session.generate_report().unwrap();
+
+        // With server assessment, the weighting is:
+        // network 30%, stability 25%, server 20%, packet loss 15%, jitter 10%
+        assert!(report.server_assessment.is_some());
+        assert!(report.overall_score > 0);
+    }
+
+    #[test]
+    fn test_overall_score_without_server_assessment() {
+        let config = ConnectionConfig {
+            pool_address: "pool.com".to_string(),
+            port: 3333,
+            worker: "worker".to_string(),
+            password: "x".to_string(),
+            protocol: ProtocolVersion::StratumV1,
+            test_duration_secs: 600,
+        };
+        let mut session = TestSession::new(config);
+
+        // Add measurements without ICMP (so no server assessment)
+        session.add_measurement(LatencyMeasurement::new(None, Some(80.0), true));
+        session.add_measurement(LatencyMeasurement::new(None, Some(80.0), true));
+
+        let report = session.generate_report().unwrap();
+
+        // Without server assessment, the weighting is:
+        // network 40%, stability 30%, packet loss 20%, jitter 10%
+        assert!(report.server_assessment.is_none());
+        assert!(report.overall_score > 0);
+    }
+
+    #[test]
+    fn test_overall_score_affects_weighted_average() {
+        let config = ConnectionConfig {
+            pool_address: "pool.com".to_string(),
+            port: 3333,
+            worker: "worker".to_string(),
+            password: "x".to_string(),
+            protocol: ProtocolVersion::StratumV1,
+            test_duration_secs: 600,
+        };
+
+        // Report WITH server assessment
+        let mut session_with = TestSession::new(config.clone());
+        session_with.add_measurement(LatencyMeasurement::new(Some(75.0), Some(100.0), true));
+        session_with.add_measurement(LatencyMeasurement::new(Some(75.0), Some(100.0), true));
+        let report_with = session_with.generate_report().unwrap();
+
+        // Report WITHOUT server assessment (only stratum data)
+        let mut session_without = TestSession::new(config);
+        session_without.add_measurement(LatencyMeasurement::new(None, Some(100.0), true));
+        session_without.add_measurement(LatencyMeasurement::new(None, Some(100.0), true));
+        let report_without = session_without.generate_report().unwrap();
+
+        // Both should be valid reports
+        assert!(report_with.server_assessment.is_some());
+        assert!(report_without.server_assessment.is_none());
+    }
+
+    // ========================================================================
+    // ProtocolCapabilities Enum Tests
+    // ========================================================================
+
+    #[test]
+    fn test_protocol_capabilities_v1_initialization() {
+        let caps_v1 = ProtocolCapabilities::V1(StratumV1Capabilities::default());
+
+        match caps_v1 {
+            ProtocolCapabilities::V1(_) => {}
+            _ => panic!("Expected V1"),
+        }
+    }
+
+    #[test]
+    fn test_protocol_capabilities_v2_initialization() {
+        let caps_v2 = ProtocolCapabilities::V2(StratumV2Capabilities::default());
+
+        match caps_v2 {
+            ProtocolCapabilities::V2(_) => {}
+            _ => panic!("Expected V2"),
+        }
+    }
+
+    #[test]
+    fn test_protocol_capabilities_cloning() {
+        let mut caps = StratumV1Capabilities::default();
+        caps.mining_set_difficulty = true;
+        let caps_enum = ProtocolCapabilities::V1(caps);
+
+        let cloned = caps_enum.clone();
+        match cloned {
+            ProtocolCapabilities::V1(c) => {
+                assert!(c.mining_set_difficulty);
+            }
+            _ => panic!("Expected V1"),
+        }
+    }
+}
