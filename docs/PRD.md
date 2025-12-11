@@ -1,6 +1,6 @@
 # Product Requirements Document: StratumTest
 
-**Version:** 1.1  
+**Version:** 1.2  
 **Date:** December 11, 2025  
 **Author:** Product Team  
 **Status:** Draft
@@ -674,6 +674,299 @@ Known pool software signatures:
 
 -----
 
+### 3.8 Multi-Pool Testing
+
+**Description:** Параллельное тестирование до 10 пулов/серверов одновременно для сравнения их качества.
+
+**Use Cases:**
+
+- Сравнение нескольких пулов для выбора лучшего
+- Тестирование разных серверов одного пула (EU, US, Asia)
+- Тестирование разных портов (разные difficulty)
+- Мониторинг failover серверов
+
+**Functional Requirements:**
+
+|ID  |Requirement                                 |Priority |
+|----|--------------------------------------------|---------|
+|F8.1|Добавление до 10 тестов одновременно        |Must Have|
+|F8.2|Независимый запуск/остановка каждого теста  |Must Have|
+|F8.3|Групповой запуск/остановка всех тестов      |Must Have|
+|F8.4|Сводная таблица сравнения в реальном времени|Must Have|
+|F8.5|Comparative Report с рейтингом пулов        |Must Have|
+|F8.6|Shared ICMP Pinger для всех тестов          |Must Have|
+|F8.7|UI throttling для производительности        |Must Have|
+|F8.8|Memory management для длительных тестов     |Must Have|
+
+**Resource Analysis (10 parallel tests):**
+
+|Resource         |Per Test|10 Tests|Status         |
+|-----------------|--------|--------|---------------|
+|TCP Connections  |1       |10      |✅ OK           |
+|Bandwidth        |~5 KB/s |~50 KB/s|✅ OK           |
+|ICMP Requests    |1/sec   |10/sec  |⚠️ Shared socket|
+|Memory (1 hour)  |~8 MB   |~80 MB  |✅ OK           |
+|Memory (24 hours)|~86 MB  |~860 MB |⚠️ Downsampling |
+|UI Updates       |1/sec   |10/sec  |⚠️ Batching     |
+|CPU              |< 1%    |< 5%    |✅ OK           |
+
+**Architecture: Shared Services**
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                      Multi-Pool Test Manager                     │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                  │
+│  ┌──────────────────────────────────────────────────────────┐   │
+│  │                    Shared Services                        │   │
+│  │  ┌─────────────────┐  ┌─────────────────┐  ┌───────────┐ │   │
+│  │  │  ICMP Pinger    │  │  UI Batcher     │  │  Memory   │ │   │
+│  │  │  (single socket)│  │  (500ms batch)  │  │  Manager  │ │   │
+│  │  │                 │  │                 │  │           │ │   │
+│  │  │  • Request queue│  │  • Collect all  │  │  • Down-  │ │   │
+│  │  │  • Seq# demux   │  │  • Push 2/sec   │  │    sample │ │   │
+│  │  └────────┬────────┘  └────────┬────────┘  └─────┬─────┘ │   │
+│  └───────────┼────────────────────┼─────────────────┼───────┘   │
+│              │                    │                 │            │
+│  ┌───────────▼────────────────────▼─────────────────▼───────┐   │
+│  │                    Tokio Async Runtime                    │   │
+│  │  ┌─────────┐ ┌─────────┐ ┌─────────┐     ┌─────────┐     │   │
+│  │  │ Test 1  │ │ Test 2  │ │ Test 3  │ ... │ Test 10 │     │   │
+│  │  │ Pool A  │ │ Pool A  │ │ Pool B  │     │ Pool E  │     │   │
+│  │  │ :3333   │ │ :3334   │ │ :3333   │     │ :3333   │     │   │
+│  │  └─────────┘ └─────────┘ └─────────┘     └─────────┘     │   │
+│  └──────────────────────────────────────────────────────────┘   │
+│                                                                  │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+**Shared ICMP Pinger Design:**
+
+```rust
+struct SharedIcmpPinger {
+    socket: RawSocket,
+    pending_requests: DashMap<(IpAddr, u16), oneshot::Sender<Duration>>,
+    sequence_counter: AtomicU16,
+}
+
+impl SharedIcmpPinger {
+    // Called by each test task
+    async fn ping(&self, target: IpAddr) -> Result<Duration, PingError> {
+        let seq = self.sequence_counter.fetch_add(1, Ordering::SeqCst);
+        let (tx, rx) = oneshot::channel();
+        
+        self.pending_requests.insert((target, seq), tx);
+        self.send_icmp_request(target, seq).await?;
+        
+        // Wait for response with timeout
+        timeout(Duration::from_secs(5), rx).await??
+    }
+    
+    // Background task: receives all ICMP replies
+    async fn receive_loop(&self) {
+        loop {
+            let (source, seq, rtt) = self.receive_icmp_reply().await;
+            if let Some((_, tx)) = self.pending_requests.remove(&(source, seq)) {
+                let _ = tx.send(rtt);
+            }
+        }
+    }
+}
+```
+
+**UI Batcher Design:**
+
+```rust
+struct UiBatcher {
+    pending_updates: Mutex<HashMap<Uuid, TestMetrics>>,
+    update_interval: Duration, // 500ms
+}
+
+impl UiBatcher {
+    // Called by test tasks (non-blocking)
+    fn submit_update(&self, test_id: Uuid, metrics: TestMetrics) {
+        self.pending_updates.lock().insert(test_id, metrics);
+    }
+    
+    // Background task: pushes to UI periodically
+    async fn flush_loop(&self, app_handle: AppHandle) {
+        let mut interval = tokio::time::interval(self.update_interval);
+        loop {
+            interval.tick().await;
+            let updates: Vec<_> = self.pending_updates.lock().drain().collect();
+            if !updates.is_empty() {
+                app_handle.emit("batch-metrics-update", updates).ok();
+            }
+        }
+    }
+}
+```
+
+**Memory Manager (Downsampling):**
+
+```rust
+struct MemoryManager {
+    max_points_per_test: usize,  // e.g., 3600 (1 hour at 1/sec)
+    downsample_policy: DownsamplePolicy,
+}
+
+enum DownsamplePolicy {
+    // After 1 hour: aggregate to 10-second intervals
+    // After 6 hours: aggregate to 1-minute intervals
+    Adaptive,
+    // Fixed max points, oldest dropped
+    RingBuffer { size: usize },
+}
+
+struct AggregatedMeasurement {
+    timestamp: DateTime<Utc>,
+    period_seconds: u32,
+    icmp_ping: AggregatedStats,    // min, avg, max, samples
+    stratum_latency: AggregatedStats,
+    packet_loss_percent: f64,
+    disconnects: u32,
+}
+```
+
+**Comparison Table UI:**
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│  MULTI-POOL TEST                                          [▶ Start All]    │
+├─────────────────────────────────────────────────────────────────────────────┤
+│                                                                             │
+│  ┌─────┬────────────────────────┬────────┬────────┬────────┬───────┬─────┐ │
+│  │  #  │ Pool                   │ Ping   │ Stratum│ Server │ Status│ Ctrl│ │
+│  ├─────┼────────────────────────┼────────┼────────┼────────┼───────┼─────┤ │
+│  │  1  │ eu.braiins.com:3333    │  45ms  │  52ms  │  7ms   │ ● Run │ ⏹   │ │
+│  │     │                        │ [GOOD] │ [GOOD] │ [EXCL] │       │     │ │
+│  ├─────┼────────────────────────┼────────┼────────┼────────┼───────┼─────┤ │
+│  │  2  │ us.braiins.com:3333    │ 142ms  │ 156ms  │  14ms  │ ● Run │ ⏹   │ │
+│  │     │                        │ [POOR] │ [POOR] │ [EXCL] │       │     │ │
+│  ├─────┼────────────────────────┼────────┼────────┼────────┼───────┼─────┤ │
+│  │  3  │ btc.f2pool.com:3333    │  38ms  │  89ms  │  51ms  │ ● Run │ ⏹   │ │
+│  │     │                        │ [EXCL] │ [GOOD] │ [ACPT] │       │     │ │
+│  ├─────┼────────────────────────┼────────┼────────┼────────┼───────┼─────┤ │
+│  │  4  │ btc.viabtc.com:3333    │  52ms  │  61ms  │   9ms  │ ● Run │ ⏹   │ │
+│  │     │                        │ [GOOD] │ [GOOD] │ [EXCL] │       │     │ │
+│  ├─────┼────────────────────────┼────────┼────────┼────────┼───────┼─────┤ │
+│  │  +  │ [Add another pool...]  │        │        │        │       │     │ │
+│  └─────┴────────────────────────┴────────┴────────┴────────┴───────┴─────┘ │
+│                                                                             │
+│  Legend: [EXCL] Excellent  [GOOD] Good  [ACPT] Acceptable  [POOR] Poor     │
+│                                                                             │
+│  Selected: #1 eu.braiins.com:3333           [View Details] [Remove]         │
+│                                                                             │
+├─────────────────────────────────────────────────────────────────────────────┤
+│  Combined Latency Graph (all tests)                                         │
+│  ┌───────────────────────────────────────────────────────────────────────┐ │
+│  │ 200ms┤                                                                │ │
+│  │ 150ms┤  ─────────── us.braiins (red)                                 │ │
+│  │ 100ms┤       ╭─╮                                                      │ │
+│  │  50ms┤───────────── eu.braiins (green)                               │ │
+│  │      ┤─·─·─·─·─·─·─ f2pool (blue)                                    │ │
+│  │   0ms┼────────────────────────────────────────────────────────────── │ │
+│  └───────────────────────────────────────────────────────────────────────┘ │
+│                                                                             │
+├─────────────────────────────────────────────────────────────────────────────┤
+│  Test Progress: 15:42 / 1:00:00                    [■ Stop All] [📊 Report] │
+├─────────────────────────────────────────────────────────────────────────────┤
+│  🤖 Whatsminer Manager Bot — t.me/whatsminer_manager_bot                   │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+**Comparative Report:**
+
+```
+╔═══════════════════════════════════════════════════════════════════════════╗
+║                    STRATUMTEST COMPARATIVE REPORT                          ║
+║                    Multi-Pool Connection Analysis                          ║
+╠═══════════════════════════════════════════════════════════════════════════╣
+║  Test Date: 2025-12-11 14:30:00 - 15:30:00                                ║
+║  Duration: 1 hour                                                          ║
+║  Pools Tested: 4                                                           ║
+╠═══════════════════════════════════════════════════════════════════════════╣
+║                                                                            ║
+║  🏆 RANKING BY OVERALL SCORE                                               ║
+║  ═══════════════════════════════════════════════════════════════════════  ║
+║                                                                            ║
+║  #1  ⭐ eu.braiins.com:3333                              Score: 92/100     ║
+║      ├─ Network: 45ms avg [EXCELLENT]                                      ║
+║      ├─ Server:  7ms processing [EXCELLENT]                                ║
+║      └─ Stability: 100% uptime, 0 network errors                           ║
+║                                                                            ║
+║  #2     btc.viabtc.com:3333                              Score: 85/100     ║
+║      ├─ Network: 52ms avg [GOOD]                                           ║
+║      ├─ Server:  9ms processing [EXCELLENT]                                ║
+║      └─ Stability: 99.9% uptime, 0 network errors                          ║
+║                                                                            ║
+║  #3     btc.f2pool.com:3333                              Score: 71/100     ║
+║      ├─ Network: 38ms avg [EXCELLENT]                                      ║
+║      ├─ Server: 51ms processing [ACCEPTABLE]                               ║
+║      └─ Stability: 99.5% uptime, 1 network error                           ║
+║                                                                            ║
+║  #4     us.braiins.com:3333                              Score: 58/100     ║
+║      ├─ Network: 142ms avg [POOR]                                          ║
+║      ├─ Server: 14ms processing [EXCELLENT]                                ║
+║      └─ Stability: 99.8% uptime, 0 network errors                          ║
+║                                                                            ║
+╠═══════════════════════════════════════════════════════════════════════════╣
+║  DETAILED COMPARISON                                                       ║
+║  ─────────────────────────────────────────────────────────────────────    ║
+║                                                                            ║
+║  ┌──────────────────────┬─────────┬─────────┬─────────┬─────────────────┐ ║
+║  │ Metric               │ Braiins │ ViaBTC  │ F2Pool  │ Braiins US      │ ║
+║  │                      │ EU      │         │         │                 │ ║
+║  ├──────────────────────┼─────────┼─────────┼─────────┼─────────────────┤ ║
+║  │ ICMP Ping (avg)      │   45ms  │   52ms  │   38ms  │  142ms          │ ║
+║  │ Stratum Latency      │   52ms  │   61ms  │   89ms  │  156ms          │ ║
+║  │ Server Processing    │    7ms  │    9ms  │   51ms  │   14ms          │ ║
+║  │ Jitter               │    8ms  │   11ms  │   23ms  │   18ms          │ ║
+║  │ Packet Loss          │   0.0%  │   0.1%  │   0.3%  │   0.2%          │ ║
+║  │ Uptime               │  100.0% │  99.9%  │  99.5%  │  99.8%          │ ║
+║  │ Network Errors       │       0 │       0 │       1 │       0         │ ║
+║  │ Idle Timeouts        │       1 │       2 │       1 │       2         │ ║
+║  ├──────────────────────┼─────────┼─────────┼─────────┼─────────────────┤ ║
+║  │ Protocol             │ V1      │ V1      │ V1      │ V1 + V2         │ ║
+║  │ Vardiff              │   ✓     │   ✓     │   ✓     │   ✓             │ ║
+║  │ Suggest Difficulty   │   ✓     │   ✗     │   ✓     │   ✓             │ ║
+║  └──────────────────────┴─────────┴─────────┴─────────┴─────────────────┘ ║
+║                                                                            ║
+╠═══════════════════════════════════════════════════════════════════════════╣
+║  RECOMMENDATION                                                            ║
+║  ─────────────────────────────────────────────────────────────────────    ║
+║                                                                            ║
+║  Based on your location and test results:                                  ║
+║                                                                            ║
+║  ✅ PRIMARY POOL: eu.braiins.com:3333                                      ║
+║     Best overall performance with excellent latency and server response.   ║
+║                                                                            ║
+║  ✅ FAILOVER POOL: btc.viabtc.com:3333                                     ║
+║     Good backup option with reliable connectivity.                         ║
+║                                                                            ║
+║  ⚠️  NOT RECOMMENDED: us.braiins.com:3333                                  ║
+║     High latency from your location. Use only if EU servers unavailable.   ║
+║                                                                            ║
+╠═══════════════════════════════════════════════════════════════════════════╣
+║                                                                            ║
+║  🤖 Whatsminer Manager Bot                                                ║
+║  Автоматический мониторинг и переключение между пулами                    ║
+║  → t.me/whatsminer_manager_bot                                            ║
+║                                                                            ║
+╚═══════════════════════════════════════════════════════════════════════════╝
+```
+
+**Acceptance Criteria:**
+
+- [ ] Поддержка до 10 одновременных тестов
+- [ ] Shared ICMP pinger работает без конфликтов
+- [ ] UI обновляется плавно без лагов (batch updates)
+- [ ] Memory usage < 1GB для 10 тестов по 24 часа
+- [ ] Comparative Report корректно ранжирует пулы
+- [ ] Рекомендации учитывают все метрики
+
+-----
+
 ## 4. Technical Stack
 
 ### 4.1 Technology Choices
@@ -696,17 +989,26 @@ tauri = { version = "2", features = ["shell-open"] }
 tokio = { version = "1", features = ["full"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+
 # Networking
 surge-ping = "0.8"          # ICMP ping
 tokio-tungstenite = "0.21"  # WebSocket (if needed)
+
 # Stratum V2
 noise-protocol = "0.2"      # Noise Framework encryption
+
 # Export
 printpdf = "0.7"            # PDF generation
 chrono = "0.4"              # Timestamps
+
 # Logging
 tracing = "0.1"
 tracing-subscriber = "0.3"
+
+# Multi-pool support (Section 3.8)
+dashmap = "5"               # Concurrent HashMap for shared ICMP pinger
+uuid = { version = "1", features = ["v4"] }
+parking_lot = "0.12"        # Fast mutexes for UI batcher
 ```
 
 ### 4.3 Frontend Dependencies (package.json)
@@ -727,33 +1029,101 @@ tracing-subscriber = "0.3"
 ### 4.4 Architecture Diagram
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│                        TAURI APP                             │
-├──────────────────────────┬──────────────────────────────────┤
-│      Frontend (WebView)  │         Backend (Rust)           │
-│  ┌────────────────────┐  │  ┌────────────────────────────┐  │
-│  │   UI Components    │  │  │    Connection Manager      │  │
-│  │  ├─ ConfigForm     │  │  │  ├─ StratumV1Client        │  │
-│  │  ├─ Dashboard      │◄─┼──┼─►├─ StratumV2Client        │  │
-│  │  ├─ ReportView     │  │  │  └─ ReconnectHandler       │  │
-│  │  └─ ExportButtons  │  │  ├────────────────────────────┤  │
-│  ├────────────────────┤  │  │    Metrics Collector       │  │
-│  │   Chart.js Graph   │  │  │  ├─ IcmpPinger             │  │
-│  │   Real-time updates│◄─┼──┼─►├─ LatencyTracker         │  │
-│  └────────────────────┘  │  │  └─ EventLogger            │  │
-│                          │  ├────────────────────────────┤  │
-│  Tauri Commands ◄────────┼──┼─► Report Generator         │  │
-│  (invoke/listen)         │  │  ├─ HtmlReport             │  │
-│                          │  │  ├─ PdfExporter            │  │
-│                          │  │  └─ PngExporter            │  │
-│                          │  └────────────────────────────┘  │
-└──────────────────────────┴──────────────────────────────────┘
-                                        │
-                                        ▼
-                              ┌──────────────────┐
-                              │   Mining Pool    │
-                              │  (TCP Stratum)   │
-                              └──────────────────┘
+┌───────────────────────────────────────────────────────────────────────────┐
+│                              TAURI APP                                     │
+├───────────────────────────────┬───────────────────────────────────────────┤
+│      Frontend (WebView)       │              Backend (Rust)                │
+│  ┌─────────────────────────┐  │  ┌─────────────────────────────────────┐  │
+│  │   UI Components         │  │  │         Test Manager                │  │
+│  │  ├─ MultiPoolConfig     │  │  │  ├─ add_test()                      │  │
+│  │  ├─ ComparisonTable     │◄─┼──┼─►├─ remove_test()                   │  │
+│  │  ├─ CombinedGraph       │  │  │  ├─ start_all() / stop_all()        │  │
+│  │  ├─ SingleTestDetails   │  │  │  └─ get_comparison()                │  │
+│  │  └─ ComparativeReport   │  │  ├─────────────────────────────────────┤  │
+│  ├─────────────────────────┤  │  │         Shared Services             │  │
+│  │   Chart.js / uPlot      │  │  │  ┌─────────────────────────────┐    │  │
+│  │   Multi-line graphs     │◄─┼──┼─►│ SharedIcmpPinger            │    │  │
+│  └─────────────────────────┘  │  │  │  • Single raw socket        │    │  │
+│                               │  │  │  • Request queue            │    │  │
+│  Tauri Events ◄───────────────┼──┼──│  • Seq# demultiplexer       │    │  │
+│  (batch-metrics-update)       │  │  └─────────────────────────────┘    │  │
+│                               │  │  ┌─────────────────────────────┐    │  │
+│                               │  │  │ UiBatcher                   │    │  │
+│                               │  │  │  • Collect updates          │    │  │
+│                               │  │  │  • Batch emit (500ms)       │    │  │
+│                               │  │  └─────────────────────────────┘    │  │
+│                               │  │  ┌─────────────────────────────┐    │  │
+│                               │  │  │ MemoryManager               │    │  │
+│                               │  │  │  • Downsampling policy      │    │  │
+│                               │  │  │  • Max memory limit         │    │  │
+│                               │  │  └─────────────────────────────┘    │  │
+│                               │  ├─────────────────────────────────────┤  │
+│                               │  │     Tokio Async Runtime             │  │
+│                               │  │  ┌───────┐ ┌───────┐   ┌───────┐   │  │
+│                               │  │  │Test 1 │ │Test 2 │...│Test 10│   │  │
+│                               │  │  │PoolA  │ │PoolB  │   │PoolE  │   │  │
+│                               │  │  │Stratum│ │Stratum│   │Stratum│   │  │
+│                               │  │  │Client │ │Client │   │Client │   │  │
+│                               │  │  └───┬───┘ └───┬───┘   └───┬───┘   │  │
+│                               │  └──────┼─────────┼───────────┼───────┘  │
+└───────────────────────────────┴─────────┼─────────┼───────────┼──────────┘
+                                          │         │           │
+                                          ▼         ▼           ▼
+                                    ┌──────────┬──────────┬──────────┐
+                                    │ Pool A   │ Pool B   │ Pool E   │
+                                    │ TCP:3333 │ TCP:3333 │ TCP:3333 │
+                                    └──────────┴──────────┴──────────┘
+```
+
+**Data Flow for Multi-Pool Testing:**
+
+```
+┌─────────────────────────────────────────────────────────────────────────┐
+│                                                                          │
+│  Test Task (one per pool)                                               │
+│  ┌────────────────────────────────────────────────────────────────┐    │
+│  │                                                                 │    │
+│  │  loop every 1 second:                                          │    │
+│  │    1. Request ICMP ping via SharedIcmpPinger.ping(pool_ip)     │    │
+│  │    2. If idle > 30s: send stratum keepalive                    │    │
+│  │    3. Record metrics: { timestamp, icmp_ms, stratum_ms, ... }  │    │
+│  │    4. Submit to UiBatcher.submit_update(test_id, metrics)      │    │
+│  │    5. Check memory limit → trigger downsampling if needed      │    │
+│  │                                                                 │    │
+│  │  on stratum event:                                             │    │
+│  │    1. Parse mining.notify / disconnect / etc                   │    │
+│  │    2. Classify disconnects (Network/Idle/Requested)            │    │
+│  │    3. Log event                                                │    │
+│  │    4. Auto-reconnect if disconnected                           │    │
+│  │                                                                 │    │
+│  └────────────────────────────────────────────────────────────────┘    │
+│                                                                          │
+│  SharedIcmpPinger (singleton)                                           │
+│  ┌────────────────────────────────────────────────────────────────┐    │
+│  │  ping(target) → oneshot::Receiver<Duration>                    │    │
+│  │    1. Get next sequence number (atomic)                        │    │
+│  │    2. Register (target, seq) → oneshot::Sender in DashMap      │    │
+│  │    3. Send ICMP echo request                                   │    │
+│  │    4. Return receiver (caller awaits)                          │    │
+│  │                                                                 │    │
+│  │  receive_loop (background task)                                │    │
+│  │    1. Receive ICMP reply                                       │    │
+│  │    2. Extract (source_ip, seq, rtt)                            │    │
+│  │    3. Find sender in DashMap, send rtt                         │    │
+│  └────────────────────────────────────────────────────────────────┘    │
+│                                                                          │
+│  UiBatcher (singleton)                                                  │
+│  ┌────────────────────────────────────────────────────────────────┐    │
+│  │  submit_update(test_id, metrics)                               │    │
+│  │    1. Lock pending_updates (parking_lot::Mutex)                │    │
+│  │    2. Insert/update metrics for test_id                        │    │
+│  │                                                                 │    │
+│  │  flush_loop (background task, every 500ms)                     │    │
+│  │    1. Drain all pending updates                                │    │
+│  │    2. Emit single "batch-metrics-update" event to WebView      │    │
+│  └────────────────────────────────────────────────────────────────┘    │
+│                                                                          │
+└─────────────────────────────────────────────────────────────────────────┘
 ```
 
 -----
@@ -938,11 +1308,132 @@ enum Rating {
     Acceptable,
     Poor,
 }
+
+// ==========================================
+// Multi-Pool Testing (Section 3.8)
+// ==========================================
+
+// Manager for multiple concurrent tests
+struct MultiTestManager {
+    tests: DashMap<Uuid, TestSession>,
+    shared_pinger: Arc<SharedIcmpPinger>,
+    ui_batcher: Arc<UiBatcher>,
+    memory_manager: Arc<MemoryManager>,
+    max_concurrent_tests: usize,  // Default: 10
+}
+
+// Shared ICMP Pinger (singleton)
+struct SharedIcmpPinger {
+    socket: RawSocket,
+    pending_requests: DashMap<(IpAddr, u16), oneshot::Sender<Duration>>,
+    sequence_counter: AtomicU16,
+}
+
+// UI Update Batcher (singleton)
+struct UiBatcher {
+    pending_updates: Mutex<HashMap<Uuid, TestMetrics>>,
+    update_interval_ms: u64,  // Default: 500
+}
+
+// Memory Manager for long tests
+struct MemoryManager {
+    max_points_per_test: usize,       // Default: 7200 (2 hours at 1/sec)
+    downsample_policy: DownsamplePolicy,
+    total_memory_limit_mb: usize,     // Default: 512
+}
+
+enum DownsamplePolicy {
+    Adaptive {
+        // 0-1h: 1 sec intervals
+        // 1-6h: 10 sec intervals  
+        // 6-24h: 60 sec intervals
+    },
+    RingBuffer {
+        max_points: usize,
+    },
+}
+
+// Aggregated measurement (for downsampled data)
+struct AggregatedMeasurement {
+    timestamp: DateTime<Utc>,
+    period_seconds: u32,              // 1, 10, or 60
+    icmp_ping: AggregatedStats,
+    stratum_latency: AggregatedStats,
+    server_processing: AggregatedStats,
+    packet_loss_percent: f64,
+    disconnects_in_period: u32,
+}
+
+struct AggregatedStats {
+    min: f64,
+    avg: f64,
+    max: f64,
+    sample_count: u32,
+}
+
+// Comparative report for multiple pools
+struct ComparativeReport {
+    test_date: DateTime<Utc>,
+    duration: Duration,
+    pools_tested: usize,
+    
+    // Individual reports
+    pool_reports: Vec<TestReport>,
+    
+    // Ranking (sorted by overall_score descending)
+    ranking: Vec<PoolRanking>,
+    
+    // Recommendations
+    recommended_primary: Option<Uuid>,
+    recommended_failover: Option<Uuid>,
+    not_recommended: Vec<Uuid>,
+}
+
+struct PoolRanking {
+    test_id: Uuid,
+    pool_address: String,
+    rank: u8,              // 1 = best
+    overall_score: u8,     // 0-100
+    network_score: u8,
+    server_score: u8,
+    stability_score: u8,
+}
+
+// Real-time comparison data (for UI table)
+struct ComparisonTableRow {
+    test_id: Uuid,
+    pool_address: String,
+    port: u16,
+    status: SessionStatus,
+    
+    // Live metrics
+    current_ping_ms: Option<f64>,
+    current_stratum_ms: Option<f64>,
+    current_server_ms: Option<f64>,
+    
+    // Aggregated metrics  
+    avg_ping_ms: f64,
+    avg_stratum_ms: f64,
+    avg_server_ms: f64,
+    
+    // Ratings
+    ping_rating: Rating,
+    stratum_rating: Rating,
+    server_rating: Rating,
+    
+    // Stats
+    uptime_percent: f64,
+    network_errors: u32,
+}
 ```
 
 ### 5.2 Tauri Commands (IPC)
 
 ```rust
+// ==========================================
+// Single Test Commands
+// ==========================================
+
 // Start test with configuration
 #[tauri::command]
 async fn start_test(config: ConnectionConfig) -> Result<Uuid, String>;
@@ -968,12 +1459,59 @@ enum ExportFormat {
     Pdf,
     Html,
 }
+
+// ==========================================
+// Multi-Pool Testing Commands (Section 3.8)
+// ==========================================
+
+// Add a new test to the manager (does not start it)
+#[tauri::command]
+async fn add_test(config: ConnectionConfig) -> Result<Uuid, String>;
+
+// Remove a test from the manager
+#[tauri::command]
+async fn remove_test(session_id: Uuid) -> Result<(), String>;
+
+// Start all tests simultaneously
+#[tauri::command]
+async fn start_all_tests() -> Result<Vec<Uuid>, String>;
+
+// Stop all tests simultaneously
+#[tauri::command]
+async fn stop_all_tests() -> Result<(), String>;
+
+// Get comparison table data (for UI)
+#[tauri::command]
+async fn get_comparison_table() -> Result<Vec<ComparisonTableRow>, String>;
+
+// Get comparative report (after tests complete)
+#[tauri::command]
+async fn get_comparative_report() -> Result<ComparativeReport, String>;
+
+// Export comparative report
+#[tauri::command]
+async fn export_comparative_report(format: ExportFormat, path: String) -> Result<(), String>;
+
+// Get current test count and limits
+#[tauri::command]
+async fn get_test_limits() -> Result<TestLimits, String>;
+
+struct TestLimits {
+    current_tests: usize,
+    max_tests: usize,           // 10
+    memory_used_mb: usize,
+    memory_limit_mb: usize,     // 512
+}
 ```
 
 ### 5.3 Frontend Events (Tauri → WebView)
 
 ```javascript
-// Listen for real-time metric updates
+// ==========================================
+// Single Test Events
+// ==========================================
+
+// Listen for real-time metric updates (single test mode)
 listen('metrics-update', (event) => {
   // { icmp_ping: 47, stratum_latency: 52, status: "connected", ... }
   updateDashboard(event.payload);
@@ -982,7 +1520,7 @@ listen('metrics-update', (event) => {
 
 // Listen for connection events
 listen('connection-event', (event) => {
-  // { type: "disconnected", timestamp: "...", details: "timeout" }
+  // { test_id: "...", type: "disconnected", classification: "network_error", ... }
   addToEventLog(event.payload);
   markOnChart(event.payload);
 });
@@ -990,6 +1528,46 @@ listen('connection-event', (event) => {
 // Listen for test completion
 listen('test-complete', (event) => {
   showReport(event.payload);
+});
+
+// ==========================================
+// Multi-Pool Testing Events (Section 3.8)
+// ==========================================
+
+// Batched metrics update (every 500ms, all tests combined)
+listen('batch-metrics-update', (event) => {
+  // Array of { test_id, pool_address, metrics: {...} }
+  // [
+  //   { test_id: "uuid1", pool: "eu.braiins.com:3333", ping: 45, stratum: 52, ... },
+  //   { test_id: "uuid2", pool: "us.braiins.com:3333", ping: 142, stratum: 156, ... },
+  //   ...
+  // ]
+  updateComparisonTable(event.payload);
+  updateCombinedChart(event.payload);
+});
+
+// Test added to manager
+listen('test-added', (event) => {
+  // { test_id: "...", config: {...} }
+  addRowToTable(event.payload);
+});
+
+// Test removed from manager
+listen('test-removed', (event) => {
+  // { test_id: "..." }
+  removeRowFromTable(event.payload.test_id);
+});
+
+// All tests completed
+listen('all-tests-complete', (event) => {
+  // { comparative_report: {...} }
+  showComparativeReport(event.payload.comparative_report);
+});
+
+// Memory warning (approaching limit)
+listen('memory-warning', (event) => {
+  // { used_mb: 450, limit_mb: 512, message: "..." }
+  showMemoryWarning(event.payload);
 });
 ```
 
@@ -1179,7 +1757,35 @@ listen('test-complete', (event) => {
 1. Implement SetupConnection, OpenChannel
 1. Test with sv2-compatible pools
 
-### Phase 4: Polish & Release (1 week)
+### Phase 4: Multi-Pool Testing (2 weeks)
+
+**Goals:** Параллельное тестирование до 10 пулов
+
+**Deliverables:**
+
+- [ ] SharedIcmpPinger (single socket, multiplexed)
+- [ ] UiBatcher (500ms batch updates)
+- [ ] MemoryManager (adaptive downsampling)
+- [ ] Multi-pool configuration UI
+- [ ] Comparison table view
+- [ ] Combined latency graph (multi-line)
+- [ ] Comparative Report with ranking
+- [ ] Export comparative report
+
+**Technical Tasks:**
+
+1. Implement SharedIcmpPinger with DashMap
+1. Implement UiBatcher with parking_lot::Mutex
+1. Implement MemoryManager with downsampling
+1. Create MultiTestManager
+1. Update UI for comparison table
+1. Implement multi-line Chart.js graph
+1. Create ComparativeReport generator
+1. Add pool ranking algorithm
+1. Test with 10 concurrent pools
+1. Memory profiling and optimization
+
+### Phase 5: Polish & Release (1 week)
 
 **Goals:** Готовность к публичному релизу
 
@@ -1275,6 +1881,36 @@ listen('test-complete', (event) => {
 - Усреднение по множеству измерений для уменьшения погрешности
 - Отображать confidence level если точность ограничена
 
+### Challenge 8: Multi-Pool Concurrent Testing
+
+**Problem:** Параллельное тестирование до 10 пулов требует эффективного управления ресурсами:
+
+- ICMP сокеты конфликтуют при множественных экземплярах
+- UI updates каждую секунду от 10 источников перегружают WebView
+- Память растёт линейно с количеством тестов и их длительностью
+
+**Solution:**
+
+**ICMP Sockets:**
+
+- Единый SharedIcmpPinger для всех тестов
+- Мультиплексирование по ICMP sequence number
+- DashMap для concurrent доступа к pending requests
+
+**UI Performance:**
+
+- UiBatcher собирает updates от всех тестов
+- Batch emit каждые 500ms вместо 10 events/sec
+- Canvas-based графики вместо SVG для лучшей производительности
+- Виртуализация таблицы при большом количестве тестов
+
+**Memory Management:**
+
+- Adaptive downsampling: 1s → 10s → 60s intervals
+- Max 512MB total memory limit
+- Warning при приближении к лимиту
+- Автоматическая агрегация старых данных
+
 -----
 
 ## 10. Future Expansion
@@ -1283,15 +1919,15 @@ listen('test-complete', (event) => {
 
 - **Pool Presets:** Встроенные настройки популярных пулов
 - **History:** Сохранение истории тестов локально
-- **Comparison:** Сравнение результатов разных тестов
 - **Themes:** Light/Dark theme toggle
+- **Import/Export Config:** Сохранение конфигураций multi-pool тестов
 
 ### Version 2.x (Mid-term)
 
-- **Multi-pool Test:** Одновременное тестирование нескольких пулов
 - **Auto-detect Protocol:** Автоматическое определение V1/V2
 - **Alerts:** Уведомления при превышении пороговых значений
 - **CLI Mode:** Запуск из командной строки для автоматизации
+- **Scheduled Tests:** Автоматические тесты по расписанию
 
 ### Version 3.x (Long-term)
 
@@ -1363,4 +1999,4 @@ Key message types for Mining Protocol:
 
 -----
 
-*This document is version controlled. Last updated: December 11, 2025*
+*This document is version controlled. Last updated: December 11, 2025*.

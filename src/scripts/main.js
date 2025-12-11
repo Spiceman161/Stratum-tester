@@ -1,0 +1,333 @@
+/**
+ * StratumTest Frontend Application
+ * Integrates with Tauri backend via IPC commands
+ */
+
+// Tauri API will be available at window.__TAURI__
+const { invoke } = window.__TAURI_INTERNALS__;
+
+// App state
+let currentSessionId = null;
+let metricsInterval = null;
+
+// DOM elements
+const screens = {
+    config: document.getElementById('config-screen'),
+    dashboard: document.getElementById('dashboard-screen'),
+    report: document.getElementById('report-screen'),
+};
+
+const configForm = document.getElementById('config-form');
+const configError = document.getElementById('config-error');
+const stopTestBtn = document.getElementById('stop-test-btn');
+const newTestBtn = document.getElementById('new-test-btn');
+
+// === Screen Management ===
+function showScreen(screenName) {
+    Object.values(screens).forEach(screen => screen.classList.remove('active'));
+    screens[screenName].classList.add('active');
+}
+
+// === Configuration Form ===
+configForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    const formData = new FormData(configForm);
+    const config = {
+        poolAddress: formData.get('poolAddress'),
+        port: parseInt(formData.get('port')),
+        worker: formData.get('worker'),
+        password: formData.get('password') || 'x',
+        protocol: formData.get('protocol'),
+        testDurationSecs: parseInt(formData.get('testDurationSecs')),
+    };
+
+    try {
+        hideError();
+        const sessionId = await invoke('start_test', { config });
+        currentSessionId = sessionId;
+
+        // Update dashboard with config info
+        updateDashboardInfo(config);
+
+        // Switch to dashboard
+        showScreen('dashboard');
+
+        // Start polling metrics
+        startMetricsPolling();
+
+    } catch (error) {
+        showError(error);
+    }
+});
+
+// === Dashboard Updates ===
+function updateDashboardInfo(config) {
+    document.getElementById('pool-display').textContent =
+        `Pool: stratum+tcp://${config.poolAddress}:${config.port}`;
+    document.getElementById('worker-display').textContent =
+        `Worker: ${config.worker}`;
+    document.getElementById('protocol-display').textContent =
+        `Protocol: ${config.protocol}`;
+
+    // Set total time
+    const totalMinutes = Math.floor(config.testDurationSecs / 60);
+    const totalSeconds = config.testDurationSecs % 60;
+    document.getElementById('total-time').textContent =
+        `${String(totalMinutes).padStart(2, '0')}:${String(totalSeconds).padStart(2, '0')}`;
+}
+
+function startMetricsPolling() {
+    // Poll every second
+    metricsInterval = setInterval(async () => {
+        try {
+            const metrics = await invoke('get_current_metrics', {
+                sessionId: currentSessionId
+            });
+            updateMetrics(metrics);
+
+            // Check if test is complete
+            if (metrics.status !== 'Running') {
+                stopMetricsPolling();
+                await showReport();
+            }
+        } catch (error) {
+            console.error('Failed to fetch metrics:', error);
+        }
+    }, 1000);
+}
+
+function stopMetricsPolling() {
+    if (metricsInterval) {
+        clearInterval(metricsInterval);
+        metricsInterval = null;
+    }
+}
+
+function updateMetrics(metrics) {
+    // Update connection status
+    const statusDot = document.getElementById('connection-status');
+    const statusText = document.getElementById('status-text');
+
+    if (metrics.connectionActive) {
+        statusDot.className = 'status-dot connected';
+        statusText.textContent = 'Connected';
+    } else {
+        statusDot.className = 'status-dot disconnected';
+        statusText.textContent = 'Disconnected';
+    }
+
+    // Update timer
+    const elapsedMinutes = Math.floor(metrics.elapsedSecs / 60);
+    const elapsedSeconds = metrics.elapsedSecs % 60;
+    document.getElementById('elapsed-time').textContent =
+        `${String(elapsedMinutes).padStart(2, '0')}:${String(elapsedSeconds).padStart(2, '0')}`;
+
+    // Update ICMP metric
+    if (metrics.icmpCurrentMs !== null) {
+        document.getElementById('icmp-value').textContent =
+            `${metrics.icmpCurrentMs.toFixed(1)} ms`;
+        document.getElementById('icmp-rating').textContent =
+            getRatingText(metrics.icmpCurrentMs, 'latency');
+        document.getElementById('icmp-rating').className =
+            `metric-rating ${getRatingClass(metrics.icmpCurrentMs, 'latency')}`;
+    } else {
+        document.getElementById('icmp-value').textContent = '-- ms';
+        document.getElementById('icmp-rating').textContent = 'N/A';
+    }
+
+    // Update Stratum metric
+    if (metrics.stratumCurrentMs !== null) {
+        document.getElementById('stratum-value').textContent =
+            `${metrics.stratumCurrentMs.toFixed(1)} ms`;
+        document.getElementById('stratum-rating').textContent =
+            getRatingText(metrics.stratumCurrentMs, 'latency');
+        document.getElementById('stratum-rating').className =
+            `metric-rating ${getRatingClass(metrics.stratumCurrentMs, 'latency')}`;
+    } else {
+        document.getElementById('stratum-value').textContent = '-- ms';
+        document.getElementById('stratum-rating').textContent = 'N/A';
+    }
+
+    // Update stats
+    document.getElementById('jobs-count').textContent = metrics.jobsReceived;
+    document.getElementById('disconnect-count').textContent = metrics.totalDisconnects;
+
+    // TODO: Update chart (implement in Iteration 4)
+}
+
+// === Rating Helpers ===
+function getRatingClass(value, type) {
+    const rating = calculateRating(value, type);
+    return `rating-${rating}`;
+}
+
+function getRatingText(value, type) {
+    const rating = calculateRating(value, type);
+    return rating.charAt(0).toUpperCase() + rating.slice(1);
+}
+
+function calculateRating(value, type) {
+    if (type === 'latency') {
+        if (value < 50) return 'excellent';
+        if (value < 100) return 'good';
+        if (value < 200) return 'acceptable';
+        return 'poor';
+    }
+    if (type === 'uptime') {
+        if (value > 99.9) return 'excellent';
+        if (value >= 99.0) return 'good';
+        if (value >= 95.0) return 'acceptable';
+        return 'poor';
+    }
+    return 'good';
+}
+
+// === Stop Test ===
+stopTestBtn.addEventListener('click', async () => {
+    try {
+        await invoke('stop_test', { sessionId: currentSessionId });
+        stopMetricsPolling();
+        await showReport();
+    } catch (error) {
+        console.error('Failed to stop test:', error);
+    }
+});
+
+// === Report ===
+async function showReport() {
+    try {
+        const report = await invoke('get_report', { sessionId: currentSessionId });
+        renderReport(report);
+        showScreen('report');
+    } catch (error) {
+        console.error('Failed to generate report:', error);
+        showError('Failed to generate report: ' + error);
+    }
+}
+
+function renderReport(report) {
+    const reportContainer = document.getElementById('report-content');
+
+    // Simple text-based report for now (will be enhanced in Iteration 6)
+    const reportText = `
+═══════════════════════════════════════════════════════════
+                    STRATUMTEST REPORT
+           Connection Quality Analysis
+═══════════════════════════════════════════════════════════
+Test Date: ${new Date(report.startTime).toLocaleString()} - ${new Date(report.endTime).toLocaleString()}
+Pool: stratum+tcp://${report.config.poolAddress}:${report.config.port}
+Worker: ${report.config.worker}
+Protocol: ${report.config.protocol}
+Duration: ${formatDuration(report.endTime - report.startTime)}
+═══════════════════════════════════════════════════════════
+
+                    OVERALL SCORE: ${report.overallRating.toUpperCase()} (${report.overallScore}/100)
+
+═══════════════════════════════════════════════════════════
+NETWORK QUALITY
+───────────────────────────────────────────────────────
+
+ICMP Ping                        Stratum Latency
+● Min: ${report.icmpMinMs.toFixed(1)}ms                      ● Min: ${report.stratumMinMs.toFixed(1)}ms
+● Avg: ${report.icmpAvgMs.toFixed(1)}ms [${report.networkRating.toUpperCase()}]        ● Avg: ${report.stratumAvgMs.toFixed(1)}ms
+● Max: ${report.icmpMaxMs.toFixed(1)}ms                      ● Max: ${report.stratumMaxMs.toFixed(1)}ms
+
+Jitter: ${report.jitterMs.toFixed(1)}ms                  Packet Loss: ${report.packetLossPercent.toFixed(2)}%
+
+Network Rating: ${report.networkRating.toUpperCase()}
+
+═══════════════════════════════════════════════════════════
+CONNECTION STABILITY
+───────────────────────────────────────────────────────
+
+Uptime: ${report.uptimePercent.toFixed(1)}% [${report.stabilityRating.toUpperCase()}]
+Jobs Received: ${report.totalJobsReceived}
+
+Disconnections by Type:
+🔴 Network Errors:        ${report.disconnectStats.networkErrors}  (affects rating)
+🟡 Pool Idle Timeouts:    ${report.disconnectStats.poolIdleTimeouts}  (expected behavior)
+🔵 Pool Requested:        ${report.disconnectStats.poolRequested}  (planned reconnects)
+─────────────────────────────────────────────────────
+   Total Disconnections:  ${report.disconnectStats.total}
+
+Stability Rating: ${report.stabilityRating.toUpperCase()}
+(Based on network errors only; idle timeouts excluded)
+
+═══════════════════════════════════════════════════════════
+
+🤖 Whatsminer Manager Bot
+Удобное управление майнерами через Telegram
+→ t.me/whatsminer_manager_bot
+
+═══════════════════════════════════════════════════════════
+    `;
+
+    reportContainer.textContent = reportText;
+}
+
+function formatDuration(ms) {
+    const seconds = Math.floor(ms / 1000);
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const secs = seconds % 60;
+
+    if (hours > 0) {
+        return `${hours}h ${minutes}m ${secs}s`;
+    } else if (minutes > 0) {
+        return `${minutes}m ${secs}s`;
+    } else {
+        return `${secs}s`;
+    }
+}
+
+// === Export Buttons ===
+document.getElementById('export-pdf-btn').addEventListener('click', async () => {
+    // TODO: Implement in Iteration 6
+    alert('PDF export will be implemented in Iteration 6');
+});
+
+document.getElementById('export-png-btn').addEventListener('click', async () => {
+    // TODO: Implement in Iteration 6
+    alert('PNG export will be implemented in Iteration 6');
+});
+
+document.getElementById('export-html-btn').addEventListener('click', async () => {
+    try {
+        // Use Tauri dialog to save file
+        const path = await invoke('save_dialog', {
+            defaultPath: `stratumtest-report-${Date.now()}.html`
+        });
+
+        if (path) {
+            await invoke('export_report', {
+                sessionId: currentSessionId,
+                format: 'Html',
+                path: path,
+            });
+            alert('Report exported successfully!');
+        }
+    } catch (error) {
+        alert('Export failed: ' + error);
+    }
+});
+
+// === New Test ===
+newTestBtn.addEventListener('click', () => {
+    currentSessionId = null;
+    configForm.reset();
+    showScreen('config');
+});
+
+// === Error Handling ===
+function showError(message) {
+    configError.textContent = message;
+    configError.style.display = 'block';
+}
+
+function hideError() {
+    configError.style.display = 'none';
+}
+
+// === Initialize ===
+console.log('StratumTest frontend initialized');
