@@ -38,6 +38,9 @@ pub struct TestReport {
     // Disconnection analysis (PRD Section 3.6)
     pub disconnect_stats: DisconnectStats,
 
+    // Server assessment (PRD Section 3.7)
+    pub server_assessment: Option<ServerAssessment>,
+
     // Ratings
     pub network_rating: Rating,
     pub stability_rating: Rating,

@@ -27,16 +27,18 @@ Navigation guide for StratumTest documentation. Use this index to find relevant 
 
 ## Stratum Protocol Implementation (Iterations 2 & 7)
 
-### Stratum V1 (Iteration 2)
-- **10 - Stratum V1 Client** (PENDING)
-  - TCP connection lifecycle
-  - JSON-RPC message format
-  - mining.subscribe (HELLO)
-  - mining.authorize (AUTH)
-  - mining.notify (JOBS)
-  - client.reconnect handling
-  - Idle timeout logic
-  - **PRD Section:** 3.1, 3.6
+### Stratum V1 (Iteration 3)
+- [**10 - Stratum V1 Client**](modules/10-stratum-v1-client.md) (COMPLETE)
+  - TCP connection lifecycle (TcpStream with split read/write)
+  - JSON-RPC message format (request ID generation, error detection)
+  - mining.subscribe (protocol negotiation with client identification)
+  - mining.authorize (worker authentication)
+  - mining.notify (async job notification receiving)
+  - client.reconnect handling (detected from server messages)
+  - Idle timeout detection (time-based classification)
+  - Latency measurement (timed request/response cycles)
+  - **PRD Sections:** 3.1, 3.2, 3.6, 3.7
+  - **Test Coverage:** 27 unit tests in src-tauri/src/stratum/tests.rs
 
 ### Stratum V2 (Iteration 7)
 - **11 - Stratum V2 Client** (PENDING)
@@ -49,15 +51,33 @@ Navigation guide for StratumTest documentation. Use this index to find relevant 
 
 ## Metrics & Monitoring (Iteration 3)
 
-### Latency Measurement
-- **20 - Metrics Collection** (PENDING)
-  - ICMP ping implementation
-  - TCP ping fallback
-  - Stratum latency measurement
-  - 1-second measurement interval
-  - Jitter calculation
-  - Packet loss tracking
-  - **PRD Section:** 3.2, 3.7
+### Dual Latency Measurement
+- [**20 - Metrics Collection**](modules/20-metrics-collection.md) (COMPLETE)
+  - **ICMP Ping:** surge-ping ICMP Echo Request/Reply with hostname resolution
+  - **Stratum Latency:** Application-level response time measurement
+  - **MetricsCollector:** Orchestration of dual measurements at 1-second intervals
+  - **LatencyTracker:** Statistical aggregation (min/avg/max/jitter)
+  - **Graceful Degradation:** Continues without ICMP if firewall-blocked
+  - **TCP Ping Fallback:** Planned for Windows privilege workaround
+  - **Packet Loss Tracking:** Helper function for future extension
+  - **PRD Sections:** 3.2, 3.7
+  - **Test Coverage:** 38 unit tests + 26 integration tests
+  - **File Structure:**
+    - `src-tauri/src/metrics/icmp.rs` - IcmpPinger with surge-ping
+    - `src-tauri/src/metrics/collector.rs` - MetricsCollector orchestration
+    - `src-tauri/src/metrics/tracker.rs` - LatencyTracker statistics
+    - `src-tauri/src/metrics/mod.rs` - Helper functions and re-exports
+
+### Server Assessment
+- [**25 - Server Assessment**](modules/25-server-assessment.md) (COMPLETE)
+  - Server processing time calculation (Stratum response - ICMP RTT)
+  - Protocol capability detection (Stratum V1 extensions, V2 sub-protocols)
+  - Server software identification
+  - Rating system (Excellent < 20ms, Good 20-50ms, Acceptable 50-100ms, Poor > 100ms)
+  - Integration with TestSession for dynamic capability observation
+  - Integration with TestReport for overall score weighting
+  - Jitter calculation (server processing time variability)
+  - **PRD Sections:** 3.7, 5.1
 
 ## Disconnection Handling & Reconnection (Iteration 4)
 
@@ -95,23 +115,23 @@ Navigation guide for StratumTest documentation. Use this index to find relevant 
 ## Quick Reference
 
 ### By PRD Section
-| Section | Module | Iteration |
-|---------|--------|-----------|
-| 3.1 (Stratum Clients) | 10-Stratum V1, 11-Stratum V2 | 2, 7 |
-| 3.2 (Dual Latency) | 01-Core Models, 20-Metrics | 1, 3 |
-| 3.3 (Configuration) | 01-Core Models | 1 |
-| 3.5 (Report Generation) | 30-Report Generation | 6 |
-| 3.6 (Disconnection) | 01-Core Models, 21-Disconnection | 1, 4 |
-| 3.7 (Server Processing) | 01-Core Models, 20-Metrics | 1, 3 |
-| Section 5 (Data Model) | 01-Core Models | 1 |
-| Section 6 (UI/UX) | 22-Dashboard, Tauri IPC | 1, 5 |
+| Section | Module | Iteration | Status |
+|---------|--------|-----------|--------|
+| 3.1 (Stratum Clients) | 10-Stratum V1, 11-Stratum V2 | 3, 7 | Complete/Pending |
+| 3.2 (Dual Latency) | 01-Core Models, 20-Metrics | 1, 3 | Complete/Complete |
+| 3.3 (Configuration) | 01-Core Models | 1 | Complete |
+| 3.5 (Report Generation) | 30-Report Generation | 6 | Pending |
+| 3.6 (Disconnection) | 01-Core Models, 21-Disconnection | 1, 4 | Complete/Pending |
+| 3.7 (Server Processing) | 25-Server Assessment, 20-Metrics | 3, 3 | Complete/Complete |
+| Section 5 (Data Model) | 01-Core Models, 25-Server Assessment | 1, 3 | Complete/Complete |
+| Section 6 (UI/UX) | 22-Dashboard, Tauri IPC | 1, 5 | Complete/Pending |
 
 ### By Iteration
 | Iteration | Modules | Status |
 |-----------|---------|--------|
 | 1 (Setup) | 01-Core Data Models, Tauri IPC | COMPLETE |
-| 2 (Stratum V1) | 10-Stratum V1 Client | PENDING |
-| 3 (Metrics) | 20-Metrics Collection | PENDING |
+| 2 (Stratum V1) | 10-Stratum V1 Client | COMPLETE (Iter 3) |
+| 3 (Metrics) | 20-Metrics Collection, 10-Stratum V1, 25-Server Assessment | COMPLETE |
 | 4 (Disconnection) | 21-Disconnection & Reconnection | PENDING |
 | 5 (Dashboard) | 22-Dashboard UI | PENDING |
 | 6 (Reports) | 30-Report Generation | PENDING |
@@ -126,24 +146,50 @@ src-tauri/src/
 ├── main.rs                 # Tauri entry point, IPC command definitions
 ├── lib.rs                  # Library root exports
 │
-├── models/                 # Iteration 1 (COMPLETE)
+├── models/                 # Iteration 1 (COMPLETE) + Iteration 3 (Server Assessment)
 │   ├── mod.rs             # Module exports & error types
 │   ├── config.rs          # ConnectionConfig, ProtocolVersion
 │   ├── session.rs         # TestSession, SessionStatus, CurrentMetrics
 │   ├── measurement.rs     # LatencyMeasurement
 │   ├── event.rs           # ConnectionEvent, EventType, DisconnectType, DisconnectStats
 │   ├── rating.rs          # Rating enum with threshold functions
-│   └── report.rs          # TestReport, ExportFormat
+│   ├── server.rs          # ServerAssessment, ProtocolCapabilities, StratumV1Capabilities, StratumV2Capabilities
+│   ├── report.rs          # TestReport, ExportFormat
+│   └── tests.rs           # Comprehensive unit tests (includes 64 server assessment tests)
 │
-├── stratum/               # Iterations 2 & 7
-│   ├── mod.rs            # StratumClient trait, factory function
-│   ├── v1.rs             # StratumV1Client implementation
-│   └── v2.rs             # StratumV2Client implementation
+├── stratum/               # Iterations 3 & 7 (Module 10, 11)
+│   ├── mod.rs            # StratumClient trait, factory function, create_client()
+│   ├── v1.rs             # StratumV1Client implementation (Module 10 - COMPLETE)
+│   │   ├── connect() - TCP + JSON-RPC handshake
+│   │   ├── disconnect() - Graceful cleanup
+│   │   ├── authorize() - mining.authorize request
+│   │   ├── measure_latency() - Timed request/response cycle
+│   │   ├── is_connected() - Status check
+│   │   ├── send_request() - Internal JSON-RPC implementation
+│   │   └── receive_notify() - Async notification handler
+│   └── v2.rs             # StratumV2Client implementation (Module 11 - PENDING)
 │
-├── metrics/              # Iteration 3
-│   ├── mod.rs           # ping_host, calculate_jitter, calculate_packet_loss
-│   ├── icmp.rs          # IcmpPinger struct
-│   └── tracker.rs       # LatencyTracker struct
+├── metrics/              # Iteration 3 (Module 20 - COMPLETE)
+│   ├── mod.rs            # ping_host (placeholder), calculate_jitter, calculate_packet_loss
+│   ├── icmp.rs           # IcmpPinger struct (surge-ping ICMP)
+│   │   ├── new() - Create with target address
+│   │   ├── ping() - Measure round-trip time
+│   │   └── is_icmp_available() - Availability check
+│   ├── collector.rs       # MetricsCollector orchestration
+│   │   ├── new() - Create empty collector
+│   │   ├── init() - Setup ICMP and Stratum clients
+│   │   ├── collect_measurement() - Single measurement
+│   │   ├── collect_for_duration() - Interval collection
+│   │   ├── icmp_stats() - Aggregated statistics
+│   │   └── stratum_stats() - Response time statistics
+│   ├── tracker.rs        # LatencyTracker statistics
+│   │   ├── new() - Create tracker
+│   │   ├── add_measurement() - Record value
+│   │   ├── min() - Minimum
+│   │   ├── max() - Maximum
+│   │   ├── avg() - Average
+│   │   └── jitter() - Standard deviation
+│   └── tests.rs          # 38 unit tests for metrics
 │
 └── report/              # Iteration 6
     ├── mod.rs          # export function
@@ -231,5 +277,8 @@ For bugs or missing documentation:
 
 ---
 
-**Last Updated:** Iteration 1 - Project Setup & Core Structures
-**Next Review:** After Iteration 2 (Stratum V1 Implementation)
+**Last Updated:** Iteration 3 - Core Stratum V1 + Metrics Collection Implementation
+**Modules Created:**
+- Module 10: Stratum V1 Client (207 lines, 27 tests)
+- Module 20: Metrics Collection (95+139 lines, 64 tests)
+**Next Review:** After Iteration 4 (Disconnection & Reconnection Implementation)
