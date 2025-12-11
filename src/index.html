@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StratumTest v1.0</title>
+    <link rel="stylesheet" href="styles/main.css">
+</head>
+<body>
+    <div class="app">
+        <!-- Configuration Form (Initial State) -->
+        <div id="config-screen" class="screen active">
+            <div class="container">
+                <header class="app-header">
+                    <h1>StratumTest</h1>
+                    <p class="subtitle">Mining Pool Connection Quality Analyzer</p>
+                </header>
+
+                <form id="config-form" class="config-form">
+                    <div class="form-group">
+                        <label for="pool-address">Pool Address</label>
+                        <input
+                            type="text"
+                            id="pool-address"
+                            name="poolAddress"
+                            placeholder="eu.stratum.slushpool.com"
+                            required
+                        >
+                        <span class="hint">Hostname or IP address (1-253 characters)</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="port">Port</label>
+                        <input
+                            type="number"
+                            id="port"
+                            name="port"
+                            value="3333"
+                            min="1"
+                            max="65535"
+                            required
+                        >
+                        <span class="hint">Default: 3333 (V1), 3336 (V2)</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="worker">Worker Name</label>
+                        <input
+                            type="text"
+                            id="worker"
+                            name="worker"
+                            placeholder="wallet.worker1"
+                            required
+                        >
+                        <span class="hint">Format: wallet.worker or just worker (max 128 chars)</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="password">Password (optional)</label>
+                        <input
+                            type="password"
+                            id="password"
+                            name="password"
+                            value="x"
+                        >
+                        <span class="hint">Default: x</span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="protocol">Protocol</label>
+                        <select id="protocol" name="protocol">
+                            <option value="StratumV1" selected>Stratum V1 (JSON-RPC)</option>
+                            <option value="StratumV2">Stratum V2 (Binary + Encryption)</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="duration">Test Duration</label>
+                        <select id="duration" name="testDurationSecs">
+                            <option value="60">1 minute (quick check)</option>
+                            <option value="300">5 minutes</option>
+                            <option value="900" selected>15 minutes</option>
+                            <option value="1800">30 minutes</option>
+                            <option value="3600">1 hour</option>
+                            <option value="21600">6 hours</option>
+                            <option value="43200">12 hours</option>
+                            <option value="86400">24 hours</option>
+                        </select>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-large">
+                        Start Test
+                    </button>
+
+                    <div class="error-message" id="config-error" style="display: none;"></div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Dashboard (Testing State) -->
+        <div id="dashboard-screen" class="screen">
+            <div class="container">
+                <div class="dashboard-header">
+                    <div class="pool-info">
+                        <h2 id="pool-display">Pool: stratum+tcp://...</h2>
+                        <div class="status-row">
+                            <span id="worker-display">Worker: ...</span>
+                            <span id="protocol-display">Protocol: Stratum V1</span>
+                        </div>
+                    </div>
+                    <div class="timer-section">
+                        <div class="status-indicator">
+                            <span class="status-dot" id="connection-status"></span>
+                            <span id="status-text">Connecting...</span>
+                        </div>
+                        <div class="timer">
+                            <span id="elapsed-time">00:00</span> /
+                            <span id="total-time">15:00</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="metrics-cards">
+                    <div class="metric-card">
+                        <div class="metric-label">ICMP Ping</div>
+                        <div class="metric-value" id="icmp-value">-- ms</div>
+                        <div class="metric-rating" id="icmp-rating"></div>
+                    </div>
+
+                    <div class="metric-card">
+                        <div class="metric-label">Stratum Latency</div>
+                        <div class="metric-value" id="stratum-value">-- ms</div>
+                        <div class="metric-rating" id="stratum-rating"></div>
+                    </div>
+
+                    <div class="metric-card">
+                        <div class="metric-label">Uptime</div>
+                        <div class="metric-value" id="uptime-value">--%</div>
+                        <div class="metric-rating" id="uptime-rating"></div>
+                    </div>
+                </div>
+
+                <div class="stats-row">
+                    <span>Jobs: <strong id="jobs-count">0</strong></span>
+                    <span>Disconnects: <strong id="disconnect-count">0</strong></span>
+                    <span>Jitter: <strong id="jitter-value">-- ms</strong></span>
+                </div>
+
+                <div class="chart-container">
+                    <canvas id="latency-chart"></canvas>
+                </div>
+
+                <button class="btn btn-secondary" id="stop-test-btn">
+                    Stop Test
+                </button>
+            </div>
+        </div>
+
+        <!-- Report (Complete State) -->
+        <div id="report-screen" class="screen">
+            <div class="container">
+                <div class="report-container" id="report-content">
+                    <!-- Report will be dynamically generated here -->
+                </div>
+
+                <div class="button-group">
+                    <button class="btn btn-primary" id="export-pdf-btn">Export PDF</button>
+                    <button class="btn btn-primary" id="export-png-btn">Export PNG</button>
+                    <button class="btn btn-primary" id="export-html-btn">Export HTML</button>
+                    <button class="btn btn-secondary" id="new-test-btn">New Test</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Banner (Always Visible) -->
+        <footer class="app-banner">
+            <span class="banner-icon">🤖</span>
+            <span class="banner-text">Whatsminer Manager Bot — Управляйте майнерами через Telegram</span>
+            <a href="https://t.me/whatsminer_manager_bot" class="banner-link" target="_blank">
+                t.me/whatsminer_manager_bot
+            </a>
+        </footer>
+    </div>
+
+    <script src="scripts/main.js" type="module"></script>
+</body>
+</html>
