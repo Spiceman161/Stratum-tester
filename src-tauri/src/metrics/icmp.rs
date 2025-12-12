@@ -1,7 +1,6 @@
 /// ICMP pinger for network latency measurement
 ///
 /// Based on PRD Section 3.2 - uses surge-ping for ICMP Echo Request/Reply
-use std::time::Duration;
 use surge_ping::{Client, Config, PingIdentifier, PingSequence};
 
 pub struct IcmpPinger {

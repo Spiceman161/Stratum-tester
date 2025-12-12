@@ -268,6 +268,7 @@ mod tests {
             worker: "test.worker".to_string(),
             password: "x".to_string(),
             protocol: ProtocolVersion::StratumV1,
+            test_duration_secs: 600,
         };
 
         let mut collector = MetricsCollector::new();
@@ -285,6 +286,7 @@ mod tests {
             worker: "test.worker".to_string(),
             password: "x".to_string(),
             protocol: ProtocolVersion::StratumV1,
+            test_duration_secs: 600,
         };
 
         let mut collector = MetricsCollector::new();
@@ -303,6 +305,7 @@ mod tests {
             worker: "test.worker".to_string(),
             password: "x".to_string(),
             protocol: ProtocolVersion::StratumV1,
+            test_duration_secs: 600,
         };
 
         let mut collector = MetricsCollector::new();

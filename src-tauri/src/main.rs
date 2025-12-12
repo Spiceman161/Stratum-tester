@@ -291,7 +291,10 @@ mod tests {
         // Longer base64 string
         let input = "VGhpcyBpcyBhIGxvbmdlciB0ZXN0IHN0cmluZyB0byBjaGVjayBpZiBkZWNvZGluZyB3b3JrcyBwcm9wZXJseQ==";
         let result = base64_decode(input).expect("Decode failed");
-        assert_eq!(result, b"This is a longer test string to check if decoding works properly");
+        assert_eq!(
+            result,
+            b"This is a longer test string to check if decoding works properly"
+        );
     }
 
     #[test]

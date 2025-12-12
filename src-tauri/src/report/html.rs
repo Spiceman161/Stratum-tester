@@ -297,7 +297,9 @@ fn generate_disconnect_log_section(report: &TestReport) -> String {
             crate::models::DisconnectType::PoolIdleTimeout { .. } => {
                 "Pool Idle Timeout (Expected)".to_string()
             }
-            crate::models::DisconnectType::PoolRequested { new_host, new_port, .. } => {
+            crate::models::DisconnectType::PoolRequested {
+                new_host, new_port, ..
+            } => {
                 if let (Some(host), Some(port)) = (new_host, new_port) {
                     format!("Pool Requested: {}:{}", host, port)
                 } else {

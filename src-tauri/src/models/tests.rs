@@ -2359,8 +2359,7 @@ mod test_report_tests {
         let report = sample_report();
         let json = serde_json::to_string(&report).expect("Serialization failed");
 
-        let deserialized: TestReport =
-            serde_json::from_str(&json).expect("Deserialization failed");
+        let deserialized: TestReport = serde_json::from_str(&json).expect("Deserialization failed");
         assert_eq!(deserialized.overall_score, 78);
         assert_eq!(deserialized.total_jobs_received, 3847);
     }
