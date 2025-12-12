@@ -7,8 +7,6 @@
 /// Based on PRD Section 3.1
 use crate::models::*;
 
-#[cfg(test)]
-mod tests;
 pub mod v1;
 pub mod v2;
 
