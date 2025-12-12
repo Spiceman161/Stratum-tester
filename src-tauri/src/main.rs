@@ -106,6 +106,87 @@ async fn export_report(
     }
 }
 
+/// Save PNG file from base64 data (for PNG export)
+#[tauri::command]
+async fn save_png_file(path: String, base64_data: String) -> Result<(), String> {
+    use std::fs;
+
+    // Decode base64 to bytes
+    let bytes = base64_decode(&base64_data).map_err(|e| format!("Base64 decode failed: {}", e))?;
+
+    // Write to file
+    fs::write(&path, bytes).map_err(|e| format!("Failed to write file: {}", e))?;
+
+    Ok(())
+}
+
+/// Decode base64 string to bytes
+fn base64_decode(input: &str) -> Result<Vec<u8>, String> {
+    // Simple base64 decoder
+    const DECODE_TABLE: [u8; 256] = {
+        let mut table = [255u8; 256];
+        let mut i = 0;
+        while i < 26 {
+            table[(b'A' + i) as usize] = i;
+            table[(b'a' + i) as usize] = i + 26;
+            i += 1;
+        }
+        let mut i = 0;
+        while i < 10 {
+            table[(b'0' + i) as usize] = i + 52;
+            i += 1;
+        }
+        table[b'+' as usize] = 62;
+        table[b'/' as usize] = 63;
+        table
+    };
+
+    let mut output = Vec::new();
+    let input_bytes = input.as_bytes();
+    let mut i = 0;
+
+    while i < input_bytes.len() {
+        // Skip padding and whitespace
+        if input_bytes[i] == b'=' || input_bytes[i].is_ascii_whitespace() {
+            i += 1;
+            continue;
+        }
+
+        // Need at least 4 characters for a valid group
+        if i + 3 >= input_bytes.len() {
+            break;
+        }
+
+        // Validate all indices are within ASCII range (extra safety)
+        for j in 0..4 {
+            if (input_bytes[i + j] as usize) >= 256 {
+                return Err("Invalid base64 character index".to_string());
+            }
+        }
+
+        let a = DECODE_TABLE[input_bytes[i] as usize];
+        let b = DECODE_TABLE[input_bytes[i + 1] as usize];
+        let c = DECODE_TABLE[input_bytes[i + 2] as usize];
+        let d = DECODE_TABLE[input_bytes[i + 3] as usize];
+
+        if a == 255 || b == 255 || c == 255 || d == 255 {
+            return Err("Invalid base64 character".to_string());
+        }
+
+        output.push((a << 2) | (b >> 4));
+        if input_bytes[i + 2] != b'=' {
+            output.push((b << 4) | (c >> 2));
+        }
+        if input_bytes[i + 3] != b'=' {
+            output.push((c << 6) | d);
+        }
+
+        i += 4;
+    }
+
+    Ok(output)
+}
+
 fn main() {
     // Initialize logging
     tracing_subscriber::fmt()
@@ -120,13 +201,219 @@ fn main() {
     tauri::Builder::default()
         .manage(AppState::default())
         .plugin(tauri_plugin_shell::init())
+        .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             start_test,
             stop_test,
             get_current_metrics,
             get_report,
             export_report,
+            save_png_file,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+// ============================================================================
+// TESTS FOR BASE64_DECODE AND SAVE_PNG_FILE (PRD Section 3.5 - F5.6)
+// ============================================================================
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use std::path::Path;
+
+    #[test]
+    fn test_base64_decode_valid_simple() {
+        // "Hello" in base64 is "SGVsbG8="
+        let result = base64_decode("SGVsbG8=").expect("Decode failed");
+        assert_eq!(result, b"Hello");
+    }
+
+    #[test]
+    fn test_base64_decode_valid_with_numbers() {
+        // "Test123" in base64
+        let result = base64_decode("VGVzdDEyMw==").expect("Decode failed");
+        assert_eq!(result, b"Test123");
+    }
+
+    #[test]
+    fn test_base64_decode_valid_special_chars() {
+        // Test with + and / characters
+        let result = base64_decode("VGhpcyBpcyBhIHRlc3Q+Pz8=").expect("Decode failed");
+        assert_eq!(result, b"This is a test>??");
+    }
+
+    #[test]
+    fn test_base64_decode_empty_string() {
+        let result = base64_decode("").expect("Decode failed");
+        assert_eq!(result.len(), 0);
+    }
+
+    #[test]
+    fn test_base64_decode_with_whitespace() {
+        // Base64 with spaces should be skipped
+        let result = base64_decode("SGVs bG8=").expect("Decode failed");
+        assert_eq!(result, b"Hello");
+    }
+
+    #[test]
+    fn test_base64_decode_invalid_character() {
+        // "@" is not a valid base64 character
+        let result = base64_decode("SGVs@@8=");
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_base64_decode_padding_single() {
+        // "Hi" in base64 is "SGk=" (one padding character)
+        let result = base64_decode("SGk=").expect("Decode failed");
+        assert_eq!(result, b"Hi");
+    }
+
+    #[test]
+    fn test_base64_decode_padding_double() {
+        // "A" in base64 is "QQ==" (two padding characters)
+        let result = base64_decode("QQ==").expect("Decode failed");
+        assert_eq!(result, b"A");
+    }
+
+    #[test]
+    fn test_base64_decode_no_padding() {
+        // "ABC" in base64 is "QUJD" (no padding)
+        let result = base64_decode("QUJD").expect("Decode failed");
+        assert_eq!(result, b"ABC");
+    }
+
+    #[test]
+    fn test_base64_decode_long_string() {
+        // Longer base64 string
+        let input = "VGhpcyBpcyBhIGxvbmdlciB0ZXN0IHN0cmluZyB0byBjaGVjayBpZiBkZWNvZGluZyB3b3JrcyBwcm9wZXJseQ==";
+        let result = base64_decode(input).expect("Decode failed");
+        assert_eq!(result, b"This is a longer test string to check if decoding works properly");
+    }
+
+    #[test]
+    fn test_base64_decode_all_valid_chars() {
+        // All base64 characters: A-Z, a-z, 0-9, +, /
+        let input = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/==";
+        let result = base64_decode(input);
+        // Should not error (though result length depends on actual encoding)
+        assert!(result.is_ok());
+    }
+
+    #[test]
+    fn test_save_png_file_valid() {
+        // Create a temporary directory for testing
+        let temp_dir = std::env::temp_dir().join("stratumtest_tests");
+        let _ = fs::create_dir_all(&temp_dir);
+
+        let test_path = temp_dir.join("test_image.png");
+        let path_str = test_path.to_string_lossy().to_string();
+
+        // Simple PNG file signature in base64 (just the first few bytes)
+        // This is not a valid PNG but enough to test the file write
+        let base64_data = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+
+        let result = tokio::runtime::Runtime::new()
+            .unwrap()
+            .block_on(save_png_file(path_str.clone(), base64_data.to_string()));
+
+        assert!(result.is_ok());
+        assert!(Path::new(&path_str).exists());
+
+        // Cleanup
+        let _ = fs::remove_file(&test_path);
+        let _ = fs::remove_dir(&temp_dir);
+    }
+
+    #[test]
+    fn test_save_png_file_invalid_base64() {
+        let temp_dir = std::env::temp_dir().join("stratumtest_tests");
+        let _ = fs::create_dir_all(&temp_dir);
+
+        let test_path = temp_dir.join("test_invalid.png");
+        let path_str = test_path.to_string_lossy().to_string();
+
+        // Invalid base64 with "@" character
+        let base64_data = "invalid@@base64";
+
+        let result = tokio::runtime::Runtime::new()
+            .unwrap()
+            .block_on(save_png_file(path_str, base64_data.to_string()));
+
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_save_png_file_empty_base64() {
+        let temp_dir = std::env::temp_dir().join("stratumtest_tests");
+        let _ = fs::create_dir_all(&temp_dir);
+
+        let test_path = temp_dir.join("test_empty.png");
+        let path_str = test_path.to_string_lossy().to_string();
+
+        let result = tokio::runtime::Runtime::new()
+            .unwrap()
+            .block_on(save_png_file(path_str.clone(), String::new()));
+
+        assert!(result.is_ok());
+        assert!(Path::new(&path_str).exists());
+
+        // Cleanup
+        let _ = fs::remove_file(&test_path);
+        let _ = fs::remove_dir(&temp_dir);
+    }
+
+    #[test]
+    fn test_save_png_file_invalid_path() {
+        // Use an invalid/non-existent directory in path
+        #[cfg(target_os = "windows")]
+        let invalid_path = "Z:\\nonexistent\\path\\file.png";
+        #[cfg(not(target_os = "windows"))]
+        let invalid_path = "/nonexistent/path/that/does/not/exist/file.png";
+
+        let result = tokio::runtime::Runtime::new()
+            .unwrap()
+            .block_on(save_png_file(
+                invalid_path.to_string(),
+                "SGVsbG8=".to_string(),
+            ));
+
+        // Should fail due to invalid path
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_base64_decode_multiple_padding_combinations() {
+        // Test various padding scenarios
+        let test_cases = vec![
+            ("QQ==", b"A".to_vec()),           // 2 padding
+            ("QUI=", b"AB".to_vec()),          // 1 padding
+            ("QUJD", b"ABC".to_vec()),         // 0 padding
+            ("QUJDRAo=", b"ABCDE\n".to_vec()), // Mixed
+        ];
+
+        for (input, expected) in test_cases {
+            let result = base64_decode(input).expect(&format!("Decode failed for: {}", input));
+            assert_eq!(
+                result, expected,
+                "Failed for input: {}, expected: {:?}, got: {:?}",
+                input, expected, result
+            );
+        }
+    }
+
+    #[test]
+    fn test_base64_decode_binary_data() {
+        // Test with actual binary PNG signature (first 8 bytes of PNG)
+        // PNG magic: 89 50 4E 47 0D 0A 1A 0A
+        // In base64: iVBORw0KGgo=
+        let result = base64_decode("iVBORw0KGgo=").expect("Decode failed");
+        assert_eq!(result.len(), 8);
+        assert_eq!(result[0], 0x89);
+        assert_eq!(result[1], 0x50);
+        assert_eq!(result[2], 0x4E);
+    }
 }

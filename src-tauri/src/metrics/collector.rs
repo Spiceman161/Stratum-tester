@@ -3,7 +3,7 @@
 /// Based on PRD Section 3.2
 use crate::metrics::{IcmpPinger, LatencyTracker};
 use crate::models::{ConnectionConfig, LatencyMeasurement};
-use crate::stratum::{StratumClient, StratumV1Client};
+use crate::stratum::{StratumClient, v1::StratumV1Client};
 use chrono::Utc;
 use tokio::time::{interval, Duration};
 

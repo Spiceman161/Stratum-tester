@@ -155,8 +155,10 @@ impl StratumClient for StratumV1Client {
         tracing::debug!("Subscribe result: {:?}", subscribe_result);
 
         // Perform mining.authorize
+        let worker = self.config.worker.clone();
+        let password = self.config.password.clone();
         let authorized = self
-            .authorize(&self.config.worker, &self.config.password)
+            .authorize(&worker, &password)
             .await?;
 
         if !authorized {
