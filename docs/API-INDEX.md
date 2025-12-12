@@ -90,16 +90,24 @@ Navigation guide for StratumTest documentation. Use this index to find relevant 
   - Event logging
   - **PRD Section:** 3.6
 
-## Dashboard & Real-Time UI (Iteration 5)
+## Dashboard & Real-Time UI (Iteration 4)
 
 ### Frontend Components
-- **22 - Dashboard UI** (PENDING)
-  - Real-time latency graph
+- [**26 - Real-time Dashboard**](modules/26-real-time-dashboard.md) (COMPLETE)
+  - LatencyChart class (Chart.js wrapper)
+  - Live dual-latency graph (ICMP + Stratum)
+  - Metrics cards with color-coded ratings
   - Connection status indicator
-  - Metrics display
-  - Event log view
-  - Timer displays
-  - **PRD Section:** 6
+  - Real-time metrics polling (1-second intervals)
+  - Memory management (300 data points rolling window)
+  - Disconnection detection and marking
+  - Test progress timer
+  - **PRD Sections:** 3.4 (F4.1-F4.8), 6.2, 4.1
+  - **Test Coverage:** Manual browser testing (Chrome DevTools)
+  - **File Structure:**
+    - `src/scripts/chart.js` - LatencyChart class (254 lines)
+    - `src/scripts/main.js` - Dashboard integration (409 lines)
+    - `src/index.html` - Dashboard UI structure + Chart.js CDN
 
 ## Report Generation & Export (Iteration 6)
 
@@ -120,11 +128,12 @@ Navigation guide for StratumTest documentation. Use this index to find relevant 
 | 3.1 (Stratum Clients) | 10-Stratum V1, 11-Stratum V2 | 3, 7 | Complete/Pending |
 | 3.2 (Dual Latency) | 01-Core Models, 20-Metrics | 1, 3 | Complete/Complete |
 | 3.3 (Configuration) | 01-Core Models | 1 | Complete |
+| 3.4 (Real-time Dashboard) | 26-Dashboard | 4 | Complete |
 | 3.5 (Report Generation) | 30-Report Generation | 6 | Pending |
 | 3.6 (Disconnection) | 01-Core Models, 21-Disconnection | 1, 4 | Complete/Pending |
 | 3.7 (Server Processing) | 25-Server Assessment, 20-Metrics | 3, 3 | Complete/Complete |
 | Section 5 (Data Model) | 01-Core Models, 25-Server Assessment | 1, 3 | Complete/Complete |
-| Section 6 (UI/UX) | 22-Dashboard, Tauri IPC | 1, 5 | Complete/Pending |
+| Section 6 (UI/UX) | 26-Dashboard, Tauri IPC | 1, 4 | Complete/Complete |
 
 ### By Iteration
 | Iteration | Modules | Status |
@@ -132,8 +141,8 @@ Navigation guide for StratumTest documentation. Use this index to find relevant 
 | 1 (Setup) | 01-Core Data Models, Tauri IPC | COMPLETE |
 | 2 (Stratum V1) | 10-Stratum V1 Client | COMPLETE (Iter 3) |
 | 3 (Metrics) | 20-Metrics Collection, 10-Stratum V1, 25-Server Assessment | COMPLETE |
-| 4 (Disconnection) | 21-Disconnection & Reconnection | PENDING |
-| 5 (Dashboard) | 22-Dashboard UI | PENDING |
+| 4 (Dashboard) | 26-Real-time Dashboard | COMPLETE |
+| 5 (Disconnection) | 21-Disconnection & Reconnection | PENDING |
 | 6 (Reports) | 30-Report Generation | PENDING |
 | 7 (Stratum V2) | 11-Stratum V2 Client | PENDING |
 
@@ -277,8 +286,7 @@ For bugs or missing documentation:
 
 ---
 
-**Last Updated:** Iteration 3 - Core Stratum V1 + Metrics Collection Implementation
+**Last Updated:** Iteration 4 - Real-time Dashboard Implementation
 **Modules Created:**
-- Module 10: Stratum V1 Client (207 lines, 27 tests)
-- Module 20: Metrics Collection (95+139 lines, 64 tests)
-**Next Review:** After Iteration 4 (Disconnection & Reconnection Implementation)
+- Module 26: Real-time Dashboard (254 chart.js + 409 main.js lines, manual browser testing)
+**Next Review:** After Iteration 5 (Disconnection & Reconnection Implementation)
