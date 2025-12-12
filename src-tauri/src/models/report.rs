@@ -38,6 +38,9 @@ pub struct TestReport {
     // Disconnection analysis (PRD Section 3.6)
     pub disconnect_stats: DisconnectStats,
 
+    // Disconnection log with timestamps (PRD Section 3.5 - F5.5)
+    pub disconnect_log: Vec<DisconnectEvent>,
+
     // Server assessment (PRD Section 3.7)
     pub server_assessment: Option<ServerAssessment>,
 

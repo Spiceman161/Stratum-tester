@@ -206,3 +206,37 @@ impl DisconnectStats {
         self.network_errors
     }
 }
+
+/// Disconnection event for report log (PRD Section 3.5 - F5.5)
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DisconnectEvent {
+    /// Event timestamp
+    pub timestamp: DateTime<Utc>,
+
+    /// Disconnection type
+    pub disconnect_type: DisconnectType,
+
+    /// Duration offline in milliseconds
+    pub duration_offline_ms: u64,
+
+    /// Time since last job in seconds
+    pub time_since_last_job_sec: u64,
+}
+
+impl DisconnectEvent {
+    /// Create a new disconnection event
+    pub fn new(
+        timestamp: DateTime<Utc>,
+        disconnect_type: DisconnectType,
+        duration_offline_ms: u64,
+        time_since_last_job_sec: u64,
+    ) -> Self {
+        Self {
+            timestamp,
+            disconnect_type,
+            duration_offline_ms,
+            time_since_last_job_sec,
+        }
+    }
+}

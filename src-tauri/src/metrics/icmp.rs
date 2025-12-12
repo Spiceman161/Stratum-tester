@@ -1,7 +1,6 @@
 /// ICMP pinger for network latency measurement
 ///
 /// Based on PRD Section 3.2 - uses surge-ping for ICMP Echo Request/Reply
-use std::time::Duration;
 use surge_ping::{Client, Config, PingIdentifier, PingSequence};
 
 pub struct IcmpPinger {
@@ -20,7 +19,7 @@ impl IcmpPinger {
     /// Result with IcmpPinger or error if ICMP socket cannot be created
     pub fn new(target: String) -> Result<Self, String> {
         // Create ICMP client with 2-second timeout
-        let config = Config::builder().timeout(Duration::from_secs(2)).build();
+        let config = Config::default();
 
         let client = Client::new(&config).map_err(|e| {
             format!(
