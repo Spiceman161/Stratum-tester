@@ -146,6 +146,20 @@ impl TestSession {
             None
         };
 
+        // Calculate real-time uptime and jitter (PRD Section 3.4 - F4.6)
+        // Only calculate if we have enough measurements to make it meaningful
+        let uptime_percent = if self.measurements.len() >= 2 {
+            Some(self.calculate_uptime())
+        } else {
+            None
+        };
+
+        let jitter_ms = if self.measurements.len() >= 2 {
+            Some(self.calculate_jitter())
+        } else {
+            None
+        };
+
         CurrentMetrics {
             session_id: self.id.to_string(),
             status: self.status.clone(),
@@ -156,6 +170,8 @@ impl TestSession {
             connection_active,
             jobs_received: self.jobs_received,
             total_disconnects: self.count_disconnects(),
+            uptime_percent,
+            jitter_ms,
         }
     }
 
@@ -432,4 +448,7 @@ pub struct CurrentMetrics {
     pub connection_active: bool,
     pub jobs_received: u32,
     pub total_disconnects: u32,
+    // PRD Section 3.4 (F4.6) - Real-time uptime and jitter display
+    pub uptime_percent: Option<f64>,
+    pub jitter_ms: Option<f64>,
 }

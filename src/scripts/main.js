@@ -3,12 +3,16 @@
  * Integrates with Tauri backend via IPC commands
  */
 
+// Import chart module
+import { LatencyChart } from './chart.js';
+
 // Tauri API will be available at window.__TAURI__
 const { invoke } = window.__TAURI_INTERNALS__;
 
 // App state
 let currentSessionId = null;
 let metricsInterval = null;
+let latencyChart = null; // Chart instance for live graph
 
 // DOM elements
 const screens = {
@@ -52,6 +56,13 @@ configForm.addEventListener('submit', async (e) => {
 
         // Switch to dashboard
         showScreen('dashboard');
+
+        // Initialize chart for this test session
+        if (latencyChart) {
+            latencyChart.clear();
+        } else {
+            latencyChart = new LatencyChart('latency-chart');
+        }
 
         // Start polling metrics
         startMetricsPolling();
@@ -149,11 +160,42 @@ function updateMetrics(metrics) {
         document.getElementById('stratum-rating').textContent = 'N/A';
     }
 
+    // Update Uptime metric (if available in metrics)
+    // Note: uptime will be calculated when we have enough measurement data
+    if (metrics.uptimePercent !== undefined && metrics.uptimePercent !== null) {
+        document.getElementById('uptime-value').textContent =
+            `${metrics.uptimePercent.toFixed(1)}%`;
+        document.getElementById('uptime-rating').textContent =
+            getRatingText(metrics.uptimePercent, 'uptime');
+        document.getElementById('uptime-rating').className =
+            `metric-rating ${getRatingClass(metrics.uptimePercent, 'uptime')}`;
+    } else {
+        document.getElementById('uptime-value').textContent = '--%';
+        document.getElementById('uptime-rating').textContent = 'N/A';
+    }
+
+    // Update jitter (if available)
+    if (metrics.jitterMs !== undefined && metrics.jitterMs !== null) {
+        document.getElementById('jitter-value').textContent = `${metrics.jitterMs.toFixed(1)} ms`;
+    } else {
+        document.getElementById('jitter-value').textContent = '-- ms';
+    }
+
     // Update stats
     document.getElementById('jobs-count').textContent = metrics.jobsReceived;
     document.getElementById('disconnect-count').textContent = metrics.totalDisconnects;
 
-    // TODO: Update chart (implement in Iteration 4)
+    // Detect connection state changes for graph markers
+    detectConnectionStateChange(metrics);
+
+    // Update live latency chart (PRD Section 3.4 - F4.7)
+    if (latencyChart) {
+        latencyChart.addMeasurement(
+            metrics.elapsedSecs,
+            metrics.icmpCurrentMs,
+            metrics.stratumCurrentMs
+        );
+    }
 }
 
 // === Rating Helpers ===
@@ -316,6 +358,12 @@ document.getElementById('export-html-btn').addEventListener('click', async () =>
 newTestBtn.addEventListener('click', () => {
     currentSessionId = null;
     configForm.reset();
+
+    // Clear chart for new test
+    if (latencyChart) {
+        latencyChart.clear();
+    }
+
     showScreen('config');
 });
 
@@ -327,6 +375,33 @@ function showError(message) {
 
 function hideError() {
     configError.style.display = 'none';
+}
+
+// === Event Listeners for Backend Events ===
+// Listen for connection events (PRD Section 5.3 - Frontend Events)
+// This will be used to mark disconnections on graph
+
+// Note: This will be fully implemented when backend emits events
+// For now, we detect disconnection state changes in updateMetrics()
+let previousConnectionState = null;
+
+// Detect connection state changes and mark on graph
+function detectConnectionStateChange(metrics) {
+    if (previousConnectionState === null) {
+        previousConnectionState = metrics.connectionActive;
+        return;
+    }
+
+    // Disconnection detected (PRD Section 3.6)
+    if (previousConnectionState === true && metrics.connectionActive === false) {
+        if (latencyChart) {
+            // Mark disconnection on graph
+            // Type detection: network/idle/requested (will be enhanced when backend provides classification)
+            latencyChart.markDisconnection(metrics.elapsedSecs, 'network');
+        }
+    }
+
+    previousConnectionState = metrics.connectionActive;
 }
 
 // === Initialize ===
