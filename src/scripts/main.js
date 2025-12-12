@@ -133,13 +133,44 @@ function stopMetricsPolling() {
 }
 
 function updateMetrics(metrics) {
-    // Update connection status
+    // Update connection status (PRD Section 3.6 - Auto-reconnect display)
     const statusDot = document.getElementById('connection-status');
     const statusText = document.getElementById('status-text');
 
     if (metrics.connectionActive) {
         statusDot.className = 'status-dot connected';
         statusText.textContent = 'Connected';
+    } else if (metrics.reconnecting) {
+        // Show reconnection status with countdown and attempt number
+        statusDot.className = 'status-dot reconnecting';
+
+        // Determine disconnect type emoji
+        let typeEmoji = '🔴'; // Default: Network Error
+        let typeText = 'Network Error';
+
+        if (metrics.lastDisconnectType) {
+            if (metrics.lastDisconnectType.PoolIdleTimeout) {
+                typeEmoji = '🟡';
+                typeText = 'Pool Idle Timeout';
+            } else if (metrics.lastDisconnectType.PoolRequested) {
+                typeEmoji = '🔵';
+                typeText = 'Pool Requested';
+            }
+        }
+
+        // Build status message
+        let statusMessage = `${typeEmoji} Reconnecting`;
+
+        if (metrics.reconnectAttempt !== null && metrics.reconnectAttempt !== undefined) {
+            statusMessage += ` (attempt ${metrics.reconnectAttempt})`;
+        }
+
+        if (metrics.reconnectCountdownSecs !== null && metrics.reconnectCountdownSecs !== undefined) {
+            statusMessage += ` in ${metrics.reconnectCountdownSecs}s`;
+        }
+
+        statusText.textContent = statusMessage;
+        statusText.title = typeText; // Tooltip with full disconnect type
     } else {
         statusDot.className = 'status-dot disconnected';
         statusText.textContent = 'Disconnected';

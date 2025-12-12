@@ -113,15 +113,20 @@ impl ServerAssessment {
 }
 
 /// Protocol capabilities (V1 or V2)
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "protocol", rename_all = "camelCase")]
 pub enum ProtocolCapabilities {
-    #[default]
     /// Stratum V1 capabilities
     V1(StratumV1Capabilities),
 
     /// Stratum V2 capabilities
     V2(StratumV2Capabilities),
+}
+
+impl Default for ProtocolCapabilities {
+    fn default() -> Self {
+        ProtocolCapabilities::V1(StratumV1Capabilities::default())
+    }
 }
 
 /// Stratum V1 protocol capabilities

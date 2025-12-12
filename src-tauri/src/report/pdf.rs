@@ -122,7 +122,14 @@ pub fn export_pdf(report: &TestReport, path: &str) -> Result<(), String> {
     y_pos -= line_height;
 
     // Network Quality
-    y_pos = add_line(&current_layer, &font, "NETWORK QUALITY", 12.0, y_pos, left_margin);
+    y_pos = add_line(
+        &current_layer,
+        &font,
+        "NETWORK QUALITY",
+        12.0,
+        y_pos,
+        left_margin,
+    );
 
     y_pos = add_line(
         &current_layer,

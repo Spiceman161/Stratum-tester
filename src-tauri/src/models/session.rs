@@ -160,6 +160,15 @@ impl TestSession {
             None
         };
 
+        // Get last disconnect type from events (PRD Section 3.6)
+        let last_disconnect_type = self.events.iter().rev().find_map(|e| {
+            if let EventType::Disconnected { classification } = &e.event_type {
+                Some(classification.clone())
+            } else {
+                None
+            }
+        });
+
         CurrentMetrics {
             session_id: self.id.to_string(),
             status: self.status.clone(),
@@ -172,6 +181,11 @@ impl TestSession {
             total_disconnects: self.count_disconnects(),
             uptime_percent,
             jitter_ms,
+            // Reconnection status - will be populated by test runner when implemented
+            reconnecting: !connection_active && self.status == SessionStatus::Running,
+            reconnect_attempt: None,        // Will be updated by test runner
+            reconnect_countdown_secs: None, // Will be updated by test runner
+            last_disconnect_type,
         }
     }
 
@@ -243,34 +257,42 @@ impl TestSession {
         })
     }
 
-    /// Build disconnection log for report (PRD Section 3.5 - F5.5)
+    /// Build disconnection log for report (PRD Section 3.5 - F5.5, Iteration 5)
     fn build_disconnect_log(&self) -> Vec<DisconnectEvent> {
-        self.events
-            .iter()
-            .filter_map(|event| {
-                if let EventType::Disconnected { classification } = &event.event_type {
-                    // Calculate time since last job
-                    let time_since_last_job_sec = if let Some(last_job_time) = self.last_job_time {
-                        (event.timestamp - last_job_time).num_seconds() as u64
-                    } else {
-                        0
-                    };
+        let mut disconnect_log = Vec::new();
 
-                    // Duration offline is placeholder (will be enhanced when reconnect tracking added)
-                    // For now, we don't have precise reconnect timing
-                    let duration_offline_ms = 0;
-
-                    Some(DisconnectEvent::new(
-                        event.timestamp,
-                        classification.clone(),
-                        duration_offline_ms,
-                        time_since_last_job_sec,
-                    ))
+        for (index, event) in self.events.iter().enumerate() {
+            if let EventType::Disconnected { classification } = &event.event_type {
+                // Calculate time since last job
+                let time_since_last_job_sec = if let Some(last_job_time) = self.last_job_time {
+                    (event.timestamp - last_job_time).num_seconds() as u64
                 } else {
-                    None
-                }
-            })
-            .collect()
+                    0
+                };
+
+                // Calculate duration offline by finding next Connected or Reconnecting event
+                let duration_offline_ms = self
+                    .events
+                    .iter()
+                    .skip(index + 1)
+                    .find(|e| {
+                        matches!(e.event_type, EventType::Connected | EventType::Reconnecting)
+                    })
+                    .map(|reconnect_event| {
+                        (reconnect_event.timestamp - event.timestamp).num_milliseconds() as u64
+                    })
+                    .unwrap_or(0); // If no reconnect found, use 0 (still disconnected)
+
+                disconnect_log.push(DisconnectEvent::new(
+                    event.timestamp,
+                    classification.clone(),
+                    duration_offline_ms,
+                    time_since_last_job_sec,
+                ));
+            }
+        }
+
+        disconnect_log
     }
 
     fn calculate_icmp_stats(&self) -> LatencyStats {
@@ -485,4 +507,9 @@ pub struct CurrentMetrics {
     // PRD Section 3.4 (F4.6) - Real-time uptime and jitter display
     pub uptime_percent: Option<f64>,
     pub jitter_ms: Option<f64>,
+    // PRD Section 3.6 - Auto-reconnect status (Iteration 5)
+    pub reconnecting: bool,
+    pub reconnect_attempt: Option<u32>,
+    pub reconnect_countdown_secs: Option<u32>,
+    pub last_disconnect_type: Option<DisconnectType>,
 }
