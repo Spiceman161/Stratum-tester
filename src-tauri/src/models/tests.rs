@@ -1980,3 +1980,1389 @@ mod server_assessment_tests {
         }
     }
 }
+
+// ============================================================================
+// DISCONNECT EVENT TESTS (PRD Section 3.5 - F5.5, 3.6)
+// ============================================================================
+
+mod disconnect_event_tests {
+    use super::*;
+
+    #[test]
+    fn test_disconnect_event_creation() {
+        let now = Utc::now();
+        let disconnect_type = DisconnectType::NetworkError {
+            error_code: Some(104),
+            error_message: "Connection reset by peer".to_string(),
+        };
+
+        let event = DisconnectEvent::new(now, disconnect_type, 1500, 45);
+
+        assert_eq!(event.timestamp, now);
+        assert_eq!(event.duration_offline_ms, 1500);
+        assert_eq!(event.time_since_last_job_sec, 45);
+    }
+
+    #[test]
+    fn test_disconnect_event_pool_idle_timeout() {
+        let now = Utc::now();
+        let disconnect_type = DisconnectType::PoolIdleTimeout {
+            idle_duration_sec: 612,
+        };
+
+        let event = DisconnectEvent::new(now, disconnect_type, 2000, 612);
+
+        assert_eq!(event.duration_offline_ms, 2000);
+        assert_eq!(event.time_since_last_job_sec, 612);
+    }
+
+    #[test]
+    fn test_disconnect_event_pool_requested() {
+        let now = Utc::now();
+        let disconnect_type = DisconnectType::PoolRequested {
+            new_host: Some("pool2.example.com".to_string()),
+            new_port: Some(3334),
+            wait_time_sec: 30,
+        };
+
+        let event = DisconnectEvent::new(now, disconnect_type, 0, 0);
+
+        assert_eq!(event.duration_offline_ms, 0);
+        assert_eq!(event.time_since_last_job_sec, 0);
+    }
+
+    #[test]
+    fn test_disconnect_event_serialization() {
+        let now = Utc::now();
+        let disconnect_type = DisconnectType::NetworkError {
+            error_code: Some(104),
+            error_message: "Connection reset".to_string(),
+        };
+
+        let event = DisconnectEvent::new(now, disconnect_type, 1500, 45);
+        let json = serde_json::to_string(&event).expect("Serialization failed");
+
+        // Check for nested disconnectType structure
+        assert!(json.contains("\"disconnectType\""));
+        assert!(json.contains("\"type\":\"networkError\""));
+        assert!(json.contains("\"error_code\":104"));
+        assert!(json.contains("\"error_message\":\"Connection reset\""));
+        assert!(json.contains("\"durationOfflineMs\":1500"));
+    }
+
+    #[test]
+    fn test_disconnect_event_serialization_idle_timeout() {
+        let now = Utc::now();
+        let disconnect_type = DisconnectType::PoolIdleTimeout {
+            idle_duration_sec: 612,
+        };
+
+        let event = DisconnectEvent::new(now, disconnect_type, 1800, 612);
+        let json = serde_json::to_string(&event).expect("Serialization failed");
+
+        // Check for nested disconnectType structure
+        assert!(json.contains("\"disconnectType\""));
+        assert!(json.contains("\"type\":\"poolIdleTimeout\""));
+        assert!(json.contains("\"idle_duration_sec\":612"));
+        assert!(json.contains("\"durationOfflineMs\":1800"));
+    }
+
+    #[test]
+    fn test_disconnect_event_deserialization() {
+        // Note: enum variant fields use snake_case
+        let json = r#"{"timestamp":"2025-12-10T14:42:17Z","disconnectType":{"type":"networkError","error_code":104,"error_message":"Connection timeout"},"durationOfflineMs":1500,"timeSinceLastJobSec":45}"#;
+
+        let event: DisconnectEvent = serde_json::from_str(json).expect("Deserialization failed");
+        assert_eq!(event.duration_offline_ms, 1500);
+        assert_eq!(event.time_since_last_job_sec, 45);
+    }
+
+    #[test]
+    fn test_disconnect_event_network_error_emoji() {
+        let now = Utc::now();
+        let disconnect_type = DisconnectType::NetworkError {
+            error_code: None,
+            error_message: "Unknown error".to_string(),
+        };
+
+        let event = DisconnectEvent::new(now, disconnect_type, 0, 0);
+        assert_eq!(event.disconnect_type.emoji(), "🔴");
+    }
+
+    #[test]
+    fn test_disconnect_event_idle_timeout_emoji() {
+        let now = Utc::now();
+        let disconnect_type = DisconnectType::PoolIdleTimeout {
+            idle_duration_sec: 600,
+        };
+
+        let event = DisconnectEvent::new(now, disconnect_type, 0, 0);
+        assert_eq!(event.disconnect_type.emoji(), "🟡");
+    }
+
+    #[test]
+    fn test_disconnect_event_pool_requested_emoji() {
+        let now = Utc::now();
+        let disconnect_type = DisconnectType::PoolRequested {
+            new_host: None,
+            new_port: None,
+            wait_time_sec: 10,
+        };
+
+        let event = DisconnectEvent::new(now, disconnect_type, 0, 0);
+        assert_eq!(event.disconnect_type.emoji(), "🔵");
+    }
+
+    #[test]
+    fn test_disconnect_event_color_coding() {
+        // Network error - red
+        let net_error = DisconnectType::NetworkError {
+            error_code: None,
+            error_message: "error".to_string(),
+        };
+        assert_eq!(net_error.color(), "red");
+
+        // Pool idle - yellow
+        let idle = DisconnectType::PoolIdleTimeout {
+            idle_duration_sec: 600,
+        };
+        assert_eq!(idle.color(), "yellow");
+
+        // Pool requested - blue
+        let requested = DisconnectType::PoolRequested {
+            new_host: None,
+            new_port: None,
+            wait_time_sec: 10,
+        };
+        assert_eq!(requested.color(), "blue");
+
+        // Unknown - red
+        let unknown = DisconnectType::Unknown;
+        assert_eq!(unknown.color(), "red");
+    }
+
+    #[test]
+    fn test_disconnect_event_affects_rating() {
+        // Network error affects rating
+        let net_error = DisconnectType::NetworkError {
+            error_code: None,
+            error_message: "error".to_string(),
+        };
+        assert!(net_error.affects_rating());
+
+        // Pool idle does NOT affect rating
+        let idle = DisconnectType::PoolIdleTimeout {
+            idle_duration_sec: 600,
+        };
+        assert!(!idle.affects_rating());
+
+        // Pool requested does NOT affect rating
+        let requested = DisconnectType::PoolRequested {
+            new_host: None,
+            new_port: None,
+            wait_time_sec: 10,
+        };
+        assert!(!requested.affects_rating());
+
+        // Unknown affects rating (treated as error)
+        let unknown = DisconnectType::Unknown;
+        assert!(unknown.affects_rating());
+    }
+
+    #[test]
+    fn test_zero_duration_offline() {
+        let now = Utc::now();
+        let disconnect_type = DisconnectType::PoolIdleTimeout {
+            idle_duration_sec: 600,
+        };
+
+        let event = DisconnectEvent::new(now, disconnect_type, 0, 0);
+        assert_eq!(event.duration_offline_ms, 0);
+    }
+
+    #[test]
+    fn test_large_duration_offline() {
+        let now = Utc::now();
+        let disconnect_type = DisconnectType::NetworkError {
+            error_code: None,
+            error_message: "Long disconnect".to_string(),
+        };
+
+        let event = DisconnectEvent::new(now, disconnect_type, 300000, 0);
+        assert_eq!(event.duration_offline_ms, 300000); // 5 minutes
+    }
+}
+
+// ============================================================================
+// TEST REPORT TESTS (PRD Section 3.5, 5.1)
+// ============================================================================
+
+mod test_report_tests {
+    use super::*;
+
+    fn sample_report() -> TestReport {
+        TestReport {
+            session_id: uuid::Uuid::new_v4(),
+            config: ConnectionConfig {
+                pool_address: "stratum.pool.com".to_string(),
+                port: 3333,
+                worker: "wallet.worker1".to_string(),
+                password: "x".to_string(),
+                protocol: ProtocolVersion::StratumV1,
+                test_duration_secs: 3600,
+            },
+            start_time: Utc::now() - Duration::hours(1),
+            end_time: Utc::now(),
+            icmp_min_ms: 42.0,
+            icmp_avg_ms: 67.0,
+            icmp_max_ms: 156.0,
+            stratum_min_ms: 48.0,
+            stratum_avg_ms: 73.0,
+            stratum_max_ms: 198.0,
+            jitter_ms: 12.0,
+            packet_loss_percent: 0.2,
+            uptime_percent: 99.7,
+            total_jobs_received: 3847,
+            disconnect_stats: DisconnectStats {
+                network_errors: 1,
+                pool_idle_timeouts: 2,
+                pool_requested: 0,
+                total: 3,
+            },
+            disconnect_log: vec![],
+            server_assessment: None,
+            network_rating: Rating::Good,
+            stability_rating: Rating::Good,
+            overall_rating: Rating::Good,
+            overall_score: 78,
+        }
+    }
+
+    #[test]
+    fn test_report_formatted_duration_hours() {
+        let start = Utc::now();
+        let end = start + Duration::hours(2) + Duration::minutes(30) + Duration::seconds(45);
+
+        let mut report = sample_report();
+        report.start_time = start;
+        report.end_time = end;
+
+        let duration = report.formatted_duration();
+        assert!(duration.contains("2h"));
+        assert!(duration.contains("30m"));
+        assert!(duration.contains("45s"));
+    }
+
+    #[test]
+    fn test_report_formatted_duration_minutes() {
+        let start = Utc::now();
+        let end = start + Duration::minutes(15) + Duration::seconds(30);
+
+        let mut report = sample_report();
+        report.start_time = start;
+        report.end_time = end;
+
+        let duration = report.formatted_duration();
+        assert!(duration.contains("15m"));
+        assert!(duration.contains("30s"));
+        assert!(!duration.contains("h"));
+    }
+
+    #[test]
+    fn test_report_formatted_duration_seconds_only() {
+        let start = Utc::now();
+        let end = start + Duration::seconds(45);
+
+        let mut report = sample_report();
+        report.start_time = start;
+        report.end_time = end;
+
+        let duration = report.formatted_duration();
+        assert!(duration.contains("45s"));
+        assert!(!duration.contains("m"));
+        assert!(!duration.contains("h"));
+    }
+
+    #[test]
+    fn test_report_pool_connection_string() {
+        let report = sample_report();
+        let connection_str = report.pool_connection_string();
+
+        assert_eq!(connection_str, "stratum+tcp://stratum.pool.com:3333");
+    }
+
+    #[test]
+    fn test_report_pool_connection_string_custom_port() {
+        let mut report = sample_report();
+        report.config.port = 3336;
+
+        let connection_str = report.pool_connection_string();
+        assert_eq!(connection_str, "stratum+tcp://stratum.pool.com:3336");
+    }
+
+    #[test]
+    fn test_report_with_disconnect_log() {
+        let mut report = sample_report();
+        let now = Utc::now();
+
+        report.disconnect_log = vec![
+            DisconnectEvent::new(
+                now,
+                DisconnectType::NetworkError {
+                    error_code: Some(104),
+                    error_message: "Connection reset".to_string(),
+                },
+                1500,
+                45,
+            ),
+            DisconnectEvent::new(
+                now + Duration::seconds(300),
+                DisconnectType::PoolIdleTimeout {
+                    idle_duration_sec: 612,
+                },
+                2000,
+                612,
+            ),
+        ];
+
+        assert_eq!(report.disconnect_log.len(), 2);
+        assert_eq!(report.disconnect_stats.total, 3);
+    }
+
+    #[test]
+    fn test_report_with_server_assessment() {
+        let mut report = sample_report();
+        report.server_assessment = Some(ServerAssessment {
+            protocol_version: ProtocolVersion::StratumV1,
+            server_software: Some("ckpool/1.0".to_string()),
+            server_processing_min_ms: 20.0,
+            server_processing_avg_ms: 33.0,
+            server_processing_max_ms: 50.0,
+            server_processing_jitter_ms: 8.0,
+            server_processing_rating: Rating::Excellent,
+            capabilities: ProtocolCapabilities::V1(StratumV1Capabilities::default()),
+        });
+
+        assert!(report.server_assessment.is_some());
+        if let Some(assessment) = &report.server_assessment {
+            assert_eq!(assessment.server_software, Some("ckpool/1.0".to_string()));
+            assert_eq!(assessment.server_processing_avg_ms, 33.0);
+        }
+    }
+
+    #[test]
+    fn test_report_json_serialization() {
+        let report = sample_report();
+        let json = serde_json::to_string(&report).expect("Serialization failed");
+
+        assert!(json.contains("\"icmpAvgMs\""));
+        assert!(json.contains("\"stratumAvgMs\""));
+        assert!(json.contains("\"disconnectStats\""));
+        assert!(json.contains("\"overallScore\":78"));
+    }
+
+    #[test]
+    fn test_report_json_deserialization() {
+        let report = sample_report();
+        let json = serde_json::to_string(&report).expect("Serialization failed");
+
+        let deserialized: TestReport = serde_json::from_str(&json).expect("Deserialization failed");
+        assert_eq!(deserialized.overall_score, 78);
+        assert_eq!(deserialized.total_jobs_received, 3847);
+    }
+
+    #[test]
+    fn test_report_no_disconnect_events() {
+        let report = sample_report();
+        assert_eq!(report.disconnect_log.len(), 0);
+    }
+
+    #[test]
+    fn test_report_multiple_disconnect_types() {
+        let mut report = sample_report();
+        let now = Utc::now();
+
+        report.disconnect_log = vec![
+            DisconnectEvent::new(
+                now,
+                DisconnectType::NetworkError {
+                    error_code: Some(104),
+                    error_message: "Connection error".to_string(),
+                },
+                1000,
+                0,
+            ),
+            DisconnectEvent::new(
+                now + Duration::seconds(100),
+                DisconnectType::PoolIdleTimeout {
+                    idle_duration_sec: 600,
+                },
+                2000,
+                600,
+            ),
+            DisconnectEvent::new(
+                now + Duration::seconds(200),
+                DisconnectType::PoolRequested {
+                    new_host: Some("pool2.com".to_string()),
+                    new_port: Some(3333),
+                    wait_time_sec: 30,
+                },
+                1500,
+                0,
+            ),
+        ];
+
+        assert_eq!(report.disconnect_log.len(), 3);
+        assert_eq!(report.disconnect_stats.network_errors, 1);
+        assert_eq!(report.disconnect_stats.pool_idle_timeouts, 2);
+        assert_eq!(report.disconnect_stats.pool_requested, 0); // from stats, not from log
+    }
+}
+
+// ============================================================================
+// BUILD DISCONNECT LOG TESTS (PRD Section 3.5 - F5.5)
+// ============================================================================
+
+mod build_disconnect_log_tests {
+    use super::*;
+
+    #[test]
+    fn test_build_disconnect_log_empty() {
+        let config = ConnectionConfig {
+            pool_address: "pool.com".to_string(),
+            port: 3333,
+            worker: "worker".to_string(),
+            password: "x".to_string(),
+            protocol: ProtocolVersion::StratumV1,
+            test_duration_secs: 600,
+        };
+
+        let mut session = TestSession::new(config);
+
+        // Add a measurement to satisfy generate_report requirements
+        session.add_measurement(LatencyMeasurement {
+            timestamp: Utc::now(),
+            icmp_ping_ms: Some(50.0),
+            stratum_latency_ms: Some(75.0),
+            connection_active: true,
+        });
+
+        let report = session.generate_report().unwrap();
+
+        assert_eq!(report.disconnect_log.len(), 0);
+    }
+
+    #[test]
+    fn test_build_disconnect_log_network_error() {
+        let config = ConnectionConfig {
+            pool_address: "pool.com".to_string(),
+            port: 3333,
+            worker: "worker".to_string(),
+            password: "x".to_string(),
+            protocol: ProtocolVersion::StratumV1,
+            test_duration_secs: 600,
+        };
+
+        let mut session = TestSession::new(config);
+
+        // Add a measurement so we can generate report
+        let measurement = LatencyMeasurement {
+            timestamp: Utc::now(),
+            icmp_ping_ms: Some(50.0),
+            stratum_latency_ms: Some(60.0),
+            connection_active: true,
+        };
+        session.add_measurement(measurement);
+
+        // Record a job
+        session.record_job("job_id_1".to_string());
+
+        // Add a disconnection event
+        let now = Utc::now();
+        session.add_event(ConnectionEvent {
+            timestamp: now,
+            event_type: EventType::Disconnected {
+                classification: DisconnectType::NetworkError {
+                    error_code: Some(104),
+                    error_message: "Connection reset".to_string(),
+                },
+            },
+            details: None,
+        });
+
+        let report = session.generate_report().unwrap();
+        assert_eq!(report.disconnect_log.len(), 1);
+
+        let disconnect_event = &report.disconnect_log[0];
+        assert_eq!(disconnect_event.timestamp, now);
+    }
+
+    #[test]
+    fn test_build_disconnect_log_time_since_last_job() {
+        let config = ConnectionConfig {
+            pool_address: "pool.com".to_string(),
+            port: 3333,
+            worker: "worker".to_string(),
+            password: "x".to_string(),
+            protocol: ProtocolVersion::StratumV1,
+            test_duration_secs: 600,
+        };
+
+        let mut session = TestSession::new(config);
+
+        // Add measurement
+        let measurement = LatencyMeasurement {
+            timestamp: Utc::now(),
+            icmp_ping_ms: Some(50.0),
+            stratum_latency_ms: Some(60.0),
+            connection_active: true,
+        };
+        session.add_measurement(measurement);
+
+        // Record job at specific time
+        let job_time = Utc::now();
+        session.last_job_time = Some(job_time);
+        session.jobs_received = 1;
+
+        // Disconnect 45 seconds after last job
+        let disconnect_time = job_time + Duration::seconds(45);
+        session.add_event(ConnectionEvent {
+            timestamp: disconnect_time,
+            event_type: EventType::Disconnected {
+                classification: DisconnectType::NetworkError {
+                    error_code: None,
+                    error_message: "error".to_string(),
+                },
+            },
+            details: None,
+        });
+
+        let report = session.generate_report().unwrap();
+        assert_eq!(report.disconnect_log.len(), 1);
+        assert_eq!(report.disconnect_log[0].time_since_last_job_sec, 45);
+    }
+
+    #[test]
+    fn test_build_disconnect_log_no_last_job_time() {
+        let config = ConnectionConfig {
+            pool_address: "pool.com".to_string(),
+            port: 3333,
+            worker: "worker".to_string(),
+            password: "x".to_string(),
+            protocol: ProtocolVersion::StratumV1,
+            test_duration_secs: 600,
+        };
+
+        let mut session = TestSession::new(config);
+
+        // Add measurement
+        let measurement = LatencyMeasurement {
+            timestamp: Utc::now(),
+            icmp_ping_ms: Some(50.0),
+            stratum_latency_ms: Some(60.0),
+            connection_active: true,
+        };
+        session.add_measurement(measurement);
+
+        // last_job_time is None
+        assert!(session.last_job_time.is_none());
+
+        // Add disconnection event
+        let now = Utc::now();
+        session.add_event(ConnectionEvent {
+            timestamp: now,
+            event_type: EventType::Disconnected {
+                classification: DisconnectType::PoolIdleTimeout {
+                    idle_duration_sec: 600,
+                },
+            },
+            details: None,
+        });
+
+        let report = session.generate_report().unwrap();
+        assert_eq!(report.disconnect_log.len(), 1);
+        assert_eq!(report.disconnect_log[0].time_since_last_job_sec, 0);
+    }
+
+    #[test]
+    fn test_build_disconnect_log_multiple_disconnects() {
+        let config = ConnectionConfig {
+            pool_address: "pool.com".to_string(),
+            port: 3333,
+            worker: "worker".to_string(),
+            password: "x".to_string(),
+            protocol: ProtocolVersion::StratumV1,
+            test_duration_secs: 600,
+        };
+
+        let mut session = TestSession::new(config);
+
+        // Add measurement
+        let measurement = LatencyMeasurement {
+            timestamp: Utc::now(),
+            icmp_ping_ms: Some(50.0),
+            stratum_latency_ms: Some(60.0),
+            connection_active: true,
+        };
+        session.add_measurement(measurement);
+
+        let base_time = Utc::now();
+        session.last_job_time = Some(base_time);
+
+        // First disconnection - network error
+        session.add_event(ConnectionEvent {
+            timestamp: base_time + Duration::seconds(45),
+            event_type: EventType::Disconnected {
+                classification: DisconnectType::NetworkError {
+                    error_code: None,
+                    error_message: "error".to_string(),
+                },
+            },
+            details: None,
+        });
+
+        // Second disconnection - pool idle
+        session.add_event(ConnectionEvent {
+            timestamp: base_time + Duration::seconds(600),
+            event_type: EventType::Disconnected {
+                classification: DisconnectType::PoolIdleTimeout {
+                    idle_duration_sec: 600,
+                },
+            },
+            details: None,
+        });
+
+        let report = session.generate_report().unwrap();
+        assert_eq!(report.disconnect_log.len(), 2);
+        assert_eq!(report.disconnect_log[0].time_since_last_job_sec, 45);
+        assert_eq!(report.disconnect_log[1].time_since_last_job_sec, 600);
+    }
+
+    #[test]
+    fn test_build_disconnect_log_filters_non_disconnected_events() {
+        let config = ConnectionConfig {
+            pool_address: "pool.com".to_string(),
+            port: 3333,
+            worker: "worker".to_string(),
+            password: "x".to_string(),
+            protocol: ProtocolVersion::StratumV1,
+            test_duration_secs: 600,
+        };
+
+        let mut session = TestSession::new(config);
+
+        // Add measurement
+        let measurement = LatencyMeasurement {
+            timestamp: Utc::now(),
+            icmp_ping_ms: Some(50.0),
+            stratum_latency_ms: Some(60.0),
+            connection_active: true,
+        };
+        session.add_measurement(measurement);
+
+        let now = Utc::now();
+
+        // Add various events (only disconnected should be in log)
+        session.add_event(ConnectionEvent {
+            timestamp: now,
+            event_type: EventType::Connected,
+            details: None,
+        });
+
+        session.add_event(ConnectionEvent {
+            timestamp: now + Duration::seconds(1),
+            event_type: EventType::AuthSuccess,
+            details: None,
+        });
+
+        session.add_event(ConnectionEvent {
+            timestamp: now + Duration::seconds(2),
+            event_type: EventType::Disconnected {
+                classification: DisconnectType::NetworkError {
+                    error_code: None,
+                    error_message: "error".to_string(),
+                },
+            },
+            details: None,
+        });
+
+        session.add_event(ConnectionEvent {
+            timestamp: now + Duration::seconds(3),
+            event_type: EventType::Reconnecting,
+            details: None,
+        });
+
+        let report = session.generate_report().unwrap();
+        assert_eq!(report.disconnect_log.len(), 1);
+    }
+
+    #[test]
+    fn test_build_disconnect_log_preserves_classification_type() {
+        let config = ConnectionConfig {
+            pool_address: "pool.com".to_string(),
+            port: 3333,
+            worker: "worker".to_string(),
+            password: "x".to_string(),
+            protocol: ProtocolVersion::StratumV1,
+            test_duration_secs: 600,
+        };
+
+        let mut session = TestSession::new(config);
+
+        let measurement = LatencyMeasurement {
+            timestamp: Utc::now(),
+            icmp_ping_ms: Some(50.0),
+            stratum_latency_ms: Some(60.0),
+            connection_active: true,
+        };
+        session.add_measurement(measurement);
+
+        let now = Utc::now();
+
+        // Test each disconnect type
+        session.add_event(ConnectionEvent {
+            timestamp: now,
+            event_type: EventType::Disconnected {
+                classification: DisconnectType::PoolRequested {
+                    new_host: Some("pool2.com".to_string()),
+                    new_port: Some(3333),
+                    wait_time_sec: 30,
+                },
+            },
+            details: None,
+        });
+
+        let report = session.generate_report().unwrap();
+        assert_eq!(report.disconnect_log.len(), 1);
+
+        let event = &report.disconnect_log[0];
+        assert!(matches!(
+            event.disconnect_type,
+            DisconnectType::PoolRequested { .. }
+        ));
+    }
+}
+
+// ============================================================================
+// Iteration 5: Disconnection Log and Metrics Tests
+// Based on PRD Section 3.6 - Auto-Reconnect and Disconnection Classification
+// ============================================================================
+
+mod iteration_5_tests {
+    use super::*;
+
+    fn default_config() -> ConnectionConfig {
+        ConnectionConfig {
+            pool_address: "pool.example.com".to_string(),
+            port: 3333,
+            worker: "test.worker".to_string(),
+            password: "x".to_string(),
+            protocol: ProtocolVersion::StratumV1,
+            test_duration_secs: 600,
+        }
+    }
+
+    // ========================================================================
+    // Disconnect Log Duration Calculation Tests (PRD Section 3.5, 3.6)
+    // ========================================================================
+
+    #[test]
+    fn test_disconnect_log_duration_offline_calculation() {
+        let config = default_config();
+        let mut session = TestSession::new(config);
+
+        let start_time = Utc::now();
+
+        // Add measurement to allow report generation
+        let measurement = LatencyMeasurement {
+            timestamp: start_time,
+            icmp_ping_ms: Some(50.0),
+            stratum_latency_ms: Some(60.0),
+            connection_active: true,
+        };
+        session.add_measurement(measurement);
+
+        // Record a job
+        session.record_job("job1".to_string());
+
+        // Disconnect after 1 second
+        let disconnect_time = start_time + Duration::seconds(1);
+        session.add_event(ConnectionEvent {
+            timestamp: disconnect_time,
+            event_type: EventType::Disconnected {
+                classification: DisconnectType::NetworkError {
+                    error_code: Some(104),
+                    error_message: "Connection reset".to_string(),
+                },
+            },
+            details: None,
+        });
+
+        // Reconnect after 3 seconds (2 seconds offline)
+        let reconnect_time = disconnect_time + Duration::seconds(2);
+        session.add_event(ConnectionEvent {
+            timestamp: reconnect_time,
+            event_type: EventType::Reconnecting,
+            details: None,
+        });
+
+        let report = session.generate_report().unwrap();
+        assert_eq!(report.disconnect_log.len(), 1);
+
+        let event = &report.disconnect_log[0];
+        // Duration offline should be 2000 milliseconds
+        assert_eq!(
+            event.duration_offline_ms, 2000,
+            "Duration offline should be 2 seconds = 2000ms"
+        );
+    }
+
+    #[test]
+    fn test_disconnect_log_time_since_last_job_calculation() {
+        let config = default_config();
+        let mut session = TestSession::new(config);
+
+        let start_time = Utc::now();
+
+        let measurement = LatencyMeasurement {
+            timestamp: start_time,
+            icmp_ping_ms: Some(50.0),
+            stratum_latency_ms: Some(60.0),
+            connection_active: true,
+        };
+        session.add_measurement(measurement);
+
+        // Record job at start
+        session.record_job("job1".to_string());
+
+        // Disconnect 45 seconds after last job
+        let disconnect_time = start_time + Duration::seconds(45);
+        session.add_event(ConnectionEvent {
+            timestamp: disconnect_time,
+            event_type: EventType::Disconnected {
+                classification: DisconnectType::PoolIdleTimeout {
+                    idle_duration_sec: 45,
+                },
+            },
+            details: None,
+        });
+
+        let report = session.generate_report().unwrap();
+        assert_eq!(report.disconnect_log.len(), 1);
+
+        let event = &report.disconnect_log[0];
+        // Allow a small variance due to timestamp precision
+        assert!(
+            event.time_since_last_job_sec >= 44 && event.time_since_last_job_sec <= 45,
+            "Time since last job should be approximately 45 seconds (got {})",
+            event.time_since_last_job_sec
+        );
+    }
+
+    #[test]
+    fn test_disconnect_log_no_last_job_time() {
+        let config = default_config();
+        let mut session = TestSession::new(config);
+
+        let start_time = Utc::now();
+
+        let measurement = LatencyMeasurement {
+            timestamp: start_time,
+            icmp_ping_ms: Some(50.0),
+            stratum_latency_ms: Some(60.0),
+            connection_active: true,
+        };
+        session.add_measurement(measurement);
+
+        // Disconnect without recording any job
+        let disconnect_time = start_time + Duration::seconds(5);
+        session.add_event(ConnectionEvent {
+            timestamp: disconnect_time,
+            event_type: EventType::Disconnected {
+                classification: DisconnectType::NetworkError {
+                    error_code: None,
+                    error_message: "TCP error".to_string(),
+                },
+            },
+            details: None,
+        });
+
+        let report = session.generate_report().unwrap();
+        assert_eq!(report.disconnect_log.len(), 1);
+
+        let event = &report.disconnect_log[0];
+        // time_since_last_job_sec should be 0 when no job has been received
+        assert_eq!(event.time_since_last_job_sec, 0, "No job yet, should be 0");
+    }
+
+    #[test]
+    fn test_disconnect_log_multiple_disconnects() {
+        let config = default_config();
+        let mut session = TestSession::new(config);
+
+        let start_time = Utc::now();
+
+        let measurement = LatencyMeasurement {
+            timestamp: start_time,
+            icmp_ping_ms: Some(50.0),
+            stratum_latency_ms: Some(60.0),
+            connection_active: true,
+        };
+        session.add_measurement(measurement);
+
+        session.record_job("job1".to_string());
+
+        // First disconnect and reconnect
+        let time1 = start_time + Duration::seconds(10);
+        session.add_event(ConnectionEvent {
+            timestamp: time1,
+            event_type: EventType::Disconnected {
+                classification: DisconnectType::NetworkError {
+                    error_code: Some(1),
+                    error_message: "Error 1".to_string(),
+                },
+            },
+            details: None,
+        });
+
+        let time2 = time1 + Duration::seconds(5);
+        session.add_event(ConnectionEvent {
+            timestamp: time2,
+            event_type: EventType::Reconnecting,
+            details: None,
+        });
+
+        // Second disconnect and reconnect
+        let time3 = time2 + Duration::seconds(20);
+        session.add_event(ConnectionEvent {
+            timestamp: time3,
+            event_type: EventType::Disconnected {
+                classification: DisconnectType::PoolIdleTimeout {
+                    idle_duration_sec: 60,
+                },
+            },
+            details: None,
+        });
+
+        let time4 = time3 + Duration::seconds(3);
+        session.add_event(ConnectionEvent {
+            timestamp: time4,
+            event_type: EventType::Connected,
+            details: None,
+        });
+
+        let report = session.generate_report().unwrap();
+        assert_eq!(report.disconnect_log.len(), 2, "Should have 2 disconnect events");
+
+        // First disconnect: offline for 5 seconds
+        assert_eq!(report.disconnect_log[0].duration_offline_ms, 5000);
+
+        // Second disconnect: offline for 3 seconds
+        assert_eq!(report.disconnect_log[1].duration_offline_ms, 3000);
+    }
+
+    #[test]
+    fn test_disconnect_log_no_reconnection_event() {
+        let config = default_config();
+        let mut session = TestSession::new(config);
+
+        let start_time = Utc::now();
+
+        let measurement = LatencyMeasurement {
+            timestamp: start_time,
+            icmp_ping_ms: Some(50.0),
+            stratum_latency_ms: Some(60.0),
+            connection_active: true,
+        };
+        session.add_measurement(measurement);
+
+        // Disconnect but never reconnect (still disconnected)
+        let disconnect_time = start_time + Duration::seconds(30);
+        session.add_event(ConnectionEvent {
+            timestamp: disconnect_time,
+            event_type: EventType::Disconnected {
+                classification: DisconnectType::NetworkError {
+                    error_code: None,
+                    error_message: "Lost connection".to_string(),
+                },
+            },
+            details: None,
+        });
+
+        let report = session.generate_report().unwrap();
+        assert_eq!(report.disconnect_log.len(), 1);
+
+        let event = &report.disconnect_log[0];
+        // If no reconnection event found, duration_offline_ms should be 0
+        assert_eq!(
+            event.duration_offline_ms, 0,
+            "Still disconnected, duration should be 0"
+        );
+    }
+
+    #[test]
+    fn test_disconnect_log_preserves_classification() {
+        let config = default_config();
+        let mut session = TestSession::new(config);
+
+        let start_time = Utc::now();
+
+        let measurement = LatencyMeasurement {
+            timestamp: start_time,
+            icmp_ping_ms: Some(50.0),
+            stratum_latency_ms: Some(60.0),
+            connection_active: true,
+        };
+        session.add_measurement(measurement);
+
+        // Add disconnects of different types
+        let disconnect_network = start_time + Duration::seconds(1);
+        session.add_event(ConnectionEvent {
+            timestamp: disconnect_network,
+            event_type: EventType::Disconnected {
+                classification: DisconnectType::NetworkError {
+                    error_code: Some(104),
+                    error_message: "Connection reset by peer".to_string(),
+                },
+            },
+            details: None,
+        });
+
+        session.add_event(ConnectionEvent {
+            timestamp: disconnect_network + Duration::seconds(2),
+            event_type: EventType::Connected,
+            details: None,
+        });
+
+        let disconnect_idle = disconnect_network + Duration::seconds(5);
+        session.add_event(ConnectionEvent {
+            timestamp: disconnect_idle,
+            event_type: EventType::Disconnected {
+                classification: DisconnectType::PoolIdleTimeout {
+                    idle_duration_sec: 600,
+                },
+            },
+            details: None,
+        });
+
+        session.add_event(ConnectionEvent {
+            timestamp: disconnect_idle + Duration::seconds(1),
+            event_type: EventType::Reconnecting,
+            details: None,
+        });
+
+        let report = session.generate_report().unwrap();
+        assert_eq!(report.disconnect_log.len(), 2);
+
+        // Check first disconnect type
+        assert!(matches!(
+            report.disconnect_log[0].disconnect_type,
+            DisconnectType::NetworkError { .. }
+        ));
+
+        // Check second disconnect type
+        assert!(matches!(
+            report.disconnect_log[1].disconnect_type,
+            DisconnectType::PoolIdleTimeout { .. }
+        ));
+    }
+
+    // ========================================================================
+    // Get Current Metrics Reconnection Tests (PRD Section 3.4, 3.6)
+    // ========================================================================
+
+    #[test]
+    fn test_get_current_metrics_reconnecting_flag() {
+        let config = default_config();
+        let mut session = TestSession::new(config);
+
+        // Initially connected
+        let measurement = LatencyMeasurement {
+            timestamp: Utc::now(),
+            icmp_ping_ms: Some(50.0),
+            stratum_latency_ms: Some(60.0),
+            connection_active: true,
+        };
+        session.add_measurement(measurement);
+
+        let metrics = session.get_current_metrics();
+        assert!(!metrics.reconnecting, "Connected session should not be reconnecting");
+
+        // Add disconnection
+        let disconnect_time = Utc::now();
+        session.add_event(ConnectionEvent {
+            timestamp: disconnect_time,
+            event_type: EventType::Disconnected {
+                classification: DisconnectType::NetworkError {
+                    error_code: None,
+                    error_message: "Error".to_string(),
+                },
+            },
+            details: None,
+        });
+
+        let disconnected_measurement = LatencyMeasurement {
+            timestamp: disconnect_time,
+            icmp_ping_ms: None,
+            stratum_latency_ms: None,
+            connection_active: false,
+        };
+        session.add_measurement(disconnected_measurement);
+
+        let metrics = session.get_current_metrics();
+        assert!(
+            metrics.reconnecting,
+            "Disconnected running session should be reconnecting"
+        );
+    }
+
+    #[test]
+    fn test_get_current_metrics_last_disconnect_type() {
+        let config = default_config();
+        let mut session = TestSession::new(config);
+
+        let measurement = LatencyMeasurement {
+            timestamp: Utc::now(),
+            icmp_ping_ms: Some(50.0),
+            stratum_latency_ms: Some(60.0),
+            connection_active: true,
+        };
+        session.add_measurement(measurement);
+
+        // Initially no disconnect
+        let metrics = session.get_current_metrics();
+        assert!(metrics.last_disconnect_type.is_none(), "No disconnect yet");
+
+        // Add network error
+        session.add_event(ConnectionEvent {
+            timestamp: Utc::now(),
+            event_type: EventType::Disconnected {
+                classification: DisconnectType::NetworkError {
+                    error_code: Some(1),
+                    error_message: "Network error".to_string(),
+                },
+            },
+            details: None,
+        });
+
+        let metrics = session.get_current_metrics();
+        assert!(
+            metrics.last_disconnect_type.is_some(),
+            "Should have last disconnect type"
+        );
+        assert!(
+            matches!(
+                metrics.last_disconnect_type,
+                Some(DisconnectType::NetworkError { .. })
+            ),
+            "Should be NetworkError type"
+        );
+    }
+
+    #[test]
+    fn test_get_current_metrics_last_disconnect_type_priority() {
+        let config = default_config();
+        let mut session = TestSession::new(config);
+
+        let measurement = LatencyMeasurement {
+            timestamp: Utc::now(),
+            icmp_ping_ms: Some(50.0),
+            stratum_latency_ms: Some(60.0),
+            connection_active: true,
+        };
+        session.add_measurement(measurement);
+
+        let now = Utc::now();
+
+        // Add multiple disconnects - should return the last one
+        session.add_event(ConnectionEvent {
+            timestamp: now,
+            event_type: EventType::Disconnected {
+                classification: DisconnectType::NetworkError {
+                    error_code: None,
+                    error_message: "Error".to_string(),
+                },
+            },
+            details: None,
+        });
+
+        session.add_event(ConnectionEvent {
+            timestamp: now + Duration::seconds(1),
+            event_type: EventType::Reconnecting,
+            details: None,
+        });
+
+        session.add_event(ConnectionEvent {
+            timestamp: now + Duration::seconds(2),
+            event_type: EventType::Disconnected {
+                classification: DisconnectType::PoolIdleTimeout {
+                    idle_duration_sec: 60,
+                },
+            },
+            details: None,
+        });
+
+        let metrics = session.get_current_metrics();
+        // Should return the most recent disconnect type (PoolIdleTimeout)
+        assert!(
+            matches!(
+                metrics.last_disconnect_type,
+                Some(DisconnectType::PoolIdleTimeout { .. })
+            ),
+            "Should return the most recent disconnect type"
+        );
+    }
+
+    #[test]
+    fn test_get_current_metrics_connected_session() {
+        let config = default_config();
+        let mut session = TestSession::new(config);
+
+        let measurement = LatencyMeasurement {
+            timestamp: Utc::now(),
+            icmp_ping_ms: Some(50.0),
+            stratum_latency_ms: Some(60.0),
+            connection_active: true,
+        };
+        session.add_measurement(measurement);
+
+        session.add_event(ConnectionEvent {
+            timestamp: Utc::now(),
+            event_type: EventType::Connected,
+            details: None,
+        });
+
+        let metrics = session.get_current_metrics();
+        assert!(
+            metrics.connection_active,
+            "Connected session should have connection_active=true"
+        );
+        assert!(!metrics.reconnecting, "Connected session should not be reconnecting");
+    }
+
+    #[test]
+    fn test_get_current_metrics_reconnect_attempt_field() {
+        let config = default_config();
+        let mut session = TestSession::new(config);
+
+        let measurement = LatencyMeasurement {
+            timestamp: Utc::now(),
+            icmp_ping_ms: Some(50.0),
+            stratum_latency_ms: Some(60.0),
+            connection_active: true,
+        };
+        session.add_measurement(measurement);
+
+        let metrics = session.get_current_metrics();
+        // reconnect_attempt should be None (not updated by session)
+        assert!(
+            metrics.reconnect_attempt.is_none(),
+            "reconnect_attempt is set by test runner, not session"
+        );
+    }
+
+    #[test]
+    fn test_get_current_metrics_reconnect_countdown_field() {
+        let config = default_config();
+        let mut session = TestSession::new(config);
+
+        let measurement = LatencyMeasurement {
+            timestamp: Utc::now(),
+            icmp_ping_ms: Some(50.0),
+            stratum_latency_ms: Some(60.0),
+            connection_active: true,
+        };
+        session.add_measurement(measurement);
+
+        let metrics = session.get_current_metrics();
+        // reconnect_countdown_secs should be None (not updated by session)
+        assert!(
+            metrics.reconnect_countdown_secs.is_none(),
+            "reconnect_countdown_secs is set by test runner, not session"
+        );
+    }
+
+    #[test]
+    fn test_get_current_metrics_stopped_session_not_reconnecting() {
+        let config = default_config();
+        let mut session = TestSession::new(config);
+
+        let measurement = LatencyMeasurement {
+            timestamp: Utc::now(),
+            icmp_ping_ms: Some(50.0),
+            stratum_latency_ms: Some(60.0),
+            connection_active: false,
+        };
+        session.add_measurement(measurement);
+
+        // Stop the session (not Running anymore)
+        session.stop();
+
+        let metrics = session.get_current_metrics();
+        // Even if disconnected, stopped sessions should not be reconnecting
+        assert!(
+            !metrics.reconnecting,
+            "Stopped sessions should not be reconnecting"
+        );
+    }
+
+    #[test]
+    fn test_get_current_metrics_completed_session_not_reconnecting() {
+        let config = default_config();
+        let mut session = TestSession::new(config);
+
+        let measurement = LatencyMeasurement {
+            timestamp: Utc::now(),
+            icmp_ping_ms: Some(50.0),
+            stratum_latency_ms: Some(60.0),
+            connection_active: false,
+        };
+        session.add_measurement(measurement);
+
+        // Complete the session
+        session.complete();
+
+        let metrics = session.get_current_metrics();
+        assert!(
+            !metrics.reconnecting,
+            "Completed sessions should not be reconnecting"
+        );
+    }
+
+    #[test]
+    fn test_get_current_metrics_failed_session_not_reconnecting() {
+        let config = default_config();
+        let mut session = TestSession::new(config);
+
+        let measurement = LatencyMeasurement {
+            timestamp: Utc::now(),
+            icmp_ping_ms: Some(50.0),
+            stratum_latency_ms: Some(60.0),
+            connection_active: false,
+        };
+        session.add_measurement(measurement);
+
+        // Fail the session
+        session.fail("Connection failed".to_string());
+
+        let metrics = session.get_current_metrics();
+        assert!(
+            !metrics.reconnecting,
+            "Failed sessions should not be reconnecting"
+        );
+    }
+
+    #[test]
+    fn test_get_current_metrics_includes_session_id() {
+        let config = default_config();
+        let session = TestSession::new(config);
+
+        let metrics = session.get_current_metrics();
+        assert!(!metrics.session_id.is_empty(), "Session ID should be populated");
+        assert_eq!(
+            metrics.session_id,
+            session.id.to_string(),
+            "Metrics session_id should match session.id"
+        );
+    }
+}

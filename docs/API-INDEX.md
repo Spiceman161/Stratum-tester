@@ -79,16 +79,17 @@ Navigation guide for StratumTest documentation. Use this index to find relevant 
   - Jitter calculation (server processing time variability)
   - **PRD Sections:** 3.7, 5.1
 
-## Disconnection Handling & Reconnection (Iteration 4)
+## Disconnection Handling & Reconnection (Iteration 5)
 
 ### Reconnection Logic
-- **21 - Disconnection & Reconnection** (PENDING)
-  - Automatic reconnection logic
-  - Exponential backoff
-  - Classification of disconnect types
-  - Pool idle timeout handling
-  - Event logging
-  - **PRD Section:** 3.6
+- [**21 - Auto-Reconnect Logic**](modules/21-auto-reconnect-logic.md) (COMPLETE)
+  - Exponential backoff strategy (1s → 2s → 4s → 8s → max 60s)
+  - Pool-initiated reconnect detection (client.reconnect command)
+  - Disconnection classification (Network Error, Pool Idle, Pool Requested)
+  - Duration tracking for offline periods
+  - Real-time UI feedback with countdown timers
+  - Emoji-coded disconnect types (🔴 Network Error, 🟡 Pool Idle, 🔵 Pool Requested)
+  - **PRD Section:** 3.6 (F6.1-F6.6)
 
 ## Dashboard & Real-Time UI (Iteration 4)
 
@@ -112,13 +113,23 @@ Navigation guide for StratumTest documentation. Use this index to find relevant 
 ## Report Generation & Export (Iteration 6)
 
 ### Report Output
-- **30 - Report Generation** (PENDING)
-  - HTML report template
-  - PDF export (printpdf)
-  - PNG export (html2canvas)
-  - Color-coded thresholds
-  - Chart generation
-  - **PRD Section:** 3.5
+- [**30 - Report Generation**](modules/30-report-generation.md) (COMPLETE)
+  - DisconnectEvent struct with timestamps and classification
+  - HTML report generation with styled metrics and disconnection log
+  - PDF export (printpdf) with comprehensive metrics
+  - PNG export (html2canvas) with base64 encoding/decoding
+  - Color-coded ratings (Excellent/Good/Acceptable/Poor)
+  - Disconnection log with timestamps and context (F5.5)
+  - Server assessment integration with capabilities
+  - **PRD Sections:** 3.5, 3.6, 3.7
+  - **Test Coverage:** Base64 decoder (8 test cases), report generation paths
+  - **File Structure:**
+    - `src-tauri/src/report/mod.rs` - Export orchestration
+    - `src-tauri/src/report/html.rs` - HTML generation (348 lines)
+    - `src-tauri/src/report/pdf.rs` - PDF generation (350 lines)
+    - `src-tauri/src/models/report.rs` - TestReport structure
+    - `src-tauri/src/models/event.rs` - DisconnectEvent structure (lines 210-242)
+    - `src-tauri/src/main.rs` - Tauri commands (save_png_file, base64_decode)
 
 ## Quick Reference
 
@@ -129,8 +140,8 @@ Navigation guide for StratumTest documentation. Use this index to find relevant 
 | 3.2 (Dual Latency) | 01-Core Models, 20-Metrics | 1, 3 | Complete/Complete |
 | 3.3 (Configuration) | 01-Core Models | 1 | Complete |
 | 3.4 (Real-time Dashboard) | 26-Dashboard | 4 | Complete |
-| 3.5 (Report Generation) | 30-Report Generation | 6 | Pending |
-| 3.6 (Disconnection) | 01-Core Models, 21-Disconnection | 1, 4 | Complete/Pending |
+| 3.5 (Report Generation) | 30-Report Generation | 6 | Complete |
+| 3.6 (Disconnection) | 01-Core Models, 21-Auto-Reconnect | 1, 5 | Complete/Complete |
 | 3.7 (Server Processing) | 25-Server Assessment, 20-Metrics | 3, 3 | Complete/Complete |
 | Section 5 (Data Model) | 01-Core Models, 25-Server Assessment | 1, 3 | Complete/Complete |
 | Section 6 (UI/UX) | 26-Dashboard, Tauri IPC | 1, 4 | Complete/Complete |
@@ -142,8 +153,8 @@ Navigation guide for StratumTest documentation. Use this index to find relevant 
 | 2 (Stratum V1) | 10-Stratum V1 Client | COMPLETE (Iter 3) |
 | 3 (Metrics) | 20-Metrics Collection, 10-Stratum V1, 25-Server Assessment | COMPLETE |
 | 4 (Dashboard) | 26-Real-time Dashboard | COMPLETE |
-| 5 (Disconnection) | 21-Disconnection & Reconnection | PENDING |
-| 6 (Reports) | 30-Report Generation | PENDING |
+| 5 (Auto-Reconnect) | 21-Auto-Reconnect Logic | COMPLETE |
+| 6 (Reports) | 30-Report Generation | COMPLETE |
 | 7 (Stratum V2) | 11-Stratum V2 Client | PENDING |
 
 ---
@@ -155,27 +166,31 @@ src-tauri/src/
 ├── main.rs                 # Tauri entry point, IPC command definitions
 ├── lib.rs                  # Library root exports
 │
-├── models/                 # Iteration 1 (COMPLETE) + Iteration 3 (Server Assessment)
+├── models/                 # Iteration 1, 3, 5 (Modules 01, 25, 21)
 │   ├── mod.rs             # Module exports & error types
 │   ├── config.rs          # ConnectionConfig, ProtocolVersion
-│   ├── session.rs         # TestSession, SessionStatus, CurrentMetrics
+│   ├── session.rs         # TestSession, SessionStatus, CurrentMetrics (with Iter 5 reconnect fields)
 │   ├── measurement.rs     # LatencyMeasurement
-│   ├── event.rs           # ConnectionEvent, EventType, DisconnectType, DisconnectStats
+│   ├── event.rs           # ConnectionEvent, EventType, DisconnectType, DisconnectStats, DisconnectEvent
 │   ├── rating.rs          # Rating enum with threshold functions
 │   ├── server.rs          # ServerAssessment, ProtocolCapabilities, StratumV1Capabilities, StratumV2Capabilities
 │   ├── report.rs          # TestReport, ExportFormat
-│   └── tests.rs           # Comprehensive unit tests (includes 64 server assessment tests)
+│   └── tests.rs           # Comprehensive unit tests (includes 64 server assessment tests, disconnect event tests)
 │
-├── stratum/               # Iterations 3 & 7 (Module 10, 11)
+├── stratum/               # Iterations 3, 5 & 7 (Module 10, 21, 11)
 │   ├── mod.rs            # StratumClient trait, factory function, create_client()
-│   ├── v1.rs             # StratumV1Client implementation (Module 10 - COMPLETE)
-│   │   ├── connect() - TCP + JSON-RPC handshake
-│   │   ├── disconnect() - Graceful cleanup
-│   │   ├── authorize() - mining.authorize request
-│   │   ├── measure_latency() - Timed request/response cycle
-│   │   ├── is_connected() - Status check
-│   │   ├── send_request() - Internal JSON-RPC implementation
-│   │   └── receive_notify() - Async notification handler
+│   ├── v1.rs             # StratumV1Client implementation (Modules 10, 21)
+│   │   ├── connect() - TCP + JSON-RPC handshake (Module 10)
+│   │   ├── disconnect() - Graceful cleanup (Module 10)
+│   │   ├── authorize() - mining.authorize request (Module 10)
+│   │   ├── measure_latency() - Timed request/response cycle (Module 10)
+│   │   ├── is_connected() - Status check (Module 10)
+│   │   ├── send_request() - Internal JSON-RPC implementation (Module 10)
+│   │   ├── receive_notify() - Async notification handler (Module 10)
+│   │   ├── auto_reconnect() - Exponential backoff loop (Module 21)
+│   │   ├── get_reconnect_delay() - Backoff calculation (Module 21)
+│   │   ├── handle_client_reconnect() - Pool reconnect detection (Module 21)
+│   │   └── stop_reconnect() - Cancel reconnection (Module 21)
 │   └── v2.rs             # StratumV2Client implementation (Module 11 - PENDING)
 │
 ├── metrics/              # Iteration 3 (Module 20 - COMPLETE)
@@ -286,7 +301,14 @@ For bugs or missing documentation:
 
 ---
 
-**Last Updated:** Iteration 4 - Real-time Dashboard Implementation
+**Last Updated:** Iteration 5 - Auto-Reconnect Logic Implementation
 **Modules Created:**
-- Module 26: Real-time Dashboard (254 chart.js + 409 main.js lines, manual browser testing)
-**Next Review:** After Iteration 5 (Disconnection & Reconnection Implementation)
+- Module 21: Auto-Reconnect Logic (exponential backoff, disconnection classification, duration tracking)
+**Modules Previously Created:**
+- Module 30: Report Generation (348 HTML + 350 PDF lines, 8 base64 tests) - Iteration 6
+- Module 26: Real-time Dashboard (254 chart + 409 integration lines) - Iteration 4
+- Module 25: Server Assessment (capability detection, processing time calculation) - Iteration 3
+- Module 20: Metrics Collection (ICMP + Stratum dual measurement) - Iteration 3
+- Module 10: Stratum V1 Client (TCP, JSON-RPC, subscribe/authorize) - Iteration 3
+- Module 01: Core Data Models (all structs and enums) - Iteration 1
+**Next Review:** Iteration 7 (Stratum V2 Protocol Implementation)

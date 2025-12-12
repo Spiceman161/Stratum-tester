@@ -253,7 +253,18 @@ body {
     background: var(--status-poor);
 }
 
+/* PRD Section 3.6 - Auto-reconnect status (Iteration 5) */
+.status-dot.reconnecting {
+    background: var(--status-good);
+    animation: pulse-reconnect 1s infinite;
+}
+
 @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+}
+
+@keyframes pulse-reconnect {
     0%, 100% { opacity: 1; }
     50% { opacity: 0.5; }
 }

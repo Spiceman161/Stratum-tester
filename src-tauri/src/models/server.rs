@@ -123,6 +123,12 @@ pub enum ProtocolCapabilities {
     V2(StratumV2Capabilities),
 }
 
+impl Default for ProtocolCapabilities {
+    fn default() -> Self {
+        ProtocolCapabilities::V1(StratumV1Capabilities::default())
+    }
+}
+
 /// Stratum V1 protocol capabilities
 ///
 /// Based on PRD Section 3.7 - detects supported extensions

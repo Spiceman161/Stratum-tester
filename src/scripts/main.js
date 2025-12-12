@@ -9,6 +9,23 @@ import { LatencyChart } from './chart.js';
 // Tauri API will be available at window.__TAURI__
 const { invoke } = window.__TAURI_INTERNALS__;
 
+// Import dialog functions (available via tauri-plugin-dialog)
+// In Tauri 2.x, plugins are accessible via window.__TAURI_INTERNALS__.plugins
+const saveFile = async (defaultPath, filters) => {
+    // Use Tauri dialog plugin to get save file path
+    // This will be handled by tauri-plugin-dialog
+    try {
+        const result = await invoke('plugin:dialog|save', {
+            defaultPath,
+            filters
+        });
+        return result;
+    } catch (e) {
+        // Fallback: simple prompt for path (development only)
+        return prompt('Enter file path:', defaultPath);
+    }
+};
+
 // App state
 let currentSessionId = null;
 let metricsInterval = null;
@@ -116,13 +133,44 @@ function stopMetricsPolling() {
 }
 
 function updateMetrics(metrics) {
-    // Update connection status
+    // Update connection status (PRD Section 3.6 - Auto-reconnect display)
     const statusDot = document.getElementById('connection-status');
     const statusText = document.getElementById('status-text');
 
     if (metrics.connectionActive) {
         statusDot.className = 'status-dot connected';
         statusText.textContent = 'Connected';
+    } else if (metrics.reconnecting) {
+        // Show reconnection status with countdown and attempt number
+        statusDot.className = 'status-dot reconnecting';
+
+        // Determine disconnect type emoji
+        let typeEmoji = '🔴'; // Default: Network Error
+        let typeText = 'Network Error';
+
+        if (metrics.lastDisconnectType) {
+            if (metrics.lastDisconnectType.PoolIdleTimeout) {
+                typeEmoji = '🟡';
+                typeText = 'Pool Idle Timeout';
+            } else if (metrics.lastDisconnectType.PoolRequested) {
+                typeEmoji = '🔵';
+                typeText = 'Pool Requested';
+            }
+        }
+
+        // Build status message
+        let statusMessage = `${typeEmoji} Reconnecting`;
+
+        if (metrics.reconnectAttempt !== null && metrics.reconnectAttempt !== undefined) {
+            statusMessage += ` (attempt ${metrics.reconnectAttempt})`;
+        }
+
+        if (metrics.reconnectCountdownSecs !== null && metrics.reconnectCountdownSecs !== undefined) {
+            statusMessage += ` in ${metrics.reconnectCountdownSecs}s`;
+        }
+
+        statusText.textContent = statusMessage;
+        statusText.title = typeText; // Tooltip with full disconnect type
     } else {
         statusDot.className = 'status-dot disconnected';
         statusText.textContent = 'Disconnected';
@@ -325,21 +373,77 @@ function formatDuration(ms) {
 
 // === Export Buttons ===
 document.getElementById('export-pdf-btn').addEventListener('click', async () => {
-    // TODO: Implement in Iteration 6
-    alert('PDF export will be implemented in Iteration 6');
+    try {
+        const timestamp = new Date().toISOString().replace(/[:.]/g, '-').substring(0, 19);
+        const path = await saveFile(
+            `stratumtest-report-${timestamp}.pdf`,
+            [{ name: 'PDF Document', extensions: ['pdf'] }]
+        );
+
+        if (path) {
+            await invoke('export_report', {
+                sessionId: currentSessionId,
+                format: 'Pdf',
+                path: path,
+            });
+            alert('PDF report exported successfully!');
+        }
+    } catch (error) {
+        alert('PDF export failed: ' + error);
+    }
 });
 
 document.getElementById('export-png-btn').addEventListener('click', async () => {
-    // TODO: Implement in Iteration 6
-    alert('PNG export will be implemented in Iteration 6');
+    try {
+        const timestamp = new Date().toISOString().replace(/[:.]/g, '-').substring(0, 19);
+        const path = await saveFile(
+            `stratumtest-report-${timestamp}.png`,
+            [{ name: 'PNG Image', extensions: ['png'] }]
+        );
+
+        if (path) {
+            // PNG export: Capture report container as image
+            const reportElement = document.getElementById('report-content');
+
+            // Use html2canvas if available (should be loaded via CDN)
+            if (typeof html2canvas !== 'undefined') {
+                const canvas = await html2canvas(reportElement, {
+                    backgroundColor: '#0f172a',
+                    scale: 2
+                });
+
+                // Convert canvas to blob
+                canvas.toBlob(async (blob) => {
+                    // Convert blob to base64
+                    const reader = new FileReader();
+                    reader.onloadend = async () => {
+                        const base64 = reader.result.split(',')[1];
+
+                        // Save via Tauri (need custom command for binary data)
+                        await invoke('save_png_file', {
+                            path: path,
+                            base64Data: base64
+                        });
+                        alert('PNG report exported successfully!');
+                    };
+                    reader.readAsDataURL(blob);
+                }, 'image/png');
+            } else {
+                alert('html2canvas library not loaded. PNG export unavailable.');
+            }
+        }
+    } catch (error) {
+        alert('PNG export failed: ' + error);
+    }
 });
 
 document.getElementById('export-html-btn').addEventListener('click', async () => {
     try {
-        // Use Tauri dialog to save file
-        const path = await invoke('save_dialog', {
-            defaultPath: `stratumtest-report-${Date.now()}.html`
-        });
+        const timestamp = new Date().toISOString().replace(/[:.]/g, '-').substring(0, 19);
+        const path = await saveFile(
+            `stratumtest-report-${timestamp}.html`,
+            [{ name: 'HTML Document', extensions: ['html'] }]
+        );
 
         if (path) {
             await invoke('export_report', {
@@ -347,10 +451,10 @@ document.getElementById('export-html-btn').addEventListener('click', async () =>
                 format: 'Html',
                 path: path,
             });
-            alert('Report exported successfully!');
+            alert('HTML report exported successfully!');
         }
     } catch (error) {
-        alert('Export failed: ' + error);
+        alert('HTML export failed: ' + error);
     }
 });
 
