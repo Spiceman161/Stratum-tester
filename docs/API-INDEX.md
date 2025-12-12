@@ -112,13 +112,23 @@ Navigation guide for StratumTest documentation. Use this index to find relevant 
 ## Report Generation & Export (Iteration 6)
 
 ### Report Output
-- **30 - Report Generation** (PENDING)
-  - HTML report template
-  - PDF export (printpdf)
-  - PNG export (html2canvas)
-  - Color-coded thresholds
-  - Chart generation
-  - **PRD Section:** 3.5
+- [**30 - Report Generation**](modules/30-report-generation.md) (COMPLETE)
+  - DisconnectEvent struct with timestamps and classification
+  - HTML report generation with styled metrics and disconnection log
+  - PDF export (printpdf) with comprehensive metrics
+  - PNG export (html2canvas) with base64 encoding/decoding
+  - Color-coded ratings (Excellent/Good/Acceptable/Poor)
+  - Disconnection log with timestamps and context (F5.5)
+  - Server assessment integration with capabilities
+  - **PRD Sections:** 3.5, 3.6, 3.7
+  - **Test Coverage:** Base64 decoder (8 test cases), report generation paths
+  - **File Structure:**
+    - `src-tauri/src/report/mod.rs` - Export orchestration
+    - `src-tauri/src/report/html.rs` - HTML generation (348 lines)
+    - `src-tauri/src/report/pdf.rs` - PDF generation (350 lines)
+    - `src-tauri/src/models/report.rs` - TestReport structure
+    - `src-tauri/src/models/event.rs` - DisconnectEvent structure (lines 210-242)
+    - `src-tauri/src/main.rs` - Tauri commands (save_png_file, base64_decode)
 
 ## Quick Reference
 
@@ -143,7 +153,7 @@ Navigation guide for StratumTest documentation. Use this index to find relevant 
 | 3 (Metrics) | 20-Metrics Collection, 10-Stratum V1, 25-Server Assessment | COMPLETE |
 | 4 (Dashboard) | 26-Real-time Dashboard | COMPLETE |
 | 5 (Disconnection) | 21-Disconnection & Reconnection | PENDING |
-| 6 (Reports) | 30-Report Generation | PENDING |
+| 6 (Reports) | 30-Report Generation | COMPLETE |
 | 7 (Stratum V2) | 11-Stratum V2 Client | PENDING |
 
 ---
@@ -286,7 +296,7 @@ For bugs or missing documentation:
 
 ---
 
-**Last Updated:** Iteration 4 - Real-time Dashboard Implementation
+**Last Updated:** Iteration 6 - Report Generation & Export Implementation
 **Modules Created:**
-- Module 26: Real-time Dashboard (254 chart.js + 409 main.js lines, manual browser testing)
-**Next Review:** After Iteration 5 (Disconnection & Reconnection Implementation)
+- Module 30: Report Generation (348 HTML + 350 PDF lines, 8 base64 tests)
+**Next Review:** After Iteration 5 (Disconnection & Reconnection Implementation) or Iteration 7 (Stratum V2)

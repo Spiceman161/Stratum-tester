@@ -199,6 +199,9 @@ impl TestSession {
         // Analyze disconnections
         let disconnect_stats = self.analyze_disconnects();
 
+        // Build disconnection log (PRD Section 3.5 - F5.5)
+        let disconnect_log = self.build_disconnect_log();
+
         // Generate server assessment (PRD Section 3.7)
         let server_assessment = self.generate_server_assessment();
 
@@ -231,12 +234,43 @@ impl TestSession {
             uptime_percent: uptime,
             total_jobs_received: self.jobs_received,
             disconnect_stats,
+            disconnect_log,
             server_assessment,
             network_rating,
             stability_rating,
             overall_rating: Rating::from_score(overall_score),
             overall_score,
         })
+    }
+
+    /// Build disconnection log for report (PRD Section 3.5 - F5.5)
+    fn build_disconnect_log(&self) -> Vec<DisconnectEvent> {
+        self.events
+            .iter()
+            .filter_map(|event| {
+                if let EventType::Disconnected { classification } = &event.event_type {
+                    // Calculate time since last job
+                    let time_since_last_job_sec = if let Some(last_job_time) = self.last_job_time {
+                        (event.timestamp - last_job_time).num_seconds() as u64
+                    } else {
+                        0
+                    };
+
+                    // Duration offline is placeholder (will be enhanced when reconnect tracking added)
+                    // For now, we don't have precise reconnect timing
+                    let duration_offline_ms = 0;
+
+                    Some(DisconnectEvent::new(
+                        event.timestamp,
+                        classification.clone(),
+                        duration_offline_ms,
+                        time_since_last_job_sec,
+                    ))
+                } else {
+                    None
+                }
+            })
+            .collect()
     }
 
     fn calculate_icmp_stats(&self) -> LatencyStats {

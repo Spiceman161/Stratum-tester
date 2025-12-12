@@ -4,7 +4,7 @@
 #[cfg(test)]
 mod tests {
     use super::super::*;
-    use crate::models::{ConnectionConfig, ProtocolVersion};
+    use crate::models::{ConnectionConfig, LatencyMeasurement, ProtocolVersion};
 
     // ============================================================================
     // IcmpPinger Tests
