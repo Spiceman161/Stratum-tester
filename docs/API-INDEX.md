@@ -137,6 +137,32 @@ Navigation guide for StratumTest documentation. Use this index to find relevant 
     - `src-tauri/src/models/event.rs` - DisconnectEvent structure (lines 210-242)
     - `src-tauri/src/main.rs` - Tauri commands (save_png_file, base64_decode)
 
+## Multi-Pool Testing (Iteration 8)
+
+### Multi-Pool Orchestration
+- [**40 - Multi-Pool Testing**](modules/40-multi-pool-testing.md) (COMPLETE)
+  - MultiTestManager for coordinating up to 10 concurrent tests
+  - SharedIcmpPinger with DashMap multiplexing (single socket, 10 tests)
+  - UiBatcher for 500ms update batching (10 tests → 2 UI events/sec)
+  - MemoryManager with adaptive downsampling (24h tests, <1GB memory)
+  - ComparativeReport and PoolRanking with recommendations
+  - ComparisonTableRow for real-time comparison table
+  - AggregatedMeasurement and AggregatedStats for downsampled data
+  - TestLimits resource tracking
+  - **PRD Sections:** 3.8 (F8.1-F8.8), 5.1 (Data Models), 5.2 (Tauri Commands)
+  - **Test Coverage:**
+    - Unit tests: SharedIcmpPinger (sequence, cloning, localhost ping)
+    - Unit tests: UiBatcher (submit, batching, concurrent operations, clearing)
+    - Unit tests: MemoryManager (downsampling, memory estimation, aggregation)
+    - Unit tests: Data models (stats merging, limits checking, policy defaults)
+  - **File Structure:**
+    - `src-tauri/src/multi/manager.rs` - MultiTestManager orchestration
+    - `src-tauri/src/multi/pinger.rs` - SharedIcmpPinger with multiplexing
+    - `src-tauri/src/multi/batcher.rs` - UiBatcher update aggregation
+    - `src-tauri/src/multi/memory.rs` - MemoryManager downsampling
+    - `src-tauri/src/multi/mod.rs` - Module overview and exports
+    - `src-tauri/src/models/multi.rs` - All data structures and models
+
 ## Quick Reference
 
 ### By PRD Section
@@ -149,7 +175,8 @@ Navigation guide for StratumTest documentation. Use this index to find relevant 
 | 3.5 (Report Generation) | 30-Report Generation | 6 | Complete |
 | 3.6 (Disconnection) | 01-Core Models, 21-Auto-Reconnect | 1, 5 | Complete/Complete |
 | 3.7 (Server Processing) | 25-Server Assessment, 20-Metrics | 3, 3 | Complete/Complete |
-| Section 5 (Data Model) | 01-Core Models, 25-Server Assessment | 1, 3 | Complete/Complete |
+| 3.8 (Multi-Pool Testing) | 40-Multi-Pool Testing | 8 | Complete |
+| Section 5 (Data Model) | 01-Core Models, 25-Server Assessment, 40-Multi-Pool | 1, 3, 8 | Complete/Complete/Complete |
 | Section 6 (UI/UX) | 26-Dashboard, Tauri IPC | 1, 4 | Complete/Complete |
 
 ### By Iteration
@@ -162,6 +189,7 @@ Navigation guide for StratumTest documentation. Use this index to find relevant 
 | 5 (Auto-Reconnect) | 21-Auto-Reconnect Logic | COMPLETE |
 | 6 (Reports) | 30-Report Generation | COMPLETE |
 | 7 (Stratum V2) | 11-Stratum V2 Client | COMPLETE |
+| 8 (Multi-Pool) | 40-Multi-Pool Testing | COMPLETE |
 
 ---
 
@@ -221,10 +249,18 @@ src-tauri/src/
 │   │   └── jitter() - Standard deviation
 │   └── tests.rs          # 38 unit tests for metrics
 │
-└── report/              # Iteration 6
-    ├── mod.rs          # export function
-    ├── html.rs         # HTML export
-    └── pdf.rs          # PDF export
+├── report/              # Iteration 6 (Module 30)
+│   ├── mod.rs          # export function
+│   ├── html.rs         # HTML export
+│   └── pdf.rs          # PDF export
+│
+└── multi/              # Iteration 8 (Module 40)
+    ├── mod.rs          # Module overview, re-exports
+    ├── manager.rs      # MultiTestManager orchestration
+    ├── pinger.rs       # SharedIcmpPinger with multiplexing
+    ├── batcher.rs      # UiBatcher update aggregation
+    ├── memory.rs       # MemoryManager downsampling
+    └── tests           # Unit tests for each component
 ```
 
 ---
@@ -307,15 +343,16 @@ For bugs or missing documentation:
 
 ---
 
-**Last Updated:** Iteration 7 - Stratum V2 Protocol Implementation
+**Last Updated:** Iteration 8 - Multi-Pool Testing Infrastructure
 **Modules Created:**
-- Module 11: Stratum V2 Client (binary protocol, Noise framework stub, channel management) - Iteration 7
+- Module 40: Multi-Pool Testing (MultiTestManager, SharedIcmpPinger, UiBatcher, MemoryManager) - Iteration 8
 **Modules Previously Created:**
 - Module 30: Report Generation (348 HTML + 350 PDF lines, 8 base64 tests) - Iteration 6
 - Module 26: Real-time Dashboard (254 chart + 409 integration lines) - Iteration 4
 - Module 25: Server Assessment (capability detection, processing time calculation) - Iteration 3
 - Module 21: Auto-Reconnect Logic (exponential backoff, disconnection classification, duration tracking) - Iteration 5
 - Module 20: Metrics Collection (ICMP + Stratum dual measurement) - Iteration 3
+- Module 11: Stratum V2 Client (binary protocol, Noise framework stub, channel management) - Iteration 7
 - Module 10: Stratum V1 Client (TCP, JSON-RPC, subscribe/authorize) - Iteration 3
 - Module 01: Core Data Models (all structs and enums) - Iteration 1
-**Next Review:** Phase 4 (Multi-Pool Testing)
+**Next Review:** Phase 4 (Advanced Features - TCP Fallback, Selective UI Updates)
