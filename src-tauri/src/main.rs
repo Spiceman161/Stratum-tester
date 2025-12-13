@@ -3,20 +3,23 @@
 
 mod metrics;
 mod models;
+mod multi;
 mod report;
 mod stratum;
 
 use models::*;
+use multi::MultiTestManager;
 use std::sync::Arc;
 use tokio::sync::Mutex;
 use tracing::info;
 use uuid::Uuid;
 
 /// Application state shared across all Tauri commands
-#[derive(Default)]
 struct AppState {
-    /// Currently active test sessions
+    /// Currently active single-pool test sessions (Phase 1-3)
     sessions: Arc<Mutex<std::collections::HashMap<Uuid, TestSession>>>,
+    /// Multi-pool test manager (Phase 4)
+    multi_test_manager: Arc<MultiTestManager>,
 }
 
 /// Start a new test session with given configuration
@@ -121,6 +124,83 @@ async fn save_png_file(path: String, base64_data: String) -> Result<(), String> 
 }
 
 /// Decode base64 string to bytes
+// ============================================================================
+// MULTI-POOL TESTING COMMANDS (PRD Section 3.8 - Phase 4)
+// ============================================================================
+
+/// Add a new pool test to multi-pool manager
+#[tauri::command]
+async fn multi_add_test(
+    config: ConnectionConfig,
+    state: tauri::State<'_, AppState>,
+) -> Result<String, String> {
+    info!("Adding pool test: {:?}", config);
+    let test_id = state.multi_test_manager.add_test(config).await?;
+    Ok(test_id.to_string())
+}
+
+/// Remove a pool test from multi-pool manager
+#[tauri::command]
+async fn multi_remove_test(
+    test_id: String,
+    state: tauri::State<'_, AppState>,
+) -> Result<(), String> {
+    let uuid = Uuid::parse_str(&test_id).map_err(|e| e.to_string())?;
+    state.multi_test_manager.remove_test(uuid).await
+}
+
+/// Start all pool tests simultaneously
+#[tauri::command]
+async fn multi_start_all_tests(state: tauri::State<'_, AppState>) -> Result<Vec<String>, String> {
+    let test_ids = state.multi_test_manager.start_all_tests().await?;
+    Ok(test_ids.iter().map(|id| id.to_string()).collect())
+}
+
+/// Stop all running pool tests
+#[tauri::command]
+async fn multi_stop_all_tests(state: tauri::State<'_, AppState>) -> Result<(), String> {
+    state.multi_test_manager.stop_all_tests().await
+}
+
+/// Get comparison table with all pool metrics
+#[tauri::command]
+async fn multi_get_comparison_table(
+    state: tauri::State<'_, AppState>,
+) -> Result<Vec<ComparisonTableRow>, String> {
+    state.multi_test_manager.get_comparison_table().await
+}
+
+/// Get comparative report with ranking
+#[tauri::command]
+async fn multi_get_comparative_report(
+    state: tauri::State<'_, AppState>,
+) -> Result<ComparativeReport, String> {
+    state.multi_test_manager.get_comparative_report().await
+}
+
+/// Get test limits (current/max tests, memory usage)
+#[tauri::command]
+async fn multi_get_test_limits(state: tauri::State<'_, AppState>) -> Result<TestLimits, String> {
+    state.multi_test_manager.get_test_limits().await
+}
+
+/// Check if can add more tests
+#[tauri::command]
+async fn multi_can_add_test(state: tauri::State<'_, AppState>) -> Result<bool, String> {
+    Ok(state.multi_test_manager.can_add_test())
+}
+
+/// Get count of active tests
+#[tauri::command]
+async fn multi_test_count(state: tauri::State<'_, AppState>) -> Result<usize, String> {
+    Ok(state.multi_test_manager.test_count())
+}
+
+// ============================================================================
+// UTILITY FUNCTIONS
+// ============================================================================
+
+/// Decode base64 string to bytes
 fn base64_decode(input: &str) -> Result<Vec<u8>, String> {
     // Simple base64 decoder
     const DECODE_TABLE: [u8; 256] = {
@@ -199,9 +279,30 @@ fn main() {
     info!("Starting StratumTest v1.0");
 
     tauri::Builder::default()
-        .manage(AppState::default())
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            // Initialize multi-pool test manager
+            let app_handle = app.handle().clone();
+
+            // Create MultiTestManager in async context
+            let multi_test_manager = tauri::async_runtime::block_on(async {
+                MultiTestManager::default(app_handle)
+                    .await
+                    .expect("Failed to initialize MultiTestManager")
+            });
+
+            // Create and manage AppState
+            let app_state = AppState {
+                sessions: Arc::new(Mutex::new(std::collections::HashMap::new())),
+                multi_test_manager: Arc::new(multi_test_manager),
+            };
+
+            app.manage(app_state);
+
+            info!("Multi-pool test manager initialized");
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             start_test,
             stop_test,
@@ -209,6 +310,15 @@ fn main() {
             get_report,
             export_report,
             save_png_file,
+            multi_add_test,
+            multi_remove_test,
+            multi_start_all_tests,
+            multi_stop_all_tests,
+            multi_get_comparison_table,
+            multi_get_comparative_report,
+            multi_get_test_limits,
+            multi_can_add_test,
+            multi_test_count,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
