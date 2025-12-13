@@ -324,7 +324,6 @@ impl StratumClient for StratumV1Client {
     fn is_connected(&self) -> bool {
         self.connection.is_some()
     }
-
 }
 
 // ============================================================================
@@ -357,7 +356,11 @@ mod tests {
         let config = create_test_config();
         let client = StratumV1Client::new(config);
         let delay = client.get_reconnect_delay();
-        assert_eq!(delay.as_secs(), 1, "First attempt should have 1 second delay");
+        assert_eq!(
+            delay.as_secs(),
+            1,
+            "First attempt should have 1 second delay"
+        );
     }
 
     #[test]
@@ -448,7 +451,10 @@ mod tests {
     fn test_reconnect_attempts_initialize_to_zero() {
         let config = create_test_config();
         let client = StratumV1Client::new(config);
-        assert_eq!(client.reconnect_attempts, 0, "New client should start at 0 attempts");
+        assert_eq!(
+            client.reconnect_attempts, 0,
+            "New client should start at 0 attempts"
+        );
     }
 
     #[test]
@@ -459,8 +465,7 @@ mod tests {
         for i in 0..5 {
             client.reconnect_attempts = i as u32;
             assert_eq!(
-                client.reconnect_attempts,
-                i as u32,
+                client.reconnect_attempts, i as u32,
                 "Attempts should increment correctly"
             );
         }
@@ -473,7 +478,10 @@ mod tests {
 
         // Set very high and verify cap is enforced
         client.reconnect_attempts = 50;
-        assert_eq!(client.reconnect_attempts, 50, "Can set high values in client");
+        assert_eq!(
+            client.reconnect_attempts, 50,
+            "Can set high values in client"
+        );
         // In real auto_reconnect flow, this would be capped at 10
     }
 
@@ -487,11 +495,17 @@ mod tests {
         let mut client = StratumV1Client::new(config);
 
         // Initially should be true
-        assert!(client.should_reconnect, "New client should have should_reconnect=true");
+        assert!(
+            client.should_reconnect,
+            "New client should have should_reconnect=true"
+        );
 
         // After stop
         client.stop_reconnect();
-        assert!(!client.should_reconnect, "After stop_reconnect, should be false");
+        assert!(
+            !client.should_reconnect,
+            "After stop_reconnect, should be false"
+        );
     }
 
     #[test]
@@ -572,7 +586,11 @@ mod tests {
 
         assert!(result.is_some(), "Should handle null port");
         let (host, port, wait_time) = result.unwrap();
-        assert_eq!(host, Some("pool.example.com".to_string()), "Host should be extracted");
+        assert_eq!(
+            host,
+            Some("pool.example.com".to_string()),
+            "Host should be extracted"
+        );
         assert_eq!(port, None, "Null port should be None");
         assert_eq!(wait_time, 10, "Wait time should still be extracted");
     }
@@ -669,7 +687,10 @@ mod tests {
 
         let result = client.handle_client_reconnect(&message);
 
-        assert!(result.is_none(), "Message without method should return None");
+        assert!(
+            result.is_none(),
+            "Message without method should return None"
+        );
     }
 
     #[test]
@@ -685,7 +706,10 @@ mod tests {
 
         let result = client.handle_client_reconnect(&message);
 
-        assert!(result.is_none(), "Message without params should return None");
+        assert!(
+            result.is_none(),
+            "Message without params should return None"
+        );
     }
 
     #[test]
@@ -703,7 +727,10 @@ mod tests {
         let result = client.handle_client_reconnect(&message);
 
         // Empty params should still return Some with defaults
-        assert!(result.is_some(), "Empty params should return Some with defaults");
+        assert!(
+            result.is_some(),
+            "Empty params should return Some with defaults"
+        );
         let (host, port, wait_time) = result.unwrap();
         assert_eq!(host, None, "Empty host should be None");
         assert_eq!(port, None, "Empty port should be None");
@@ -725,7 +752,10 @@ mod tests {
         let result = client.handle_client_reconnect(&message);
 
         // Non-string host is parsed as None for host, but port and wait_time are still extracted
-        assert!(result.is_some(), "Should still return Some even with non-string host");
+        assert!(
+            result.is_some(),
+            "Should still return Some even with non-string host"
+        );
         let (host, port, wait_time) = result.unwrap();
         assert_eq!(host, None, "Non-string host should be None");
         assert_eq!(port, Some(3333), "Port should be extracted");
@@ -746,7 +776,10 @@ mod tests {
 
         let result = client.handle_client_reconnect(&message);
 
-        assert!(result.is_some(), "Non-integer port should be handled gracefully");
+        assert!(
+            result.is_some(),
+            "Non-integer port should be handled gracefully"
+        );
         let (_host, port, _wait_time) = result.unwrap();
         assert_eq!(port, None, "Non-integer port should be None");
     }

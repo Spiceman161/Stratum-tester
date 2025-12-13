@@ -2952,7 +2952,11 @@ mod iteration_5_tests {
         });
 
         let report = session.generate_report().unwrap();
-        assert_eq!(report.disconnect_log.len(), 2, "Should have 2 disconnect events");
+        assert_eq!(
+            report.disconnect_log.len(),
+            2,
+            "Should have 2 disconnect events"
+        );
 
         // First disconnect: offline for 5 seconds
         assert_eq!(report.disconnect_log[0].duration_offline_ms, 5000);
@@ -3086,7 +3090,10 @@ mod iteration_5_tests {
         session.add_measurement(measurement);
 
         let metrics = session.get_current_metrics();
-        assert!(!metrics.reconnecting, "Connected session should not be reconnecting");
+        assert!(
+            !metrics.reconnecting,
+            "Connected session should not be reconnecting"
+        );
 
         // Add disconnection
         let disconnect_time = Utc::now();
@@ -3237,7 +3244,10 @@ mod iteration_5_tests {
             metrics.connection_active,
             "Connected session should have connection_active=true"
         );
-        assert!(!metrics.reconnecting, "Connected session should not be reconnecting");
+        assert!(
+            !metrics.reconnecting,
+            "Connected session should not be reconnecting"
+        );
     }
 
     #[test]
@@ -3358,7 +3368,10 @@ mod iteration_5_tests {
         let session = TestSession::new(config);
 
         let metrics = session.get_current_metrics();
-        assert!(!metrics.session_id.is_empty(), "Session ID should be populated");
+        assert!(
+            !metrics.session_id.is_empty(),
+            "Session ID should be populated"
+        );
         assert_eq!(
             metrics.session_id,
             session.id.to_string(),
