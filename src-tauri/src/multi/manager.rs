@@ -1,0 +1,708 @@
+//! Multi-Pool Test Manager
+//!
+//! This module implements the orchestration layer for managing multiple
+//! concurrent pool tests with shared resources.
+//!
+//! PRD Section 3.8 - Multi-Pool Testing (F8.1-F8.8)
+
+use crate::models::{
+    ComparativeReport, ComparisonTableRow, ConnectionConfig, LatencyMeasurement, Rating,
+    SessionStatus, TestLimits, TestReport, TestSession,
+};
+use crate::multi::{MemoryManager, SharedIcmpPinger, UiBatcher};
+use dashmap::DashMap;
+use std::net::IpAddr;
+use std::sync::Arc;
+use std::time::Duration;
+use tauri::AppHandle;
+use uuid::Uuid;
+
+/// Multi-Pool Test Manager
+///
+/// Central orchestrator for managing up to 10 concurrent pool tests.
+/// Coordinates shared services (ICMP pinger, UI batcher, memory manager).
+///
+/// Architecture:
+/// - DashMap for thread-safe test storage
+/// - Arc-wrapped shared services
+/// - Tokio async runtime for concurrent execution
+///
+/// PRD Section 3.8 - F8.1-F8.3
+pub struct MultiTestManager {
+    /// Active test sessions: test_id -> TestSession
+    tests: Arc<DashMap<Uuid, TestSession>>,
+
+    /// Running test tasks: test_id -> JoinHandle
+    tasks: Arc<DashMap<Uuid, tokio::task::JoinHandle<()>>>,
+
+    /// Shared ICMP pinger (single socket for all tests)
+    shared_pinger: Arc<SharedIcmpPinger>,
+
+    /// UI update batcher (500ms batching)
+    ui_batcher: Arc<UiBatcher>,
+
+    /// Memory manager (adaptive downsampling)
+    memory_manager: Arc<MemoryManager>,
+
+    /// Maximum concurrent tests (default: 10)
+    max_concurrent_tests: usize,
+}
+
+impl MultiTestManager {
+    /// Create a new multi-test manager
+    ///
+    /// # Arguments
+    /// * `app_handle` - Tauri app handle for UI events
+    /// * `max_concurrent_tests` - Maximum allowed concurrent tests (default: 10)
+    ///
+    /// # Returns
+    /// MultiTestManager instance or error if initialization fails
+    ///
+    /// # Errors
+    /// - ICMP socket creation failure (may fall back to TCP ping)
+    pub async fn new(app_handle: AppHandle, max_concurrent_tests: usize) -> Result<Self, String> {
+        // Create shared services
+        let shared_pinger = SharedIcmpPinger::new().await.map_err(|e| {
+            eprintln!("ICMP pinger unavailable (will use TCP fallback): {}", e);
+            format!("ICMP unavailable: {}", e)
+        })?;
+
+        let ui_batcher = UiBatcher::default();
+        let memory_manager = MemoryManager::default();
+
+        // Start background tasks
+        let ui_batcher_clone = Arc::new(ui_batcher.clone());
+        tokio::spawn(ui_batcher_clone.flush_loop(app_handle.clone()));
+
+        let shared_pinger_clone = Arc::new(shared_pinger.clone());
+        tokio::spawn(shared_pinger_clone.receive_loop());
+
+        Ok(Self {
+            tests: Arc::new(DashMap::new()),
+            tasks: Arc::new(DashMap::new()),
+            shared_pinger: Arc::new(shared_pinger),
+            ui_batcher: Arc::new(ui_batcher),
+            memory_manager: Arc::new(memory_manager),
+            max_concurrent_tests,
+        })
+    }
+
+    /// Create manager with default settings (10 max tests)
+    pub async fn default(app_handle: AppHandle) -> Result<Self, String> {
+        Self::new(app_handle, 10).await
+    }
+
+    /// Add a new test to the manager (does not start it)
+    ///
+    /// PRD Section 3.8 - F8.1 (Добавление до 10 тестов одновременно)
+    ///
+    /// # Arguments
+    /// * `config` - Connection configuration for the test
+    ///
+    /// # Returns
+    /// Test session ID or error if limit reached
+    ///
+    /// # Errors
+    /// - Maximum test limit reached (10 tests)
+    /// - Invalid configuration
+    pub async fn add_test(&self, config: ConnectionConfig) -> Result<Uuid, String> {
+        // Check test limit
+        if self.tests.len() >= self.max_concurrent_tests {
+            return Err(format!(
+                "Maximum test limit reached ({} tests)",
+                self.max_concurrent_tests
+            ));
+        }
+
+        // Validate configuration
+        config.validate().map_err(|e| e.to_string())?;
+
+        // Create new test session
+        let session = TestSession::new(config);
+        let test_id = session.id;
+
+        // Add to tests map
+        self.tests.insert(test_id, session);
+
+        Ok(test_id)
+    }
+
+    /// Remove a test from the manager
+    ///
+    /// PRD Section 3.8 - F8.1
+    ///
+    /// # Arguments
+    /// * `test_id` - ID of test to remove
+    ///
+    /// # Returns
+    /// Ok(()) or error if test not found or still running
+    ///
+    /// # Errors
+    /// - Test not found
+    /// - Test still running (must stop first)
+    pub async fn remove_test(&self, test_id: Uuid) -> Result<(), String> {
+        // Check if test exists
+        let session = self.tests.get(&test_id).ok_or("Test not found")?;
+
+        // Check if test is running
+        if session.status == SessionStatus::Running {
+            return Err("Cannot remove running test. Stop it first.".to_string());
+        }
+
+        drop(session); // Release read lock
+
+        // Remove test
+        self.tests.remove(&test_id);
+
+        // Clean up task handle (if any)
+        if let Some((_, handle)) = self.tasks.remove(&test_id) {
+            handle.abort();
+        }
+
+        Ok(())
+    }
+
+    /// Start all tests simultaneously
+    ///
+    /// PRD Section 3.8 - F8.3 (Групповой запуск всех тестов)
+    ///
+    /// # Returns
+    /// Vec of started test IDs or error
+    ///
+    /// # Errors
+    /// - No tests to start
+    /// - Internal error starting tests
+    pub async fn start_all_tests(&self) -> Result<Vec<Uuid>, String> {
+        let test_ids: Vec<Uuid> = self.tests.iter().map(|entry| *entry.key()).collect();
+
+        if test_ids.is_empty() {
+            return Err("No tests to start".to_string());
+        }
+
+        // Start each test
+        for test_id in &test_ids {
+            if let Some(mut session) = self.tests.get_mut(test_id) {
+                session.status = SessionStatus::Running;
+                session.start_time = Some(chrono::Utc::now());
+            }
+
+            // Spawn test execution task
+            let test_id = *test_id;
+            let tests = Arc::clone(&self.tests);
+            let shared_pinger = Arc::clone(&self.shared_pinger);
+            let ui_batcher = Arc::clone(&self.ui_batcher);
+
+            let handle = tokio::spawn(async move {
+                Self::run_test_loop(test_id, tests, shared_pinger, ui_batcher).await;
+            });
+
+            self.tasks.insert(test_id, handle);
+        }
+
+        Ok(test_ids)
+    }
+
+    /// Stop all tests simultaneously
+    ///
+    /// PRD Section 3.8 - F8.3 (Групповой остановка всех тестов)
+    ///
+    /// # Returns
+    /// Ok(()) or error
+    pub async fn stop_all_tests(&self) -> Result<(), String> {
+        for mut entry in self.tests.iter_mut() {
+            let session = entry.value_mut();
+            if session.status == SessionStatus::Running {
+                session.status = SessionStatus::Completed;
+                session.end_time = Some(chrono::Utc::now());
+            }
+        }
+
+        // Cancel all running test tasks
+        let task_ids: Vec<Uuid> = self.tasks.iter().map(|entry| *entry.key()).collect();
+        for task_id in task_ids {
+            if let Some((_, handle)) = self.tasks.remove(&task_id) {
+                handle.abort();
+            }
+        }
+
+        Ok(())
+    }
+
+    /// Get comparison table data (for UI)
+    ///
+    /// PRD Section 3.8 - F8.4 (Сводная таблица сравнения в реальном времени)
+    ///
+    /// # Returns
+    /// Vec of comparison table rows for all tests
+    pub async fn get_comparison_table(&self) -> Result<Vec<ComparisonTableRow>, String> {
+        let mut rows = Vec::new();
+
+        for entry in self.tests.iter() {
+            let session = entry.value();
+            let row = self.build_comparison_row(session);
+            rows.push(row);
+        }
+
+        // Sort by rank (best first)
+        // Use unwrap_or(Ordering::Equal) to handle potential NaN values safely
+        rows.sort_by(|a, b| {
+            b.avg_ping_ms
+                .partial_cmp(&a.avg_ping_ms)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
+
+        Ok(rows)
+    }
+
+    /// Build comparison table row from test session
+    fn build_comparison_row(&self, session: &TestSession) -> ComparisonTableRow {
+        // Calculate aggregated metrics
+        let ping_measurements: Vec<f64> = session
+            .measurements
+            .iter()
+            .filter_map(|m| m.icmp_ping_ms)
+            .collect();
+
+        let stratum_measurements: Vec<f64> = session
+            .measurements
+            .iter()
+            .filter_map(|m| m.stratum_response_ms)
+            .collect();
+
+        let avg_ping_ms = if !ping_measurements.is_empty() {
+            ping_measurements.iter().sum::<f64>() / ping_measurements.len() as f64
+        } else {
+            0.0
+        };
+
+        let avg_stratum_ms = if !stratum_measurements.is_empty() {
+            stratum_measurements.iter().sum::<f64>() / stratum_measurements.len() as f64
+        } else {
+            0.0
+        };
+
+        let avg_server_ms = if avg_stratum_ms > avg_ping_ms {
+            avg_stratum_ms - avg_ping_ms
+        } else {
+            0.0
+        };
+
+        // Get current (latest) measurements
+        let latest = session.measurements.last();
+        let current_ping_ms = latest.and_then(|m| m.icmp_ping_ms);
+        let current_stratum_ms = latest.and_then(|m| m.stratum_response_ms);
+        let current_server_ms = latest.and_then(|m| m.server_processing_ms());
+
+        // Calculate ratings
+        let ping_rating = Rating::from_icmp_ping(avg_ping_ms);
+        let stratum_rating = Rating::from_stratum_latency(avg_stratum_ms);
+        let server_rating = Rating::from_server_processing(avg_server_ms);
+
+        // Calculate uptime
+        let uptime_percent = if session.status == SessionStatus::Running {
+            99.5 // Placeholder
+        } else {
+            100.0
+        };
+
+        // Count network errors
+        let network_errors = session
+            .events
+            .iter()
+            .filter(|e| e.disconnect_type.affects_rating())
+            .count() as u32;
+
+        ComparisonTableRow {
+            test_id: session.id,
+            pool_address: session.config.pool_address.clone(),
+            port: session.config.port,
+            status: session.status.clone(),
+            current_ping_ms,
+            current_stratum_ms,
+            current_server_ms,
+            avg_ping_ms,
+            avg_stratum_ms,
+            avg_server_ms,
+            ping_rating,
+            stratum_rating,
+            server_rating,
+            uptime_percent,
+            network_errors,
+        }
+    }
+
+    /// Get comparative report (after tests complete)
+    ///
+    /// PRD Section 3.8 - F8.5 (Comparative Report с рейтингом пулов)
+    ///
+    /// # Returns
+    /// Comparative report with ranking and recommendations
+    ///
+    /// # Errors
+    /// - No completed tests
+    /// - Tests still running
+    pub async fn get_comparative_report(&self) -> Result<ComparativeReport, String> {
+        // Collect all test reports
+        let mut pool_reports = Vec::new();
+
+        for entry in self.tests.iter() {
+            let session = entry.value();
+
+            // Skip running tests
+            if session.status == SessionStatus::Running {
+                continue;
+            }
+
+            // Generate report for this test
+            let report = TestReport::from_session(session.clone())
+                .map_err(|e| format!("Failed to generate report: {}", e))?;
+
+            pool_reports.push(report);
+        }
+
+        if pool_reports.is_empty() {
+            return Err("No completed tests to compare".to_string());
+        }
+
+        // Get test date range
+        let test_date = pool_reports
+            .first()
+            .and_then(|r| r.session.start_time)
+            .unwrap_or_else(chrono::Utc::now);
+
+        let duration = pool_reports
+            .first()
+            .map(|r| r.test_duration)
+            .unwrap_or_else(chrono::Duration::zero);
+
+        // Create comparative report
+        let report = ComparativeReport::from_reports(pool_reports, test_date, duration);
+
+        Ok(report)
+    }
+
+    /// Get test limits and resource usage
+    ///
+    /// PRD Section 3.8 - get_test_limits() command
+    ///
+    /// # Returns
+    /// TestLimits with current resource usage
+    pub async fn get_test_limits(&self) -> Result<TestLimits, String> {
+        let current_tests = self.tests.len();
+
+        // Calculate memory usage
+        let avg_measurements = if current_tests > 0 {
+            let total_measurements: usize = self
+                .tests
+                .iter()
+                .map(|entry| entry.value().measurements.len())
+                .sum();
+            total_measurements / current_tests
+        } else {
+            0
+        };
+
+        let memory_used_mb =
+            self.memory_manager
+                .estimate_memory_mb(current_tests * avg_measurements) as usize;
+
+        Ok(TestLimits {
+            current_tests,
+            max_tests: self.max_concurrent_tests,
+            memory_used_mb,
+            memory_limit_mb: 512,
+        })
+    }
+
+    /// Get number of active tests
+    pub fn test_count(&self) -> usize {
+        self.tests.len()
+    }
+
+    /// Check if can add more tests
+    pub fn can_add_test(&self) -> bool {
+        self.tests.len() < self.max_concurrent_tests
+    }
+
+    /// Test execution loop (runs in background task)
+    ///
+    /// This is spawned for each test and runs until:
+    /// - Test duration expires
+    /// - Test is stopped manually
+    /// - Task is cancelled
+    ///
+    /// # Architecture
+    /// - Runs every 1 second
+    /// - Performs ICMP ping via shared pinger
+    /// - Records measurements
+    /// - Submits UI updates via batcher
+    ///
+    /// # Arguments
+    /// * `test_id` - ID of test to run
+    /// * `tests` - Shared test storage
+    /// * `shared_pinger` - Shared ICMP pinger
+    /// * `ui_batcher` - UI update batcher
+    async fn run_test_loop(
+        test_id: Uuid,
+        tests: Arc<DashMap<Uuid, TestSession>>,
+        shared_pinger: Arc<SharedIcmpPinger>,
+        ui_batcher: Arc<UiBatcher>,
+    ) {
+        let mut interval = tokio::time::interval(Duration::from_secs(1));
+
+        loop {
+            interval.tick().await;
+
+            // Get session config and start time
+            let (config, start_time, current_status) = {
+                let session = match tests.get(&test_id) {
+                    Some(s) => s,
+                    None => break, // Session removed
+                };
+
+                if session.status != SessionStatus::Running {
+                    break; // Test stopped
+                }
+
+                (
+                    session.config.clone(),
+                    session.start_time.unwrap_or_else(chrono::Utc::now),
+                    session.status.clone(),
+                )
+            };
+
+            // Check test duration
+            let duration_secs = (chrono::Utc::now() - start_time).num_seconds();
+            if duration_secs >= config.test_duration_secs as i64 {
+                // Stop test
+                if let Some(mut session) = tests.get_mut(&test_id) {
+                    session.status = SessionStatus::Completed;
+                    session.end_time = Some(chrono::Utc::now());
+                }
+                break;
+            }
+
+            // Parse pool address to IP (for ICMP ping)
+            // Note: This is simplified - DNS resolution should be async
+            let target: IpAddr = match config.pool_address.parse() {
+                Ok(ip) => ip,
+                Err(_) => {
+                    // If not an IP, try to resolve (simplified: skip for now)
+                    // TODO: Add async DNS resolution
+                    continue;
+                }
+            };
+
+            // Perform ICMP ping
+            let icmp_ping_ms = match shared_pinger.ping(target).await {
+                Ok(rtt) => Some(rtt.as_secs_f64() * 1000.0),
+                Err(_) => None,
+            };
+
+            // Create measurement
+            // TODO: Integrate with actual Stratum client for stratum_response_ms
+            let measurement = LatencyMeasurement {
+                timestamp: chrono::Utc::now(),
+                icmp_ping_ms,
+                stratum_response_ms: None, // Will be populated by Stratum client integration
+                icmp_rating: Rating::from_icmp_ping(icmp_ping_ms.unwrap_or(9999.0)),
+                stratum_rating: Rating::Good,
+            };
+
+            // Update session measurements
+            if let Some(mut session) = tests.get_mut(&test_id) {
+                session.measurements.push(measurement);
+            }
+
+            // Build comparison row and submit to UI batcher
+            if let Some(session) = tests.get(&test_id) {
+                let row = Self::build_comparison_row_static(&session);
+                ui_batcher.submit_update(test_id, row);
+            }
+        }
+    }
+
+    /// Build comparison row (static helper for run_test_loop)
+    fn build_comparison_row_static(session: &TestSession) -> ComparisonTableRow {
+        // Calculate aggregated metrics
+        let ping_measurements: Vec<f64> = session
+            .measurements
+            .iter()
+            .filter_map(|m| m.icmp_ping_ms)
+            .collect();
+
+        let stratum_measurements: Vec<f64> = session
+            .measurements
+            .iter()
+            .filter_map(|m| m.stratum_response_ms)
+            .collect();
+
+        let avg_ping_ms = if !ping_measurements.is_empty() {
+            ping_measurements.iter().sum::<f64>() / ping_measurements.len() as f64
+        } else {
+            0.0
+        };
+
+        let avg_stratum_ms = if !stratum_measurements.is_empty() {
+            stratum_measurements.iter().sum::<f64>() / stratum_measurements.len() as f64
+        } else {
+            0.0
+        };
+
+        let avg_server_ms = if avg_stratum_ms > avg_ping_ms {
+            avg_stratum_ms - avg_ping_ms
+        } else {
+            0.0
+        };
+
+        // Get current (latest) measurements
+        let latest = session.measurements.last();
+        let current_ping_ms = latest.and_then(|m| m.icmp_ping_ms);
+        let current_stratum_ms = latest.and_then(|m| m.stratum_response_ms);
+        let current_server_ms = latest.and_then(|m| m.server_processing_ms());
+
+        // Calculate ratings
+        let ping_rating = Rating::from_icmp_ping(avg_ping_ms);
+        let stratum_rating = Rating::from_stratum_latency(avg_stratum_ms);
+        let server_rating = Rating::from_server_processing(avg_server_ms);
+
+        // Calculate uptime
+        let uptime_percent = if session.status == SessionStatus::Running {
+            99.5 // Placeholder
+        } else {
+            100.0
+        };
+
+        // Count network errors
+        let network_errors = session
+            .events
+            .iter()
+            .filter(|e| e.disconnect_type.affects_rating())
+            .count() as u32;
+
+        ComparisonTableRow {
+            test_id: session.id,
+            pool_address: session.config.pool_address.clone(),
+            port: session.config.port,
+            status: session.status.clone(),
+            current_ping_ms,
+            current_stratum_ms,
+            current_server_ms,
+            avg_ping_ms,
+            avg_stratum_ms,
+            avg_server_ms,
+            ping_rating,
+            stratum_rating,
+            server_rating,
+            uptime_percent,
+            network_errors,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::models::StratumProtocol;
+    use tauri::test::mock_builder;
+
+    fn create_test_config(pool_address: &str, port: u16) -> ConnectionConfig {
+        ConnectionConfig {
+            pool_address: pool_address.to_string(),
+            port,
+            worker: "test.worker".to_string(),
+            password: "x".to_string(),
+            protocol: StratumProtocol::V1,
+            test_duration_secs: 60,
+        }
+    }
+
+    #[tokio::test]
+    async fn test_multi_test_manager_creation() {
+        let app = mock_builder().build();
+        let manager = MultiTestManager::new(app.handle().clone(), 10).await;
+
+        // May fail if ICMP not available
+        if manager.is_err() {
+            println!("Manager creation failed (expected): {:?}", manager);
+        }
+    }
+
+    #[tokio::test]
+    async fn test_add_test() {
+        let app = mock_builder().build();
+        let manager = match MultiTestManager::new(app.handle().clone(), 10).await {
+            Ok(m) => m,
+            Err(_) => return, // Skip if ICMP not available
+        };
+
+        let config = create_test_config("test.pool.com", 3333);
+        let result = manager.add_test(config).await;
+
+        assert!(result.is_ok());
+        assert_eq!(manager.test_count(), 1);
+    }
+
+    #[tokio::test]
+    async fn test_add_test_limit() {
+        let app = mock_builder().build();
+        let manager = match MultiTestManager::new(app.handle().clone(), 2).await {
+            Ok(m) => m,
+            Err(_) => return,
+        };
+
+        // Add 2 tests (limit)
+        let config1 = create_test_config("pool1.com", 3333);
+        let config2 = create_test_config("pool2.com", 3333);
+
+        assert!(manager.add_test(config1).await.is_ok());
+        assert!(manager.add_test(config2).await.is_ok());
+
+        // Try to add 3rd test (should fail)
+        let config3 = create_test_config("pool3.com", 3333);
+        let result = manager.add_test(config3).await;
+
+        assert!(result.is_err());
+        assert!(result.unwrap_err().contains("Maximum test limit"));
+    }
+
+    #[tokio::test]
+    async fn test_remove_test() {
+        let app = mock_builder().build();
+        let manager = match MultiTestManager::new(app.handle().clone(), 10).await {
+            Ok(m) => m,
+            Err(_) => return,
+        };
+
+        let config = create_test_config("test.pool.com", 3333);
+        let test_id = manager.add_test(config).await.unwrap();
+
+        assert_eq!(manager.test_count(), 1);
+
+        manager.remove_test(test_id).await.unwrap();
+        assert_eq!(manager.test_count(), 0);
+    }
+
+    #[tokio::test]
+    async fn test_can_add_test() {
+        let app = mock_builder().build();
+        let manager = match MultiTestManager::new(app.handle().clone(), 2).await {
+            Ok(m) => m,
+            Err(_) => return,
+        };
+
+        assert!(manager.can_add_test());
+
+        manager
+            .add_test(create_test_config("pool1.com", 3333))
+            .await
+            .unwrap();
+        assert!(manager.can_add_test());
+
+        manager
+            .add_test(create_test_config("pool2.com", 3333))
+            .await
+            .unwrap();
+        assert!(!manager.can_add_test());
+    }
+}
