@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>StratumTest v1.0</title>
     <link rel="stylesheet" href="styles/main.css">
+    <link rel="stylesheet" href="styles/multi.css">
     <!-- Chart.js for live latency graph (PRD Section 3.4, 4.1) -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <!-- Chart.js annotation plugin for disconnection markers (PRD Section 3.4 - vertical lines) -->
@@ -98,6 +99,12 @@
                         Start Test
                     </button>
 
+                    <div class="divider">or</div>
+
+                    <button type="button" class="btn btn-secondary btn-large" id="switch-to-multi-btn">
+                        🔀 Compare Multiple Pools
+                    </button>
+
                     <div class="error-message" id="config-error" style="display: none;"></div>
                 </form>
             </div>
@@ -178,6 +185,117 @@
             </div>
         </div>
 
+        <!-- Multi-Pool Testing (Phase 4 - PRD Section 3.8) -->
+        <div id="multi-pool-screen" class="screen">
+            <div class="container">
+                <header class="multi-pool-header">
+                    <h1>Multi-Pool Comparison</h1>
+                    <p class="subtitle">Test up to 10 pools simultaneously</p>
+                </header>
+
+                <!-- Add Pool Form -->
+                <div class="add-pool-section">
+                    <form id="add-pool-form" class="add-pool-form">
+                        <div class="form-row">
+                            <div class="form-group compact">
+                                <label for="multi-pool-address">Pool Address</label>
+                                <input
+                                    type="text"
+                                    id="multi-pool-address"
+                                    placeholder="eu.braiins.com"
+                                    required
+                                >
+                            </div>
+
+                            <div class="form-group compact">
+                                <label for="multi-port">Port</label>
+                                <input
+                                    type="number"
+                                    id="multi-port"
+                                    value="3333"
+                                    min="1"
+                                    max="65535"
+                                    required
+                                >
+                            </div>
+
+                            <div class="form-group compact">
+                                <label for="multi-worker">Worker</label>
+                                <input
+                                    type="text"
+                                    id="multi-worker"
+                                    placeholder="wallet.worker"
+                                    required
+                                >
+                            </div>
+
+                            <div class="form-group compact">
+                                <label for="multi-protocol">Protocol</label>
+                                <select id="multi-protocol">
+                                    <option value="StratumV1" selected>V1</option>
+                                    <option value="StratumV2">V2</option>
+                                </select>
+                            </div>
+
+                            <button type="submit" class="btn btn-sm btn-primary" id="add-pool-btn">
+                                + Add Pool
+                            </button>
+                        </div>
+                    </form>
+
+                    <div class="test-limits" id="test-limits">
+                        Tests: <strong id="current-tests">0</strong> / <strong id="max-tests">10</strong>
+                        &nbsp;•&nbsp;
+                        Memory: <strong id="memory-used">0</strong>MB / <strong id="memory-limit">512</strong>MB
+                    </div>
+
+                    <div class="error-message" id="multi-error" style="display: none;"></div>
+                </div>
+
+                <!-- Control Buttons -->
+                <div class="multi-control-buttons">
+                    <button class="btn btn-primary" id="multi-start-all-btn">
+                        ▶ Start All Tests
+                    </button>
+                    <button class="btn btn-secondary" id="multi-stop-all-btn">
+                        ⏹ Stop All Tests
+                    </button>
+                    <button class="btn btn-secondary" id="multi-export-report-btn">
+                        📄 Export Comparative Report
+                    </button>
+                    <button class="btn btn-secondary" id="back-to-main-btn">
+                        ← Back to Single Test
+                    </button>
+                </div>
+
+                <!-- Comparison Table -->
+                <div class="comparison-table-container">
+                    <table class="comparison-table" id="comparison-table">
+                        <thead>
+                            <tr>
+                                <th>Pool Address</th>
+                                <th>Status</th>
+                                <th>ICMP Ping (ms)</th>
+                                <th>Stratum Latency (ms)</th>
+                                <th>Server Processing (ms)</th>
+                                <th>Uptime (%)</th>
+                                <th>Errors</th>
+                                <th>Rating</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="comparison-table-body">
+                            <tr class="empty-state">
+                                <td colspan="9">
+                                    No pools added. Use the form above to add up to 10 pools.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
         <!-- Banner (Always Visible) -->
         <footer class="app-banner">
             <span class="banner-icon">🤖</span>
@@ -189,5 +307,6 @@
     </div>
 
     <script src="scripts/main.js" type="module"></script>
+    <script src="scripts/multi.js" type="module"></script>
 </body>
 </html>
