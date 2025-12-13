@@ -41,13 +41,19 @@ Navigation guide for StratumTest documentation. Use this index to find relevant 
   - **Test Coverage:** 27 unit tests in src-tauri/src/stratum/tests.rs
 
 ### Stratum V2 (Iteration 7)
-- **11 - Stratum V2 Client** (PENDING)
-  - Binary protocol parsing
-  - Noise Protocol encryption
-  - Frame format
-  - Capability negotiation
-  - Job request/response
-  - **PRD Section:** 3.1
+- [**11 - Stratum V2 Client**](modules/11-stratum-v2-client.md) (COMPLETE)
+  - Binary protocol with 6-byte header (extension_type U16, msg_type U8, msg_length U24)
+  - Message types: SetupConnection (0x00), OpenStandardMiningChannel (0x12), NewMiningJob (0x15)
+  - Protocol flow: SetupConnection → OpenStandardMiningChannel → continuous NewMiningJob
+  - Little-endian encoding (U16, U32, U24, F32, STR0_255)
+  - Noise Protocol encryption framework (stubbed for MVP, plaintext mode)
+  - Auto-reconnect with exponential backoff (same algorithm as V1)
+  - Latency measurement via SetupConnection round-trip
+  - Channel lifecycle management (channel_id tracking)
+  - Protocol capability detection (protocol field: Mining=0, Job Declaration=1, Template Distribution=2)
+  - Version negotiation (min_version=2, max_version=2, used_version from server)
+  - **PRD Sections:** 3.1 (F1.3), 3.2, 3.6, 3.7, Phase 3 (Section 8)
+  - **Test Coverage:** 40 unit tests in src-tauri/src/stratum/v2.rs + 33 integration tests in tests/stratum_v2_integration.rs
 
 ## Metrics & Monitoring (Iteration 3)
 
@@ -136,7 +142,7 @@ Navigation guide for StratumTest documentation. Use this index to find relevant 
 ### By PRD Section
 | Section | Module | Iteration | Status |
 |---------|--------|-----------|--------|
-| 3.1 (Stratum Clients) | 10-Stratum V1, 11-Stratum V2 | 3, 7 | Complete/Pending |
+| 3.1 (Stratum Clients) | 10-Stratum V1, 11-Stratum V2 | 3, 7 | Complete/Complete |
 | 3.2 (Dual Latency) | 01-Core Models, 20-Metrics | 1, 3 | Complete/Complete |
 | 3.3 (Configuration) | 01-Core Models | 1 | Complete |
 | 3.4 (Real-time Dashboard) | 26-Dashboard | 4 | Complete |
@@ -155,7 +161,7 @@ Navigation guide for StratumTest documentation. Use this index to find relevant 
 | 4 (Dashboard) | 26-Real-time Dashboard | COMPLETE |
 | 5 (Auto-Reconnect) | 21-Auto-Reconnect Logic | COMPLETE |
 | 6 (Reports) | 30-Report Generation | COMPLETE |
-| 7 (Stratum V2) | 11-Stratum V2 Client | PENDING |
+| 7 (Stratum V2) | 11-Stratum V2 Client | COMPLETE |
 
 ---
 
@@ -301,14 +307,15 @@ For bugs or missing documentation:
 
 ---
 
-**Last Updated:** Iteration 5 - Auto-Reconnect Logic Implementation
+**Last Updated:** Iteration 7 - Stratum V2 Protocol Implementation
 **Modules Created:**
-- Module 21: Auto-Reconnect Logic (exponential backoff, disconnection classification, duration tracking)
+- Module 11: Stratum V2 Client (binary protocol, Noise framework stub, channel management) - Iteration 7
 **Modules Previously Created:**
 - Module 30: Report Generation (348 HTML + 350 PDF lines, 8 base64 tests) - Iteration 6
 - Module 26: Real-time Dashboard (254 chart + 409 integration lines) - Iteration 4
 - Module 25: Server Assessment (capability detection, processing time calculation) - Iteration 3
+- Module 21: Auto-Reconnect Logic (exponential backoff, disconnection classification, duration tracking) - Iteration 5
 - Module 20: Metrics Collection (ICMP + Stratum dual measurement) - Iteration 3
 - Module 10: Stratum V1 Client (TCP, JSON-RPC, subscribe/authorize) - Iteration 3
 - Module 01: Core Data Models (all structs and enums) - Iteration 1
-**Next Review:** Iteration 7 (Stratum V2 Protocol Implementation)
+**Next Review:** Phase 4 (Multi-Pool Testing)
