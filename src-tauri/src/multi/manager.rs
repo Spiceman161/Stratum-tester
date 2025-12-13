@@ -298,12 +298,8 @@ impl MultiTestManager {
         let stratum_rating = Rating::from_stratum_latency(avg_stratum_ms);
         let server_rating = Rating::from_server_processing(avg_server_ms);
 
-        // Calculate uptime
-        let uptime_percent = if session.status == SessionStatus::Running {
-            99.5 // Placeholder
-        } else {
-            100.0
-        };
+        // Calculate uptime from actual measurements
+        let uptime_percent = Self::calculate_uptime(session);
 
         // Count network errors
         let network_errors = session
@@ -483,13 +479,25 @@ impl MultiTestManager {
             }
 
             // Parse pool address to IP (for ICMP ping)
-            // Note: This is simplified - DNS resolution should be async
+            // Supports both direct IP addresses and hostnames (async DNS resolution)
             let target: IpAddr = match config.pool_address.parse() {
                 Ok(ip) => ip,
                 Err(_) => {
-                    // If not an IP, try to resolve (simplified: skip for now)
-                    // TODO: Add async DNS resolution
-                    continue;
+                    // Not a direct IP - try DNS resolution
+                    match tokio::net::lookup_host(format!(
+                        "{}:{}",
+                        config.pool_address, config.port
+                    ))
+                    .await
+                    {
+                        Ok(mut addrs) => {
+                            match addrs.next() {
+                                Some(addr) => addr.ip(),
+                                None => continue, // DNS resolution returned no addresses
+                            }
+                        }
+                        Err(_) => continue, // DNS resolution failed
+                    }
                 }
             };
 
@@ -520,6 +528,25 @@ impl MultiTestManager {
                 ui_batcher.submit_update(test_id, row);
             }
         }
+    }
+
+    /// Calculate actual uptime percentage from measurements
+    ///
+    /// Uptime = (successful measurements / total measurements) * 100
+    /// A measurement is "successful" if it has ICMP ping data
+    fn calculate_uptime(session: &TestSession) -> f64 {
+        if session.measurements.is_empty() {
+            return 100.0; // No data yet - assume healthy
+        }
+
+        let total = session.measurements.len();
+        let successful = session
+            .measurements
+            .iter()
+            .filter(|m| m.icmp_ping_ms.is_some())
+            .count();
+
+        (successful as f64 / total as f64) * 100.0
     }
 
     /// Build comparison row (static helper for run_test_loop)
@@ -566,12 +593,8 @@ impl MultiTestManager {
         let stratum_rating = Rating::from_stratum_latency(avg_stratum_ms);
         let server_rating = Rating::from_server_processing(avg_server_ms);
 
-        // Calculate uptime
-        let uptime_percent = if session.status == SessionStatus::Running {
-            99.5 // Placeholder
-        } else {
-            100.0
-        };
+        // Calculate uptime from actual measurements
+        let uptime_percent = Self::calculate_uptime(session);
 
         // Count network errors
         let network_errors = session
