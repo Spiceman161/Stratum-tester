@@ -93,15 +93,14 @@ impl SharedIcmpPinger {
         let pinger = self
             .client
             .pinger(target, self.ping_id)
-            .await
-            .map_err(|e| format!("Failed to create pinger: {}", e))?;
+            .await;
 
         // Send ICMP echo request and wait for response
         // Note: surge-ping's ping() is async and handles both send and receive internally
         let (_packet, rtt) = timeout(Duration::from_secs(5), pinger.ping(PingSequence(seq), &[]))
             .await
             .map_err(|_| "ICMP ping timeout (5s)".to_string())?
-            .map_err(|e| format!("ICMP ping failed: {}", e))?;
+            .map_err(|e: surge_ping::SurgeError| format!("ICMP ping failed: {}", e))?;
 
         Ok(rtt)
     }

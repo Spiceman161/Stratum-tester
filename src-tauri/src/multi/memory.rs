@@ -13,6 +13,7 @@
 //! PRD Section 3.8 - F8.8 (Memory management для длительных тестов)
 
 use crate::models::{AggregatedMeasurement, AggregatedStats, DownsamplePolicy, LatencyMeasurement};
+use chrono::Duration;
 
 /// Memory Manager for long-duration tests
 ///

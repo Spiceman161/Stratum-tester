@@ -119,7 +119,7 @@ impl PoolRanking {
     /// Extracts scores from ratings and converts to 0-100 scale
     pub fn from_report(report: &TestReport) -> Self {
         Self {
-            test_id: report.session.id,
+            test_id: report.session_id,
             pool_address: report.pool_connection_string(),
             rank: 0, // Will be assigned during sorting
             overall_score: report.overall_score,
