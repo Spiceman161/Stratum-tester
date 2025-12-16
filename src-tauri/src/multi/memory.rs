@@ -13,8 +13,6 @@
 //! PRD Section 3.8 - F8.8 (Memory management для длительных тестов)
 
 use crate::models::{AggregatedMeasurement, AggregatedStats, DownsamplePolicy, LatencyMeasurement};
-use chrono::{DateTime, Duration, Utc};
-use std::collections::VecDeque;
 
 /// Memory Manager for long-duration tests
 ///
@@ -195,11 +193,11 @@ impl MemoryManager {
         let icmp_values: Vec<f64> = measurements.iter().filter_map(|m| m.icmp_ping_ms).collect();
         let stratum_values: Vec<f64> = measurements
             .iter()
-            .filter_map(|m| m.stratum_response_ms)
+            .filter_map(|m| m.stratum_latency_ms)
             .collect();
         let server_values: Vec<f64> = measurements
             .iter()
-            .filter_map(|m| m.server_processing_ms())
+            .filter_map(|m| m.server_processing_time())
             .collect();
 
         // Calculate packet loss
