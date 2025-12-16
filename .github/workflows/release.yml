@@ -1,0 +1,162 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  create-release:
+    name: Create Release
+    runs-on: ubuntu-latest
+    outputs:
+      upload_url: ${{ steps.create_release.outputs.upload_url }}
+      version: ${{ steps.get_version.outputs.version }}
+
+    steps:
+      - name: Get version from tag
+        id: get_version
+        run: echo "version=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
+
+      - name: Create Release
+        id: create_release
+        uses: actions/create-release@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          tag_name: ${{ github.ref }}
+          release_name: StratumTest v${{ steps.get_version.outputs.version }}
+          draft: false
+          prerelease: false
+          body: |
+            # StratumTest v${{ steps.get_version.outputs.version }}
+
+            ## 🎉 Release Highlights
+
+            A desktop diagnostic tool for testing mining pool connection quality without GPU load.
+
+            ### Key Features
+            - ✅ Stratum V1/V2 protocol support
+            - ✅ Dual latency monitoring (ICMP + Stratum)
+            - ✅ Intelligent disconnection classification
+            - ✅ Pool server assessment
+            - ✅ Multi-pool testing (up to 10 pools)
+            - ✅ Comprehensive reports (PDF/PNG/HTML export)
+
+            ### Download
+
+            **Windows 10/11 (64-bit)**
+            - Download `StratumTest.exe` below
+            - Run as Administrator for full functionality
+            - See [README.md](https://github.com/Spiceman161/Stratum-tester/blob/main/README.md) for installation guide
+
+            ### System Requirements
+            - OS: Windows 10/11 (64-bit)
+            - RAM: 256 MB minimum, 512 MB recommended
+            - Network: Active internet connection
+            - Privileges: Administrator rights (for ICMP ping)
+
+            ### Documentation
+            - [User Guide](https://github.com/Spiceman161/Stratum-tester/blob/main/README.md)
+            - [FAQ](https://github.com/Spiceman161/Stratum-tester/blob/main/README.md#faq)
+            - [Troubleshooting](https://github.com/Spiceman161/Stratum-tester/blob/main/README.md#troubleshooting)
+            - [Full Documentation](https://github.com/Spiceman161/Stratum-tester/tree/main/docs)
+
+            ### Known Limitations
+            - Stratum V2 Noise encryption is stubbed (plaintext mode)
+            - TCP ping fallback not yet implemented
+            - Windows platform only
+
+            ### What's Changed
+
+            See [CHANGELOG.md](https://github.com/Spiceman161/Stratum-tester/blob/main/CHANGELOG.md) for detailed changes.
+
+            ### Related Project
+            🤖 **[Whatsminer Manager Bot](https://t.me/whatsminer_manager_bot)** - Manage your miners via Telegram
+
+            ---
+
+            **Full Changelog**: https://github.com/Spiceman161/Stratum-tester/blob/main/CHANGELOG.md
+
+  build-windows:
+    name: Build Windows Release
+    needs: create-release
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version "^2.0.0"
+
+      - name: Cache Cargo
+        uses: actions/cache@v3
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+          key: ${{ runner.os }}-cargo-release-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Build Tauri app
+        run: |
+          cd src-tauri
+          cargo tauri build --verbose
+
+      - name: Rename executable
+        run: |
+          Copy-Item "src-tauri/target/release/stratum-tester.exe" "StratumTest-v${{ needs.create-release.outputs.version }}-Windows-x64.exe"
+
+      - name: Upload executable to release
+        uses: actions/upload-release-asset@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          upload_url: ${{ needs.create-release.outputs.upload_url }}
+          asset_path: StratumTest-v${{ needs.create-release.outputs.version }}-Windows-x64.exe
+          asset_name: StratumTest-v${{ needs.create-release.outputs.version }}-Windows-x64.exe
+          asset_content_type: application/vnd.microsoft.portable-executable
+
+      - name: Upload MSI installer (if exists)
+        continue-on-error: true
+        run: |
+          $msiPath = Get-ChildItem -Path "src-tauri/target/release/bundle/msi" -Filter "*.msi" -Recurse | Select-Object -First 1 -ExpandProperty FullName
+          if ($msiPath) {
+            Copy-Item $msiPath "StratumTest-v${{ needs.create-release.outputs.version }}-Windows-x64.msi"
+            gh release upload ${{ github.ref_name }} "StratumTest-v${{ needs.create-release.outputs.version }}-Windows-x64.msi"
+          }
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Generate checksums
+        run: |
+          Get-FileHash "StratumTest-v${{ needs.create-release.outputs.version }}-Windows-x64.exe" -Algorithm SHA256 | Select-Object Hash | Out-File -FilePath "StratumTest-v${{ needs.create-release.outputs.version }}-Windows-x64.exe.sha256"
+
+      - name: Upload checksums to release
+        uses: actions/upload-release-asset@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          upload_url: ${{ needs.create-release.outputs.upload_url }}
+          asset_path: StratumTest-v${{ needs.create-release.outputs.version }}-Windows-x64.exe.sha256
+          asset_name: StratumTest-v${{ needs.create-release.outputs.version }}-Windows-x64.exe.sha256
+          asset_content_type: text/plain
+
+  notify-release:
+    name: Notify Release Complete
+    needs: [create-release, build-windows]
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Release Summary
+        run: |
+          echo "✅ StratumTest v${{ needs.create-release.outputs.version }} released successfully!"
+          echo "📦 Windows executable uploaded"
+          echo "🔗 Release URL: https://github.com/Spiceman161/Stratum-tester/releases/tag/v${{ needs.create-release.outputs.version }}"
