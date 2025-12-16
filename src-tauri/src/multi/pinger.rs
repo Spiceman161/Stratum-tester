@@ -90,10 +90,7 @@ impl SharedIcmpPinger {
         let seq = self.sequence_counter.fetch_add(1, Ordering::SeqCst);
 
         // Create pinger for target
-        let pinger = self
-            .client
-            .pinger(target, self.ping_id)
-            .await;
+        let pinger = self.client.pinger(target, self.ping_id).await;
 
         // Send ICMP echo request and wait for response
         // Note: surge-ping's ping() is async and handles both send and receive internally
