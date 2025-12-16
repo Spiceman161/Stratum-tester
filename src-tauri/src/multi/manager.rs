@@ -183,7 +183,7 @@ impl MultiTestManager {
         for test_id in &test_ids {
             if let Some(mut session) = self.tests.get_mut(test_id) {
                 session.status = SessionStatus::Running;
-                session.start_time = Some(chrono::Utc::now());
+                session.start_time = chrono::Utc::now();
             }
 
             // Spawn test execution task
@@ -266,7 +266,7 @@ impl MultiTestManager {
         let stratum_measurements: Vec<f64> = session
             .measurements
             .iter()
-            .filter_map(|m| m.stratum_response_ms)
+            .filter_map(|m| m.stratum_latency_ms)
             .collect();
 
         let avg_ping_ms = if !ping_measurements.is_empty() {
@@ -290,22 +290,28 @@ impl MultiTestManager {
         // Get current (latest) measurements
         let latest = session.measurements.last();
         let current_ping_ms = latest.and_then(|m| m.icmp_ping_ms);
-        let current_stratum_ms = latest.and_then(|m| m.stratum_response_ms);
-        let current_server_ms = latest.and_then(|m| m.server_processing_ms());
+        let current_stratum_ms = latest.and_then(|m| m.stratum_latency_ms);
+        let current_server_ms = latest.and_then(|m| m.server_processing_time());
 
         // Calculate ratings
-        let ping_rating = Rating::from_icmp_ping(avg_ping_ms);
-        let stratum_rating = Rating::from_stratum_latency(avg_stratum_ms);
+        let ping_rating = Rating::from_latency(avg_ping_ms);
+        let stratum_rating = Rating::from_latency(avg_stratum_ms);
         let server_rating = Rating::from_server_processing(avg_server_ms);
 
         // Calculate uptime from actual measurements
         let uptime_percent = Self::calculate_uptime(session);
 
-        // Count network errors
+        // Count network errors (only Disconnected events with classifications that affect rating)
         let network_errors = session
             .events
             .iter()
-            .filter(|e| e.disconnect_type.affects_rating())
+            .filter(|e| {
+                if let crate::models::EventType::Disconnected { classification } = &e.event_type {
+                    classification.affects_rating()
+                } else {
+                    false
+                }
+            })
             .count() as u32;
 
         ComparisonTableRow {
@@ -508,13 +514,12 @@ impl MultiTestManager {
             };
 
             // Create measurement
-            // TODO: Integrate with actual Stratum client for stratum_response_ms
+            // TODO: Integrate with actual Stratum client for stratum_latency_ms
             let measurement = LatencyMeasurement {
                 timestamp: chrono::Utc::now(),
                 icmp_ping_ms,
-                stratum_response_ms: None, // Will be populated by Stratum client integration
-                icmp_rating: Rating::from_icmp_ping(icmp_ping_ms.unwrap_or(9999.0)),
-                stratum_rating: Rating::Good,
+                stratum_latency_ms: None, // Will be populated by Stratum client integration
+                connection_active: true,
             };
 
             // Update session measurements
@@ -561,7 +566,7 @@ impl MultiTestManager {
         let stratum_measurements: Vec<f64> = session
             .measurements
             .iter()
-            .filter_map(|m| m.stratum_response_ms)
+            .filter_map(|m| m.stratum_latency_ms)
             .collect();
 
         let avg_ping_ms = if !ping_measurements.is_empty() {
@@ -585,22 +590,28 @@ impl MultiTestManager {
         // Get current (latest) measurements
         let latest = session.measurements.last();
         let current_ping_ms = latest.and_then(|m| m.icmp_ping_ms);
-        let current_stratum_ms = latest.and_then(|m| m.stratum_response_ms);
-        let current_server_ms = latest.and_then(|m| m.server_processing_ms());
+        let current_stratum_ms = latest.and_then(|m| m.stratum_latency_ms);
+        let current_server_ms = latest.and_then(|m| m.server_processing_time());
 
         // Calculate ratings
-        let ping_rating = Rating::from_icmp_ping(avg_ping_ms);
-        let stratum_rating = Rating::from_stratum_latency(avg_stratum_ms);
+        let ping_rating = Rating::from_latency(avg_ping_ms);
+        let stratum_rating = Rating::from_latency(avg_stratum_ms);
         let server_rating = Rating::from_server_processing(avg_server_ms);
 
         // Calculate uptime from actual measurements
         let uptime_percent = Self::calculate_uptime(session);
 
-        // Count network errors
+        // Count network errors (only Disconnected events with classifications that affect rating)
         let network_errors = session
             .events
             .iter()
-            .filter(|e| e.disconnect_type.affects_rating())
+            .filter(|e| {
+                if let crate::models::EventType::Disconnected { classification } = &e.event_type {
+                    classification.affects_rating()
+                } else {
+                    false
+                }
+            })
             .count() as u32;
 
         ComparisonTableRow {
