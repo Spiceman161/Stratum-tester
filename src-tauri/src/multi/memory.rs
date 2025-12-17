@@ -13,8 +13,7 @@
 //! PRD Section 3.8 - F8.8 (Memory management для длительных тестов)
 
 use crate::models::{AggregatedMeasurement, AggregatedStats, DownsamplePolicy, LatencyMeasurement};
-use chrono::{DateTime, Duration, Utc};
-use std::collections::VecDeque;
+use chrono::Duration;
 
 /// Memory Manager for long-duration tests
 ///
@@ -26,8 +25,10 @@ use std::collections::VecDeque;
 /// This reduces memory from ~860 MB to ~200 MB for 10×24h tests.
 ///
 /// PRD Section 3.8 - F8.8
+#[derive(Debug)]
 pub struct MemoryManager {
     /// Maximum data points per test (default: 7200 = 2 hours at 1/sec)
+    #[allow(dead_code)]
     max_points_per_test: usize,
     /// Downsampling policy
     downsample_policy: DownsamplePolicy,
@@ -52,16 +53,6 @@ impl MemoryManager {
             downsample_policy,
             total_memory_limit_mb,
         }
-    }
-
-    /// Create memory manager with default settings
-    ///
-    /// Defaults:
-    /// - max_points_per_test: 7200 (2 hours at 1/sec)
-    /// - downsample_policy: Adaptive
-    /// - total_memory_limit_mb: 512
-    pub fn default() -> Self {
-        Self::new(7200, DownsamplePolicy::Adaptive, 512)
     }
 
     /// Apply downsampling to measurement buffer
@@ -195,11 +186,11 @@ impl MemoryManager {
         let icmp_values: Vec<f64> = measurements.iter().filter_map(|m| m.icmp_ping_ms).collect();
         let stratum_values: Vec<f64> = measurements
             .iter()
-            .filter_map(|m| m.stratum_response_ms)
+            .filter_map(|m| m.stratum_latency_ms)
             .collect();
         let server_values: Vec<f64> = measurements
             .iter()
-            .filter_map(|m| m.server_processing_ms())
+            .filter_map(|m| m.server_processing_time())
             .collect();
 
         // Calculate packet loss
@@ -252,6 +243,12 @@ impl MemoryManager {
     }
 }
 
+impl Default for MemoryManager {
+    fn default() -> Self {
+        Self::new(7200, DownsamplePolicy::Adaptive, 512)
+    }
+}
+
 /// Measurement or Aggregated Measurement
 ///
 /// Used to represent a mix of raw and downsampled data
@@ -266,15 +263,14 @@ pub enum MeasurementOrAggregated {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::models::Rating;
+    use chrono::{DateTime, Utc};
 
     fn create_test_measurement(timestamp: DateTime<Utc>, ping_ms: f64) -> LatencyMeasurement {
         LatencyMeasurement {
             timestamp,
             icmp_ping_ms: Some(ping_ms),
-            stratum_response_ms: Some(ping_ms + 10.0),
-            icmp_rating: Rating::Good,
-            stratum_rating: Rating::Good,
+            stratum_latency_ms: Some(ping_ms + 10.0),
+            connection_active: true,
         }
     }
 

@@ -119,7 +119,7 @@ impl StratumV1Client {
                 if let Some(params) = message.get("params") {
                     if let Some(params_array) = params.as_array() {
                         let host = params_array
-                            .get(0)
+                            .first()
                             .and_then(|v| v.as_str())
                             .map(|s| s.to_string());
 

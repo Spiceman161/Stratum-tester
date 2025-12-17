@@ -55,10 +55,8 @@ impl ComparativeReport {
         let pools_tested = pool_reports.len();
 
         // Create ranking from reports
-        let mut ranking: Vec<PoolRanking> = pool_reports
-            .iter()
-            .map(|report| PoolRanking::from_report(report))
-            .collect();
+        let mut ranking: Vec<PoolRanking> =
+            pool_reports.iter().map(PoolRanking::from_report).collect();
 
         // Sort by overall_score descending (best first)
         ranking.sort_by(|a, b| b.overall_score.cmp(&a.overall_score));
@@ -119,7 +117,7 @@ impl PoolRanking {
     /// Extracts scores from ratings and converts to 0-100 scale
     pub fn from_report(report: &TestReport) -> Self {
         Self {
-            test_id: report.session.id,
+            test_id: report.session_id,
             pool_address: report.pool_connection_string(),
             rank: 0, // Will be assigned during sorting
             overall_score: report.overall_score,
@@ -183,9 +181,8 @@ pub struct TestLimits {
     pub memory_limit_mb: usize, // Default: 512
 }
 
-impl TestLimits {
-    /// Create default test limits
-    pub fn default() -> Self {
+impl Default for TestLimits {
+    fn default() -> Self {
         Self {
             current_tests: 0,
             max_tests: 10,
@@ -193,7 +190,9 @@ impl TestLimits {
             memory_limit_mb: 512,
         }
     }
+}
 
+impl TestLimits {
     /// Check if can add more tests
     pub fn can_add_test(&self) -> bool {
         self.current_tests < self.max_tests
@@ -212,22 +211,17 @@ impl TestLimits {
 /// Downsampling policy for memory management
 ///
 /// PRD Section 3.8 - F8.8 (Memory management для длительных тестов)
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub enum DownsamplePolicy {
     /// Adaptive downsampling based on test duration:
     /// - 0-1h: 1 sec intervals
     /// - 1-6h: 10 sec intervals
     /// - 6-24h: 60 sec intervals
+    #[default]
     Adaptive,
 
     /// Ring buffer: fixed max points, oldest dropped
     RingBuffer { max_points: usize },
-}
-
-impl Default for DownsamplePolicy {
-    fn default() -> Self {
-        Self::Adaptive
-    }
 }
 
 /// Aggregated measurement (for downsampled data)
@@ -392,11 +386,16 @@ mod tests {
 
     #[test]
     fn test_test_limits_memory_warning() {
-        let mut limits = TestLimits::default();
-        limits.memory_used_mb = 400; // 78% of 512
+        let limits = TestLimits {
+            memory_used_mb: 400, // 78% of 512
+            ..Default::default()
+        };
         assert!(!limits.is_memory_warning());
 
-        limits.memory_used_mb = 500; // 97% of 512
+        let limits = TestLimits {
+            memory_used_mb: 500, // 97% of 512
+            ..Default::default()
+        };
         assert!(limits.is_memory_warning());
     }
 
