@@ -74,7 +74,7 @@
 // Re-export all public types
 pub use batcher::UiBatcher;
 pub use manager::MultiTestManager;
-pub use memory::{MeasurementOrAggregated, MemoryManager};
+pub use memory::MemoryManager;
 pub use pinger::SharedIcmpPinger;
 
 mod batcher;

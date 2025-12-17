@@ -10,6 +10,7 @@ mod stratum;
 use models::*;
 use multi::MultiTestManager;
 use std::sync::Arc;
+use tauri::Manager;
 use tokio::sync::Mutex;
 use tracing::info;
 use uuid::Uuid;
