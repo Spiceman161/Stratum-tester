@@ -128,7 +128,7 @@ jobs:
         with:
           name: StratumTest-Windows-x64
           path: |
-            src-tauri/target/release/stratum-tester.exe
+            src-tauri/target/release/stratum-test.exe
             src-tauri/target/release/bundle/msi/*.msi
           if-no-files-found: error
 
@@ -137,7 +137,7 @@ jobs:
         uses: softprops/action-gh-release@v1
         with:
           files: |
-            src-tauri/target/release/stratum-tester.exe
+            src-tauri/target/release/stratum-test.exe
             src-tauri/target/release/bundle/msi/*.msi
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -112,7 +112,7 @@ jobs:
 
       - name: Rename executable
         run: |
-          Copy-Item "src-tauri/target/release/stratum-tester.exe" "StratumTest-v${{ needs.create-release.outputs.version }}-Windows-x64.exe"
+          Copy-Item "src-tauri/target/release/stratum-test.exe" "StratumTest-v${{ needs.create-release.outputs.version }}-Windows-x64.exe"
 
       - name: Upload executable to release
         uses: actions/upload-release-asset@v1
