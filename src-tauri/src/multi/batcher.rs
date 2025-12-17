@@ -27,6 +27,7 @@ use crate::models::ComparisonTableRow;
 /// - Emits single "batch-metrics-update" event with all pending updates
 ///
 /// PRD Section 3.8 - F8.7
+#[derive(Debug)]
 pub struct UiBatcher {
     /// Pending updates: test_id -> latest metrics
     /// Uses parking_lot::Mutex for better performance than std::Mutex
@@ -48,11 +49,6 @@ impl UiBatcher {
             pending_updates: Arc::new(Mutex::new(HashMap::new())),
             update_interval: Duration::from_millis(update_interval_ms),
         }
-    }
-
-    /// Create batcher with default 500ms interval
-    pub fn default() -> Self {
-        Self::new(500)
     }
 
     /// Submit a metric update (called by test tasks)
@@ -127,6 +123,12 @@ impl Clone for UiBatcher {
             pending_updates: Arc::clone(&self.pending_updates),
             update_interval: self.update_interval,
         }
+    }
+}
+
+impl Default for UiBatcher {
+    fn default() -> Self {
+        Self::new(500)
     }
 }
 
@@ -244,7 +246,7 @@ mod tests {
         let mut handles = vec![];
 
         // Spawn 10 threads, each submitting 100 updates
-        for i in 0..10 {
+        for _i in 0..10 {
             let batcher_clone = Arc::clone(&batcher);
             let handle = thread::spawn(move || {
                 for _ in 0..100 {
