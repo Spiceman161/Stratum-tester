@@ -10,30 +10,8 @@ mod tests {
     // ============================================================================
     // IcmpPinger Tests
     // ============================================================================
-
-    #[test]
-    fn test_icmp_pinger_new_success() {
-        // Test successful pinger creation with valid IP
-        let pinger = IcmpPinger::new("8.8.8.8".to_string());
-        assert!(pinger.is_ok(), "Should create pinger with valid IP");
-    }
-
-    #[test]
-    fn test_icmp_pinger_new_with_hostname() {
-        // Test pinger creation with hostname
-        // Note: This test uses google-dns which is commonly available
-        let pinger = IcmpPinger::new("8.8.8.8".to_string());
-        assert!(pinger.is_ok(), "Should create pinger and resolve hostname");
-    }
-
-    #[test]
-    fn test_icmp_pinger_sequence_counter() {
-        // Test that sequence numbers increment properly
-        let _pinger = IcmpPinger::new("127.0.0.1".to_string()).unwrap();
-
-        // Verify pinger was created successfully
-        // (target and sequence counter are internal, tested indirectly through async ping)
-    }
+    // Note: Synchronous ICMP tests removed - duplicate coverage exists in multi/pinger.rs
+    // with correct async #[tokio::test] attributes
 
     // ============================================================================
     // IcmpPinger Async Tests
