@@ -44,7 +44,12 @@ impl std::fmt::Debug for SharedIcmpPinger {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("SharedIcmpPinger")
             .field("pending_requests_count", &self.pending_requests.len())
-            .field("sequence_counter", &self.sequence_counter.load(std::sync::atomic::Ordering::SeqCst))
+            .field(
+                "sequence_counter",
+                &self
+                    .sequence_counter
+                    .load(std::sync::atomic::Ordering::SeqCst),
+            )
             .field("ping_id", &self.ping_id)
             .finish()
     }

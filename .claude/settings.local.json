@@ -9,7 +9,8 @@
       "Bash(where:*)",
       "Bash(cmd.exe /c \"cd d:\\Coding\\Stratum-tester\\src-tauri && cargo --version 2>&1\")",
       "Bash(cmd.exe /c \"where cargo 2>&1\")",
-      "Bash(cargo fmt:*)"
+      "Bash(cargo fmt:*)",
+      "Bash(cargo build:*)"
     ]
   }
 }

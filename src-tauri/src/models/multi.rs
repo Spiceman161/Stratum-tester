@@ -55,10 +55,8 @@ impl ComparativeReport {
         let pools_tested = pool_reports.len();
 
         // Create ranking from reports
-        let mut ranking: Vec<PoolRanking> = pool_reports
-            .iter()
-            .map(PoolRanking::from_report)
-            .collect();
+        let mut ranking: Vec<PoolRanking> =
+            pool_reports.iter().map(PoolRanking::from_report).collect();
 
         // Sort by overall_score descending (best first)
         ranking.sort_by(|a, b| b.overall_score.cmp(&a.overall_score));
@@ -195,7 +193,6 @@ impl Default for TestLimits {
 }
 
 impl TestLimits {
-
     /// Check if can add more tests
     pub fn can_add_test(&self) -> bool {
         self.current_tests < self.max_tests
