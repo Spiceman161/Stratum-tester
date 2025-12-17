@@ -57,7 +57,7 @@ impl ComparativeReport {
         // Create ranking from reports
         let mut ranking: Vec<PoolRanking> = pool_reports
             .iter()
-            .map(|report| PoolRanking::from_report(report))
+            .map(PoolRanking::from_report)
             .collect();
 
         // Sort by overall_score descending (best first)
@@ -183,9 +183,8 @@ pub struct TestLimits {
     pub memory_limit_mb: usize, // Default: 512
 }
 
-impl TestLimits {
-    /// Create default test limits
-    pub fn default() -> Self {
+impl Default for TestLimits {
+    fn default() -> Self {
         Self {
             current_tests: 0,
             max_tests: 10,
@@ -193,6 +192,9 @@ impl TestLimits {
             memory_limit_mb: 512,
         }
     }
+}
+
+impl TestLimits {
 
     /// Check if can add more tests
     pub fn can_add_test(&self) -> bool {
@@ -212,22 +214,17 @@ impl TestLimits {
 /// Downsampling policy for memory management
 ///
 /// PRD Section 3.8 - F8.8 (Memory management для длительных тестов)
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub enum DownsamplePolicy {
     /// Adaptive downsampling based on test duration:
     /// - 0-1h: 1 sec intervals
     /// - 1-6h: 10 sec intervals
     /// - 6-24h: 60 sec intervals
+    #[default]
     Adaptive,
 
     /// Ring buffer: fixed max points, oldest dropped
     RingBuffer { max_points: usize },
-}
-
-impl Default for DownsamplePolicy {
-    fn default() -> Self {
-        Self::Adaptive
-    }
 }
 
 /// Aggregated measurement (for downsampled data)

@@ -40,6 +40,16 @@ pub struct SharedIcmpPinger {
     ping_id: PingIdentifier,
 }
 
+impl std::fmt::Debug for SharedIcmpPinger {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("SharedIcmpPinger")
+            .field("pending_requests_count", &self.pending_requests.len())
+            .field("sequence_counter", &self.sequence_counter.load(std::sync::atomic::Ordering::SeqCst))
+            .field("ping_id", &self.ping_id)
+            .finish()
+    }
+}
+
 impl SharedIcmpPinger {
     /// Create a new shared ICMP pinger
     ///
@@ -51,9 +61,8 @@ impl SharedIcmpPinger {
     pub async fn new() -> Result<Self, String> {
         // Create surge-ping client with configuration
         let config = Config::default();
-        let client = Client::new(&config)
-            .await
-            .map_err(|e| format!("Failed to create ICMP client: {}", e))?;
+        let client =
+            Client::new(&config).map_err(|e| format!("Failed to create ICMP client: {}", e))?;
 
         // Use process ID as ping identifier
         let ping_id = PingIdentifier(std::process::id() as u16);
@@ -90,7 +99,7 @@ impl SharedIcmpPinger {
         let seq = self.sequence_counter.fetch_add(1, Ordering::SeqCst);
 
         // Create pinger for target
-        let pinger = self.client.pinger(target, self.ping_id).await;
+        let mut pinger = self.client.pinger(target, self.ping_id).await;
 
         // Send ICMP echo request and wait for response
         // Note: surge-ping's ping() is async and handles both send and receive internally
@@ -135,6 +144,7 @@ impl SharedIcmpPinger {
     /// surge-ping handles receive internally in the ping() call.
     ///
     /// Internal method called by receive_loop (currently a no-op).
+    #[allow(dead_code)]
     async fn receive_one(&self) -> Result<(), String> {
         // surge-ping's Client.pinger().ping() is async and waits for the response internally.
         // The multiplexing happens at the OS level - multiple concurrent ping() calls

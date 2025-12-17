@@ -297,6 +297,7 @@ impl OpenStandardMiningChannel {
 
 /// OpenStandardMiningChannel.Success response (server → client)
 #[derive(Debug, Clone)]
+#[allow(dead_code)]
 struct OpenStandardMiningChannelSuccess {
     request_id: u32,
     channel_id: u32,
@@ -511,10 +512,12 @@ impl NoiseState {
 pub struct StratumV2Client {
     config: ConnectionConfig,
     connection: Option<Arc<Mutex<Connection>>>,
+    #[allow(dead_code)]
     noise_state: NoiseState,
 
     // Channel information (received from OpenStandardMiningChannel.Success)
     channel_id: Option<u32>,
+    #[allow(dead_code)]
     last_job_time: Option<DateTime<Utc>>,
 
     // Auto-reconnect tracking
