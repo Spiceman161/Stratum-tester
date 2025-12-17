@@ -152,11 +152,7 @@ fn generate_html(report: &TestReport) -> String {
 fn generate_server_assessment_section(report: &TestReport) -> String {
     if let Some(assessment) = &report.server_assessment {
         let capabilities_html = generate_capabilities_html(&assessment.capabilities);
-        let software = assessment
-            .server_software
-            .as_ref()
-            .map(|s| s.as_str())
-            .unwrap_or("Unknown");
+        let software = assessment.server_software.as_deref().unwrap_or("Unknown");
 
         format!(
             r#"
