@@ -5,6 +5,7 @@
 #[allow(clippy::module_inception)]
 mod tests {
     use super::super::*;
+    use crate::metrics::collector::MetricsCollector;
     use crate::models::{ConnectionConfig, LatencyMeasurement, ProtocolVersion};
 
     // ============================================================================
