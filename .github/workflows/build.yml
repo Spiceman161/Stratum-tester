@@ -65,8 +65,7 @@ jobs:
       - name: Run unit tests
         run: |
           cd src-tauri
-          cargo test --lib --verbose || echo "⚠️ Pre-existing test failures (5 tests unrelated to multi-pool)"
-        continue-on-error: true
+          cargo test --lib --verbose
 
       # Integration tests disabled - have compilation errors unrelated to multi-pool fixes
       # TODO: Re-enable after fixing test dependencies and imports
