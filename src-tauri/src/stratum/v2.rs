@@ -142,7 +142,7 @@ mod message_types {
 
 /// Protocol identifiers for SetupConnection
 #[derive(Debug, Clone, Copy)]
-#[allow(dead_code)]
+#[allow(dead_code, clippy::enum_variant_names)]
 enum Protocol {
     MiningProtocol = 0,
     JobDeclarationProtocol = 1,

@@ -2,6 +2,7 @@
 ///
 /// Based on PRD Section 3.2 - Dual Latency Monitoring
 #[cfg(test)]
+#[allow(clippy::module_inception)]
 mod tests {
     use super::super::*;
     use crate::models::{ConnectionConfig, LatencyMeasurement, ProtocolVersion};

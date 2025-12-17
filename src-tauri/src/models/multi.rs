@@ -386,11 +386,16 @@ mod tests {
 
     #[test]
     fn test_test_limits_memory_warning() {
-        let mut limits = TestLimits::default();
-        limits.memory_used_mb = 400; // 78% of 512
+        let limits = TestLimits {
+            memory_used_mb: 400, // 78% of 512
+            ..Default::default()
+        };
         assert!(!limits.is_memory_warning());
 
-        limits.memory_used_mb = 500; // 97% of 512
+        let limits = TestLimits {
+            memory_used_mb: 500, // 97% of 512
+            ..Default::default()
+        };
         assert!(limits.is_memory_warning());
     }
 
