@@ -522,7 +522,9 @@ pub struct StratumV2Client {
 
     // Auto-reconnect tracking
     last_disconnect_time: Option<DateTime<Utc>>,
+    #[allow(dead_code)]
     reconnect_attempts: u32,
+    #[allow(dead_code)]
     should_reconnect: bool,
 }
 
@@ -646,6 +648,7 @@ impl StratumV2Client {
 
     /// Calculate exponential backoff delay for reconnection
     /// Same logic as V1 (PRD Section 3.6)
+    #[allow(dead_code)]
     fn get_reconnect_delay(&self) -> Duration {
         let base_delay_secs = 1u64;
         let max_delay_secs = 60u64;
@@ -657,6 +660,7 @@ impl StratumV2Client {
     }
 
     /// Auto-reconnect with exponential backoff
+    #[allow(dead_code)]
     pub async fn auto_reconnect(&mut self) -> Result<(), String> {
         while self.should_reconnect {
             let delay = self.get_reconnect_delay();
@@ -704,6 +708,7 @@ impl StratumV2Client {
     }
 
     /// Stop auto-reconnect loop
+    #[allow(dead_code)]
     pub fn stop_reconnect(&mut self) {
         self.should_reconnect = false;
     }

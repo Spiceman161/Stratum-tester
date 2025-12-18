@@ -202,6 +202,7 @@ impl StratumV1Capabilities {
     }
 
     /// Get list of supported extension names
+    #[allow(dead_code)]
     pub fn supported_extensions(&self) -> Vec<&'static str> {
         let mut extensions = Vec::new();
 
@@ -269,6 +270,7 @@ impl Default for StratumV2Capabilities {
 
 impl StratumV2Capabilities {
     /// Parse capabilities from SetupConnection.Success message
+    #[allow(dead_code)]
     pub fn from_setup_connection(flags: u32) -> Self {
         Self {
             mining_protocol: true,

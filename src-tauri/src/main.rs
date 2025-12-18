@@ -1,6 +1,7 @@
 // Prevents additional console window on Windows in release builds
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod logging;
 mod metrics;
 mod models;
 mod multi;
@@ -31,6 +32,7 @@ struct AppState {
 async fn start_test(
     config: ConnectionConfig,
     state: tauri::State<'_, AppState>,
+    app_handle: tauri::AppHandle,
 ) -> Result<String, String> {
     info!("Starting test with config: {:?}", config);
 
@@ -49,6 +51,7 @@ async fn start_test(
         session_id,
         config,
         state.sessions.clone(),
+        app_handle,
     ).await;
 
     // Store task handle for cancellation
@@ -131,6 +134,50 @@ async fn export_report(
         report::export(report, format, &path).map_err(|e| e.to_string())
     } else {
         Err("Session not found".to_string())
+    }
+}
+
+/// Download logs - returns path to the latest log file
+#[tauri::command]
+async fn download_logs() -> Result<String, String> {
+    let log_dir = logging::get_log_dir();
+
+    // Get the latest log file
+    let log_files = std::fs::read_dir(&log_dir)
+        .map_err(|e| format!("Failed to read log directory: {}", e))?;
+
+    let mut latest_log: Option<std::path::PathBuf> = None;
+    let mut latest_time = std::time::SystemTime::UNIX_EPOCH;
+
+    for entry in log_files.flatten() {
+        if let Ok(metadata) = entry.metadata() {
+            if let Ok(modified) = metadata.modified() {
+                if modified > latest_time {
+                    latest_time = modified;
+                    latest_log = Some(entry.path());
+                }
+            }
+        }
+    }
+
+    match latest_log {
+        Some(path) => {
+            // Canonicalize both paths to prevent path traversal
+            let canonical_log_dir = log_dir
+                .canonicalize()
+                .map_err(|e| format!("Failed to canonicalize log directory: {}", e))?;
+            let canonical_path = path
+                .canonicalize()
+                .map_err(|e| format!("Failed to canonicalize log path: {}", e))?;
+
+            // Verify the path is within the log directory
+            if canonical_path.starts_with(&canonical_log_dir) {
+                Ok(canonical_path.to_string_lossy().to_string())
+            } else {
+                Err("Log file path is outside the log directory (security violation)".to_string())
+            }
+        }
+        None => Err("No log files found".to_string()),
     }
 }
 
@@ -293,15 +340,22 @@ fn base64_decode(input: &str) -> Result<Vec<u8>, String> {
 }
 
 fn main() {
-    // Initialize logging
+    // Initialize logging with file appender (daily rotation)
+    let file_appender = logging::create_file_appender();
+    let (non_blocking, _guard) = tracing_appender::non_blocking(file_appender);
+
     tracing_subscriber::fmt()
+        .with_writer(non_blocking)
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
                 .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
         )
         .init();
 
+    // Log application start and log file location
+    let log_dir = logging::get_log_dir();
     info!("Starting StratumTest v1.0");
+    info!("Logs directory: {:?}", log_dir);
 
     tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
@@ -337,6 +391,7 @@ fn main() {
             get_report,
             export_report,
             save_png_file,
+            download_logs,
             multi_add_test,
             multi_remove_test,
             multi_start_all_tests,

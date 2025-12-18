@@ -85,6 +85,7 @@ impl IcmpPinger {
     /// Check if ICMP is available (not blocked by firewall)
     ///
     /// Attempts a single ping to verify ICMP functionality
+    #[allow(dead_code)]
     pub async fn is_icmp_available(&self) -> bool {
         self.ping().await.is_ok()
     }

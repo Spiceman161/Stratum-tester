@@ -19,6 +19,7 @@ mod task;
 #[cfg(test)]
 mod tests;
 
+use crate::logging;
 use crate::metrics::IcmpPinger;
 use crate::models::{
     ConnectionConfig, ConnectionEvent, EventType, LatencyMeasurement, SessionStatus, TestSession,
@@ -27,6 +28,7 @@ use crate::stratum::{v1::StratumV1Client, StratumClient};
 use chrono::Utc;
 use std::collections::HashMap;
 use std::sync::Arc;
+use tauri::AppHandle;
 use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
 use tokio::time::Duration;
@@ -70,6 +72,7 @@ pub async fn run_single_test(
     session_id: Uuid,
     config: ConnectionConfig,
     sessions: Arc<Mutex<HashMap<Uuid, TestSession>>>,
+    app_handle: AppHandle,
 ) -> JoinHandle<()> {
     tokio::spawn(async move {
         tracing::info!(
@@ -108,6 +111,11 @@ pub async fn run_single_test(
                     });
                 }
                 drop(sessions_guard);
+
+                // Log with Russian jargon
+                let msg = logging::format_event(&EventType::Connected);
+                tracing::info!("{}", msg);
+                logging::emit_log(&app_handle, "info", msg);
             }
             Err(e) => {
                 tracing::error!("Initial connection failed: {}", e);
@@ -122,6 +130,11 @@ pub async fn run_single_test(
                     });
                 }
                 drop(sessions_guard);
+
+                // Log error with Russian jargon
+                let msg = format!("❌ Не удалось подключиться к пулу: {}", e);
+                tracing::error!("{}", msg);
+                logging::emit_log(&app_handle, "error", msg);
 
                 // Will attempt auto-reconnect in main loop
             }
@@ -214,6 +227,12 @@ pub async fn run_single_test(
             if let Some(session) = sessions_guard.get_mut(&session_id) {
                 session.add_measurement(measurement);
                 measurement_count += 1;
+
+                // Log milestones (60s, 5min, 10min, 15min, 30min, 1h)
+                if let Some(milestone_msg) = logging::format_milestone(measurement_count) {
+                    tracing::info!("{}", milestone_msg);
+                    logging::emit_log(&app_handle, "info", milestone_msg);
+                }
             }
             drop(sessions_guard);
 
@@ -240,6 +259,14 @@ pub async fn run_single_test(
 
                 tracing::info!("Disconnect classified as: {:?}", disconnect_type);
 
+                // Log disconnect with Russian jargon
+                let disconnect_event = EventType::Disconnected {
+                    classification: disconnect_type.clone(),
+                };
+                let msg = logging::format_event(&disconnect_event);
+                tracing::warn!("{}", msg);
+                logging::emit_log(&app_handle, "warn", msg);
+
                 // Record Reconnecting event
                 let mut sessions_guard = sessions.lock().await;
                 if let Some(session) = sessions_guard.get_mut(&session_id) {
@@ -250,6 +277,11 @@ pub async fn run_single_test(
                     });
                 }
                 drop(sessions_guard);
+
+                // Log reconnecting with Russian jargon
+                let msg = logging::format_event(&EventType::Reconnecting);
+                tracing::info!("{}", msg);
+                logging::emit_log(&app_handle, "info", msg);
 
                 // Attempt auto-reconnect (with exponential backoff)
                 match client.auto_reconnect().await {
@@ -266,6 +298,11 @@ pub async fn run_single_test(
                             });
                         }
                         drop(sessions_guard);
+
+                        // Log successful reconnection
+                        let msg = logging::format_event(&EventType::Connected);
+                        tracing::info!("{}", msg);
+                        logging::emit_log(&app_handle, "info", msg);
                     }
                     Err(e) => {
                         tracing::error!("Auto-reconnect failed: {}", e);
@@ -313,6 +350,11 @@ pub async fn run_single_test(
                             });
                         }
                         drop(sessions_guard);
+
+                        // Log successful reconnection
+                        let msg = logging::format_event(&EventType::Connected);
+                        tracing::info!("{}", msg);
+                        logging::emit_log(&app_handle, "info", msg);
                     }
                     Err(e) => {
                         tracing::debug!("Reconnection attempt failed: {}", e);

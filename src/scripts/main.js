@@ -5,6 +5,8 @@
 
 // Import chart module
 import { LatencyChart } from './chart.js';
+// Import logger module
+import { EventLogger } from './logger.js';
 
 // Tauri API will be available at window.__TAURI__
 const { invoke } = window.__TAURI_INTERNALS__;
@@ -30,6 +32,7 @@ const saveFile = async (defaultPath, filters) => {
 let currentSessionId = null;
 let metricsInterval = null;
 let latencyChart = null; // Chart instance for live graph
+let eventLogger = null; // Logger instance for real-time logs
 
 // DOM elements
 const screens = {
@@ -80,6 +83,14 @@ configForm.addEventListener('submit', async (e) => {
         } else {
             latencyChart = new LatencyChart('latency-chart');
         }
+
+        // Initialize event logger (Phase 2 - Logging System)
+        if (eventLogger) {
+            // Destroy old listener before recreating
+            eventLogger.destroy();
+        }
+        eventLogger = new EventLogger('log-panel');
+        eventLogger.listen();
 
         // Start polling metrics
         startMetricsPolling();
@@ -455,6 +466,16 @@ document.getElementById('export-html-btn').addEventListener('click', async () =>
         }
     } catch (error) {
         alert('HTML export failed: ' + error);
+    }
+});
+
+// === Download Logs ===
+document.getElementById('download-logs-btn').addEventListener('click', async () => {
+    try {
+        const logPath = await invoke('download_logs');
+        alert(`Logs saved at:\n${logPath}\n\nYou can open this file to view detailed logs.`);
+    } catch (error) {
+        alert('Failed to download logs: ' + error);
     }
 });
 

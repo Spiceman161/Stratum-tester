@@ -105,6 +105,7 @@ impl UiBatcher {
     /// Get number of pending updates
     ///
     /// Useful for monitoring and debugging
+    #[allow(dead_code)]
     pub fn pending_count(&self) -> usize {
         self.pending_updates.lock().len()
     }
@@ -112,6 +113,7 @@ impl UiBatcher {
     /// Clear all pending updates
     ///
     /// Used for cleanup when tests are stopped
+    #[allow(dead_code)]
     pub fn clear(&self) {
         self.pending_updates.lock().clear();
     }

@@ -5,7 +5,6 @@
 #[allow(clippy::module_inception)]
 mod tests {
     use super::super::*;
-    use crate::metrics::collector::MetricsCollector;
     use crate::models::{ConnectionConfig, LatencyMeasurement, ProtocolVersion};
 
     // ============================================================================
@@ -207,122 +206,6 @@ mod tests {
             "Should reflect disconnected state"
         );
         assert_eq!(measurement.icmp_ping_ms, Some(45.0));
-    }
-
-    // ============================================================================
-    // MetricsCollector Tests
-    // ============================================================================
-
-    #[test]
-    fn test_metrics_collector_new() {
-        // Test collector creation
-        let collector = MetricsCollector::new();
-
-        // Collector should be created empty
-        // Stats should be None initially
-        let (icmp_min, _, _, _) = collector.icmp_stats();
-        assert_eq!(icmp_min, None, "New collector should have no ICMP stats");
-
-        let (stratum_min, _, _, _) = collector.stratum_stats();
-        assert_eq!(
-            stratum_min, None,
-            "New collector should have no Stratum stats"
-        );
-    }
-
-    #[test]
-    fn test_metrics_collector_default() {
-        // Test default implementation
-        let collector = MetricsCollector::default();
-        let (icmp_min, _, _, _) = collector.icmp_stats();
-        assert_eq!(icmp_min, None);
-    }
-
-    #[tokio::test]
-    async fn test_metrics_collector_init_success() {
-        // Test initialization with valid config
-        let config = ConnectionConfig {
-            pool_address: "127.0.0.1".to_string(),
-            port: 3333,
-            worker: "test.worker".to_string(),
-            password: "x".to_string(),
-            protocol: ProtocolVersion::StratumV1,
-            test_duration_secs: 600,
-        };
-
-        let mut collector = MetricsCollector::new();
-        let result = collector.init(&config);
-
-        assert!(result.is_ok(), "Should initialize successfully");
-    }
-
-    #[tokio::test]
-    async fn test_metrics_collector_init_with_invalid_address() {
-        // Test initialization with invalid pool address
-        let config = ConnectionConfig {
-            pool_address: "999.999.999.999".to_string(),
-            port: 3333,
-            worker: "test.worker".to_string(),
-            password: "x".to_string(),
-            protocol: ProtocolVersion::StratumV1,
-            test_duration_secs: 600,
-        };
-
-        let mut collector = MetricsCollector::new();
-        let result = collector.init(&config);
-
-        // Init should succeed even with invalid address (ICMP fails gracefully)
-        assert!(result.is_ok(), "Init should not fail on invalid address");
-    }
-
-    #[tokio::test]
-    async fn test_metrics_collector_collect_measurement_disconnected() {
-        // Test collecting measurement when not connected
-        let config = ConnectionConfig {
-            pool_address: "127.0.0.1".to_string(),
-            port: 3333,
-            worker: "test.worker".to_string(),
-            password: "x".to_string(),
-            protocol: ProtocolVersion::StratumV1,
-            test_duration_secs: 600,
-        };
-
-        let mut collector = MetricsCollector::new();
-        collector.init(&config).ok();
-
-        let measurement = collector.collect_measurement().await;
-
-        // Should return a measurement even if not connected
-        assert!(
-            !measurement.connection_active,
-            "Should show disconnected state"
-        );
-        // ICMP might fail or succeed depending on system
-        let _ = measurement.icmp_ping_ms;
-    }
-
-    #[test]
-    fn test_metrics_collector_icmp_stats_empty() {
-        // Test ICMP stats with no measurements
-        let collector = MetricsCollector::new();
-        let (min, avg, max, jitter) = collector.icmp_stats();
-
-        assert_eq!(min, None);
-        assert_eq!(avg, None);
-        assert_eq!(max, None);
-        assert_eq!(jitter, None);
-    }
-
-    #[test]
-    fn test_metrics_collector_stratum_stats_empty() {
-        // Test Stratum stats with no measurements
-        let collector = MetricsCollector::new();
-        let (min, avg, max, jitter) = collector.stratum_stats();
-
-        assert_eq!(min, None);
-        assert_eq!(avg, None);
-        assert_eq!(max, None);
-        assert_eq!(jitter, None);
     }
 
     #[test]

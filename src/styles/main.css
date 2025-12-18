@@ -355,6 +355,103 @@ body {
     min-height: 300px;
 }
 
+/* === Log Panel (Phase 2 - Logging System) === */
+.log-panel-container {
+    background: var(--bg-secondary);
+    border-radius: var(--radius-lg);
+    margin-bottom: var(--spacing-lg);
+    overflow: hidden;
+}
+
+.log-panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: var(--spacing-md) var(--spacing-lg);
+    border-bottom: 1px solid var(--bg-card);
+}
+
+.log-panel-header h3 {
+    margin: 0;
+    font-size: 1rem;
+    color: var(--text-secondary);
+}
+
+.btn-sm {
+    padding: var(--spacing-xs) var(--spacing-sm);
+    font-size: 0.875rem;
+}
+
+.log-panel {
+    background: var(--bg-card);
+    height: 200px;
+    overflow-y: auto;
+    padding: var(--spacing-md);
+    font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+    font-size: 0.875rem;
+}
+
+/* Custom scrollbar for log panel */
+.log-panel::-webkit-scrollbar {
+    width: 8px;
+}
+
+.log-panel::-webkit-scrollbar-track {
+    background: var(--bg-secondary);
+}
+
+.log-panel::-webkit-scrollbar-thumb {
+    background: var(--text-muted);
+    border-radius: 4px;
+}
+
+.log-panel::-webkit-scrollbar-thumb:hover {
+    background: var(--text-secondary);
+}
+
+.log-entry {
+    display: flex;
+    gap: 12px;
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.log-entry:last-child {
+    border-bottom: none;
+}
+
+.log-time {
+    color: var(--text-muted);
+    min-width: 70px;
+    flex-shrink: 0;
+}
+
+.log-level {
+    font-weight: bold;
+    min-width: 50px;
+    flex-shrink: 0;
+    text-transform: uppercase;
+}
+
+.log-message {
+    color: var(--text-secondary);
+    flex: 1;
+    word-wrap: break-word;
+}
+
+/* Level-specific colors */
+.log-info .log-level {
+    color: #4ade80; /* Green */
+}
+
+.log-warn .log-level {
+    color: #facc15; /* Yellow */
+}
+
+.log-error .log-level {
+    color: #f87171; /* Red */
+}
+
 /* === Report === */
 .report-container {
     background: var(--bg-secondary);

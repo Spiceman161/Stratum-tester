@@ -17,7 +17,7 @@ Navigation guide for StratumTest documentation. Use this index to find relevant 
   - **PRD Sections:** 3.1, 3.2, 3.3, 3.5, 3.6, 3.7, Section 5
 
 ### Test Execution
-- [**05 - Single-Pool Test Runner**](modules/05-runner.md) (NEW - Iteration 2)
+- [**05 - Single-Pool Test Runner**](modules/05-runner.md) (Iteration 2)
   - Background task spawning with `run_single_test()`
   - 1-second measurement loop (ICMP + Stratum latency)
   - Session state management (Arc<Mutex<HashMap>>)
@@ -27,6 +27,17 @@ Navigation guide for StratumTest documentation. Use this index to find relevant 
   - Duration timeout and user-initiated stop
   - **PRD Sections:** 3.1, 3.2, 3.6
   - **Test Coverage:** 25 unit tests in src-tauri/src/runner/tests.rs
+
+- [**06 - Event Logging & Russian Mining Jargon**](modules/06-logging-system.md) (NEW - Phase 2)
+  - Dual logging (file rotation + real-time UI emission)
+  - Daily rotating logs to %APPDATA%/StratumTest/logs/
+  - Russian mining jargon formatter (11 event types, 4 disconnect types)
+  - Tauri event emission (app-log-event) with LogEvent struct
+  - Milestone progress messages (60s, 5min, 10min, 15min, 30min, 1h)
+  - Frontend EventLogger class with circular buffer (500 entries)
+  - Download logs functionality
+  - **PRD Sections:** 6.4 (Event Logging)
+  - **Test Coverage:** 61 unit tests + 23 integration tests = 84 tests
 
 ### IPC & Architecture
 - [**Tauri IPC Interface**](architecture/tauri-ipc-interface.md)
@@ -190,12 +201,14 @@ Navigation guide for StratumTest documentation. Use this index to find relevant 
 | 3.8 (Multi-Pool Testing) | 40-Multi-Pool Testing | 8 | Complete |
 | Section 5 (Data Model) | 01-Core Models, 25-Server Assessment, 40-Multi-Pool | 1, 3, 8 | Complete/Complete/Complete |
 | Section 6 (UI/UX) | 26-Dashboard, Tauri IPC | 1, 4 | Complete/Complete |
+| 6.4 (Event Logging) | 06-Logging System | Phase 2 | Complete |
 
 ### By Iteration
 | Iteration | Modules | Status |
 |-----------|---------|--------|
 | 1 (Setup) | 01-Core Data Models, Tauri IPC | COMPLETE |
 | 2 (Critical Fix) | 05-Single-Pool Test Runner | COMPLETE |
+| Phase 2 (Logging) | 06-Event Logging & Russian Mining Jargon | COMPLETE |
 | 3 (Stratum V1 + Metrics) | 10-Stratum V1 Client, 20-Metrics Collection, 25-Server Assessment | COMPLETE |
 | 4 (Dashboard) | 26-Real-time Dashboard | COMPLETE |
 | 5 (Auto-Reconnect) | 21-Auto-Reconnect Logic | COMPLETE |
@@ -227,6 +240,13 @@ src-tauri/src/
 │   ├── mod.rs          # run_single_test() - Task spawning and measurement loop
 │   ├── task.rs         # classify_disconnect() - Disconnection classification
 │   └── tests.rs        # 25 unit tests for runner module
+│
+├── logging/             # Phase 2 (Module 06 - COMPLETE)
+│   ├── mod.rs          # Module exports (format_event, format_milestone, emit_log)
+│   ├── file_logger.rs  # Daily log rotation to %APPDATA%/StratumTest/logs/
+│   ├── ui_logger.rs    # Tauri event emission (LogEvent struct)
+│   ├── jargon.rs       # Russian mining jargon formatter (11 events, 4 disconnect types)
+│   └── tests in each file
 │
 ├── stratum/               # Iterations 3, 5 & 7 (Modules 10, 21, 11)
 │   ├── mod.rs            # StratumClient trait, factory function, create_client()
@@ -360,9 +380,10 @@ For bugs or missing documentation:
 
 ---
 
-**Last Updated:** Iteration 2 - Critical Bug Fix (Single-Pool Test Runner)
+**Last Updated:** Phase 2 - Logging System
 **Modules Created in This Session:**
 - Module 05: Single-Pool Test Runner (337 run_single_test + 112 classify_disconnect lines, 25 tests) - Iteration 2
+- Module 06: Event Logging & Russian Mining Jargon (195 code lines, 61 unit + 23 integration tests) - Phase 2
 **Modules Previously Created:**
 - Module 40: Multi-Pool Testing (MultiTestManager, SharedIcmpPinger, UiBatcher, MemoryManager) - Iteration 8
 - Module 30: Report Generation (348 HTML + 350 PDF lines, 8 base64 tests) - Iteration 6

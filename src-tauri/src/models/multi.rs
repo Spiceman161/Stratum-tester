@@ -194,11 +194,13 @@ impl Default for TestLimits {
 
 impl TestLimits {
     /// Check if can add more tests
+    #[allow(dead_code)]
     pub fn can_add_test(&self) -> bool {
         self.current_tests < self.max_tests
     }
 
     /// Check if approaching memory limit (> 90%)
+    #[allow(dead_code)]
     pub fn is_memory_warning(&self) -> bool {
         self.memory_used_mb > (self.memory_limit_mb * 9 / 10)
     }
@@ -228,6 +230,7 @@ pub enum DownsamplePolicy {
 ///
 /// Used when measurements are aggregated from multiple samples
 /// PRD Section 3.8 - Memory Manager
+#[allow(dead_code)]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AggregatedMeasurement {
     /// Timestamp of aggregation period start
@@ -251,6 +254,7 @@ pub struct AggregatedMeasurement {
 /// Aggregated statistics (min/avg/max/samples)
 ///
 /// PRD Section 3.8 - Memory Manager
+#[allow(dead_code)]
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AggregatedStats {
     /// Minimum value in period
@@ -265,6 +269,7 @@ pub struct AggregatedStats {
 
 impl AggregatedStats {
     /// Create stats from a single value
+    #[allow(dead_code)]
     pub fn from_single(value: f64) -> Self {
         Self {
             min: value,
@@ -275,6 +280,7 @@ impl AggregatedStats {
     }
 
     /// Create stats from multiple values
+    #[allow(dead_code)]
     pub fn from_values(values: &[f64]) -> Self {
         if values.is_empty() {
             return Self {
@@ -299,6 +305,7 @@ impl AggregatedStats {
     }
 
     /// Merge two aggregated stats (for combining periods)
+    #[allow(dead_code)]
     pub fn merge(&self, other: &Self) -> Self {
         if self.sample_count == 0 {
             return other.clone();

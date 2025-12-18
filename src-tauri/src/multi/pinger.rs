@@ -168,6 +168,7 @@ impl SharedIcmpPinger {
     /// Get number of pending ping requests
     ///
     /// Useful for monitoring and debugging
+    #[allow(dead_code)]
     pub fn pending_count(&self) -> usize {
         self.pending_requests.len()
     }
@@ -176,6 +177,7 @@ impl SharedIcmpPinger {
     ///
     /// # Returns
     /// true if ICMP pinging is available, false if blocked or no privileges
+    #[allow(dead_code)]
     pub async fn is_available() -> bool {
         Self::new().await.is_ok()
     }

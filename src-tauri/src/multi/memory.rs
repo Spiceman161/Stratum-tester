@@ -31,8 +31,10 @@ pub struct MemoryManager {
     #[allow(dead_code)]
     max_points_per_test: usize,
     /// Downsampling policy
+    #[allow(dead_code)]
     downsample_policy: DownsamplePolicy,
     /// Total memory limit in MB (default: 512)
+    #[allow(dead_code)]
     total_memory_limit_mb: usize,
 }
 
@@ -66,6 +68,7 @@ impl MemoryManager {
     ///
     /// # Returns
     /// Downsampled measurements (mix of raw + aggregated)
+    #[allow(dead_code)]
     pub fn downsample(
         &self,
         measurements: &[LatencyMeasurement],
@@ -84,6 +87,7 @@ impl MemoryManager {
     /// - 0-1h: 1 sec intervals (raw)
     /// - 1-6h: 10 sec intervals (aggregate 10 samples)
     /// - 6-24h: 60 sec intervals (aggregate 60 samples)
+    #[allow(dead_code)]
     fn adaptive_downsample(
         &self,
         measurements: &[LatencyMeasurement],
@@ -109,6 +113,7 @@ impl MemoryManager {
     /// Ring buffer downsampling strategy
     ///
     /// Keep only the most recent `max_points` measurements, drop oldest
+    #[allow(dead_code)]
     fn ring_buffer_downsample(
         &self,
         measurements: &[LatencyMeasurement],
@@ -129,6 +134,7 @@ impl MemoryManager {
     ///
     /// # Returns
     /// Mix of raw measurements (recent) and aggregated measurements (older)
+    #[allow(dead_code)]
     fn aggregate_by_period(
         &self,
         measurements: &[LatencyMeasurement],
@@ -176,6 +182,7 @@ impl MemoryManager {
     }
 
     /// Aggregate a bucket of measurements into AggregatedMeasurement
+    #[allow(dead_code)]
     fn aggregate_bucket(
         measurements: &[LatencyMeasurement],
         period_seconds: u32,
@@ -236,6 +243,7 @@ impl MemoryManager {
     ///
     /// # Returns
     /// true if memory usage > 90% of limit
+    #[allow(dead_code)]
     pub fn is_memory_warning(&self, num_tests: usize, avg_measurements_per_test: usize) -> bool {
         let total_measurements = num_tests * avg_measurements_per_test;
         let estimated_mb = self.estimate_memory_mb(total_measurements);
@@ -252,6 +260,7 @@ impl Default for MemoryManager {
 /// Measurement or Aggregated Measurement
 ///
 /// Used to represent a mix of raw and downsampled data
+#[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub enum MeasurementOrAggregated {
     /// Raw measurement (recent data)

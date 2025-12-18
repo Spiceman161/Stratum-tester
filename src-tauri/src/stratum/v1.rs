@@ -102,12 +102,14 @@ impl StratumV1Client {
     }
 
     /// Stop auto-reconnect loop
+    #[allow(dead_code)]
     pub fn stop_reconnect(&mut self) {
         self.should_reconnect = false;
     }
 
     /// Handle client.reconnect command from pool (PRD Section 3.6)
     /// Returns Some((host, port, wait_time)) if reconnect requested, None otherwise
+    #[allow(dead_code)]
     pub fn handle_client_reconnect(
         &self,
         message: &Value,

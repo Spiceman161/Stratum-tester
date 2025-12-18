@@ -45,10 +45,14 @@ uuid = { version = "1", features = ["v4", "serde"] }
 # Logging
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tracing-appender = "0.2"
 
 # Error handling
 thiserror = "1"
 anyhow = "1"
+
+# Directory paths
+dirs = "5"
 
 # Multi-pool support (PRD Section 3.8)
 dashmap = "5"

@@ -1,99 +1,11 @@
 /// Integration tests for Metrics Collection (Iteration 3)
 ///
-/// Tests full workflows combining IcmpPinger, StratumV1Client, and MetricsCollector
+/// Tests full workflows for LatencyMeasurement and LatencyTracker
 /// Based on PRD Sections 3.1 and 3.2
 #[cfg(test)]
 mod metrics_integration {
-    use stratum_test_lib::metrics::collector::MetricsCollector;
     use stratum_test_lib::metrics::LatencyTracker;
     use stratum_test_lib::models::{ConnectionConfig, LatencyMeasurement, ProtocolVersion};
-
-    // ============================================================================
-    // MetricsCollector Integration Tests
-    // ============================================================================
-
-    #[tokio::test]
-    async fn test_metrics_collector_full_workflow() {
-        // Test complete metrics collection workflow
-        let config = ConnectionConfig {
-            pool_address: "127.0.0.1".to_string(),
-            port: 3333,
-            worker: "test.worker".to_string(),
-            password: "x".to_string(),
-            protocol: ProtocolVersion::StratumV1,
-        };
-
-        let mut collector = MetricsCollector::new();
-
-        // Initialize should succeed even if pool is not listening
-        let init_result = collector.init(&config);
-        assert!(
-            init_result.is_ok(),
-            "Collector should initialize successfully"
-        );
-
-        // Collect a measurement
-        let measurement = collector.collect_measurement().await;
-
-        // Verify measurement has proper structure
-        assert!(
-            measurement.timestamp.timestamp() > 0,
-            "Should have valid timestamp"
-        );
-        // icmp_ping_ms may be Some or None depending on system
-        // stratum_latency_ms will be None since no pool is listening
-        let _ = measurement.icmp_ping_ms;
-        let _ = measurement.stratum_latency_ms;
-    }
-
-    #[tokio::test]
-    async fn test_metrics_collector_multiple_measurements() {
-        // Test collecting multiple measurements
-        let config = ConnectionConfig {
-            pool_address: "127.0.0.1".to_string(),
-            port: 3333,
-            worker: "test.worker".to_string(),
-            password: "x".to_string(),
-            protocol: ProtocolVersion::StratumV1,
-        };
-
-        let mut collector = MetricsCollector::new();
-        collector.init(&config).ok();
-
-        let mut measurements = Vec::new();
-
-        for _ in 0..3 {
-            let measurement = collector.collect_measurement().await;
-            measurements.push(measurement);
-        }
-
-        assert_eq!(measurements.len(), 3, "Should collect 3 measurements");
-
-        for measurement in &measurements {
-            assert!(measurement.timestamp.timestamp() > 0);
-        }
-    }
-
-    #[tokio::test]
-    async fn test_metrics_collector_initialization_with_localhost() {
-        // Test initialization with localhost
-        let config = ConnectionConfig {
-            pool_address: "127.0.0.1".to_string(),
-            port: 3333,
-            worker: "test.worker".to_string(),
-            password: "x".to_string(),
-            protocol: ProtocolVersion::StratumV1,
-        };
-
-        let mut collector = MetricsCollector::new();
-        let result = collector.init(&config);
-
-        assert!(result.is_ok());
-
-        // ICMP to localhost may work or not depending on system config
-        let (_, _, _, _) = collector.icmp_stats();
-        let (_, _, _, _) = collector.stratum_stats();
-    }
 
     // ============================================================================
     // Measurement Creation Tests

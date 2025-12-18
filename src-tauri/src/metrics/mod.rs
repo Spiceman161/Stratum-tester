@@ -1,4 +1,3 @@
-pub mod collector;
 pub mod icmp;
 #[cfg(test)]
 mod tests;
@@ -6,6 +5,7 @@ pub mod tracker;
 
 // Re-export commonly used types
 pub use icmp::IcmpPinger;
+#[allow(unused_imports)]
 pub use tracker::LatencyTracker;
 
 /// Ping a host using ICMP
