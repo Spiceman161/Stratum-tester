@@ -5,7 +5,8 @@
  * Implements circular buffer (max 500 entries) with auto-scroll.
  */
 
-import { listen } from '@tauri-apps/api/event';
+// Use Tauri global API (no npm package needed)
+const { listen } = window.__TAURI__.event;
 
 export class EventLogger {
     /**

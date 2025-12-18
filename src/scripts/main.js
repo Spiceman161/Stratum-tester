@@ -8,8 +8,48 @@ import { LatencyChart } from './chart.js';
 // Import logger module
 import { EventLogger } from './logger.js';
 
-// Tauri API will be available at window.__TAURI__
-const { invoke } = window.__TAURI_INTERNALS__;
+// Wait for Tauri to be ready before accessing API
+// (requires withGlobalTauri: true in tauri.conf.json)
+function waitForTauri() {
+    return new Promise((resolve, reject) => {
+        if (window.__TAURI__ && window.__TAURI__.core) {
+            console.log('✅ Tauri API available immediately');
+            resolve();
+        } else {
+            console.log('⏳ Waiting for Tauri API to load...');
+            window.addEventListener('DOMContentLoaded', () => {
+                if (window.__TAURI__ && window.__TAURI__.core) {
+                    console.log('✅ Tauri API loaded after DOMContentLoaded');
+                    resolve();
+                } else {
+                    console.error('❌ Tauri API not available. Check tauri.conf.json has withGlobalTauri: true');
+                    reject(new Error('Tauri API not available'));
+                }
+            });
+
+            // Timeout after 5 seconds
+            setTimeout(() => {
+                if (!window.__TAURI__ || !window.__TAURI__.core) {
+                    console.error('❌ Tauri API timeout. Application may not work correctly.');
+                    reject(new Error('Tauri API timeout'));
+                }
+            }, 5000);
+        }
+    });
+}
+
+let invoke;
+
+// Initialize Tauri API
+try {
+    await waitForTauri();
+    invoke = window.__TAURI__.core.invoke;
+    console.log('✅ Tauri invoke function ready');
+} catch (error) {
+    console.error('Failed to initialize Tauri:', error);
+    // Show error to user
+    alert('Failed to initialize Tauri API. Please restart the application.');
+}
 
 // Import dialog functions (available via tauri-plugin-dialog)
 // In Tauri 2.x, plugins are accessible via window.__TAURI_INTERNALS__.plugins
