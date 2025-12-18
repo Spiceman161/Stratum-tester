@@ -5,6 +5,7 @@ mod metrics;
 mod models;
 mod multi;
 mod report;
+mod runner;
 mod stratum;
 
 use models::*;
@@ -19,6 +20,8 @@ use uuid::Uuid;
 struct AppState {
     /// Currently active single-pool test sessions (Phase 1-3)
     sessions: Arc<Mutex<std::collections::HashMap<Uuid, TestSession>>>,
+    /// Background task handles for cancellation (Phase 1 critical fix)
+    session_tasks: Arc<Mutex<std::collections::HashMap<Uuid, tokio::task::JoinHandle<()>>>>,
     /// Multi-pool test manager (Phase 4)
     multi_test_manager: Arc<MultiTestManager>,
 }
@@ -35,12 +38,23 @@ async fn start_test(
     config.validate().map_err(|e| e.to_string())?;
 
     // Create new session
-    let session = TestSession::new(config);
+    let session = TestSession::new(config.clone());
     let session_id = session.id;
 
     // Store session
-    let mut sessions = state.sessions.lock().await;
-    sessions.insert(session_id, session);
+    state.sessions.lock().await.insert(session_id, session);
+
+    // ✅ CRITICAL FIX: Spawn background task to collect metrics
+    let task_handle = runner::run_single_test(
+        session_id,
+        config,
+        state.sessions.clone(),
+    ).await;
+
+    // Store task handle for cancellation
+    state.session_tasks.lock().await.insert(session_id, task_handle);
+
+    info!("Background task spawned for session {}", session_id);
 
     Ok(session_id.to_string())
 }
@@ -50,13 +64,23 @@ async fn start_test(
 async fn stop_test(session_id: String, state: tauri::State<'_, AppState>) -> Result<(), String> {
     let uuid = Uuid::parse_str(&session_id).map_err(|e| e.to_string())?;
 
+    // Mark session as stopped
     let mut sessions = state.sessions.lock().await;
     if let Some(session) = sessions.get_mut(&uuid) {
         session.stop();
-        Ok(())
     } else {
-        Err("Session not found".to_string())
+        return Err("Session not found".to_string());
     }
+    drop(sessions);
+
+    // ✅ CRITICAL FIX: Cancel background task
+    let mut tasks = state.session_tasks.lock().await;
+    if let Some(handle) = tasks.remove(&uuid) {
+        handle.abort();
+        info!("Background task cancelled for session {}", uuid);
+    }
+
+    Ok(())
 }
 
 /// Get current metrics for a running test
@@ -296,12 +320,14 @@ fn main() {
             // Create and manage AppState
             let app_state = AppState {
                 sessions: Arc::new(Mutex::new(std::collections::HashMap::new())),
+                session_tasks: Arc::new(Mutex::new(std::collections::HashMap::new())),
                 multi_test_manager: Arc::new(multi_test_manager),
             };
 
             app.manage(app_state);
 
             info!("Multi-pool test manager initialized");
+            info!("Single-pool test runner initialized");
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

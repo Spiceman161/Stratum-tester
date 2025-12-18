@@ -1,0 +1,337 @@
+/// Single-pool test runner module
+///
+/// This module provides the background task execution for single-pool tests.
+/// It spawns a tokio task that runs the measurement loop, collecting ICMP and Stratum
+/// latency data every second, handling disconnections, and updating the test session.
+///
+/// ## Architecture
+///
+/// The runner module fixes the critical bug where `start_test` command created a TestSession
+/// but never spawned a background task to actually collect metrics. This caused the application
+/// to appear frozen ("Reconnecting" status forever).
+///
+/// ## Reference
+///
+/// Based on the working multi-pool `run_test_loop()` implementation in
+/// `src-tauri/src/multi/manager.rs` lines 449-538.
+
+mod task;
+#[cfg(test)]
+mod tests;
+
+use crate::metrics::IcmpPinger;
+use crate::models::{
+    ConnectionConfig, ConnectionEvent, EventType, LatencyMeasurement, SessionStatus, TestSession,
+};
+use crate::stratum::{v1::StratumV1Client, StratumClient};
+use chrono::Utc;
+use std::collections::HashMap;
+use std::sync::Arc;
+use tokio::sync::Mutex;
+use tokio::task::JoinHandle;
+use tokio::time::Duration;
+use uuid::Uuid;
+
+/// Run a single-pool test in a background tokio task
+///
+/// This function spawns an async task that:
+/// 1. Initializes Stratum client and ICMP pinger
+/// 2. Connects to the pool
+/// 3. Runs a 1-second interval measurement loop
+/// 4. Collects ICMP ping and Stratum latency
+/// 5. Updates the test session with measurements
+/// 6. Handles disconnections and auto-reconnect
+/// 7. Stops when test duration is exceeded or session is stopped
+///
+/// ## Parameters
+///
+/// - `session_id`: UUID of the test session
+/// - `config`: Connection configuration (pool address, worker, etc.)
+/// - `sessions`: Shared state containing all test sessions
+///
+/// ## Returns
+///
+/// Returns a `JoinHandle` that can be used to cancel the background task
+/// via `handle.abort()`.
+///
+/// ## Example
+///
+/// ```rust,no_run
+/// let task_handle = runner::run_single_test(
+///     session_id,
+///     config,
+///     state.sessions.clone(),
+/// ).await;
+///
+/// // Store handle for later cancellation
+/// session_tasks.insert(session_id, task_handle);
+/// ```
+pub async fn run_single_test(
+    session_id: Uuid,
+    config: ConnectionConfig,
+    sessions: Arc<Mutex<HashMap<Uuid, TestSession>>>,
+) -> JoinHandle<()> {
+    tokio::spawn(async move {
+        tracing::info!(
+            "Starting test for pool {} with worker {}",
+            config.pool_address,
+            config.worker
+        );
+
+        // Initialize Stratum client
+        let mut client = StratumV1Client::new(config.clone());
+
+        // Initialize ICMP pinger (may fail if firewall blocks ICMP)
+        let pinger = match IcmpPinger::new(config.pool_address.clone()) {
+            Ok(p) => {
+                tracing::info!("ICMP pinger initialized successfully");
+                Some(p)
+            }
+            Err(e) => {
+                tracing::warn!("ICMP pinger unavailable: {}. Continuing with Stratum-only measurements.", e);
+                None
+            }
+        };
+
+        // Attempt initial connection
+        match client.connect().await {
+            Ok(()) => {
+                tracing::info!("Successfully connected to pool");
+
+                // Record Connected event
+                let mut sessions_guard = sessions.lock().await;
+                if let Some(session) = sessions_guard.get_mut(&session_id) {
+                    session.add_event(ConnectionEvent {
+                        timestamp: Utc::now(),
+                        event_type: EventType::Connected,
+                        details: None,
+                    });
+                }
+                drop(sessions_guard);
+            }
+            Err(e) => {
+                tracing::error!("Initial connection failed: {}", e);
+
+                // Record Error event
+                let mut sessions_guard = sessions.lock().await;
+                if let Some(session) = sessions_guard.get_mut(&session_id) {
+                    session.add_event(ConnectionEvent {
+                        timestamp: Utc::now(),
+                        event_type: EventType::Error,
+                        details: Some(format!("Initial connection failed: {}", e)),
+                    });
+                }
+                drop(sessions_guard);
+
+                // Will attempt auto-reconnect in main loop
+            }
+        }
+
+        // Main measurement loop (1-second interval)
+        let mut interval = tokio::time::interval(Duration::from_secs(1));
+        let mut measurement_count: u32 = 0;
+
+        loop {
+            interval.tick().await;
+
+            // Check if session is still running
+            let should_continue = {
+                let sessions_guard = sessions.lock().await;
+                sessions_guard
+                    .get(&session_id)
+                    .map(|s| s.status == SessionStatus::Running)
+                    .unwrap_or(false)
+            };
+
+            if !should_continue {
+                tracing::info!("Session stopped by user, exiting measurement loop");
+                break;
+            }
+
+            // Check if test duration has been exceeded
+            let duration_exceeded = {
+                let sessions_guard = sessions.lock().await;
+                if let Some(session) = sessions_guard.get(&session_id) {
+                    let elapsed = (Utc::now() - session.start_time).num_seconds();
+                    elapsed >= config.test_duration_secs as i64
+                } else {
+                    false
+                }
+            };
+
+            if duration_exceeded {
+                tracing::info!("Test duration exceeded, completing test");
+
+                let mut sessions_guard = sessions.lock().await;
+                if let Some(session) = sessions_guard.get_mut(&session_id) {
+                    session.status = SessionStatus::Completed;
+                    session.end_time = Some(Utc::now());
+                }
+                drop(sessions_guard);
+
+                break;
+            }
+
+            // Collect ICMP ping (if pinger available)
+            let icmp_ping_ms = if let Some(ref pinger) = pinger {
+                match pinger.ping().await {
+                    Ok(rtt) => Some(rtt),
+                    Err(e) => {
+                        tracing::debug!("ICMP ping failed: {}", e);
+                        None
+                    }
+                }
+            } else {
+                None
+            };
+
+            // Check if client is connected
+            let was_connected = client.is_connected();
+
+            // Collect Stratum latency (if connected)
+            let stratum_latency_ms = if was_connected {
+                match client.measure_latency().await {
+                    Ok(latency) => Some(latency),
+                    Err(e) => {
+                        tracing::debug!("Stratum latency measurement failed: {}", e);
+                        None
+                    }
+                }
+            } else {
+                None
+            };
+
+            // Create measurement
+            let measurement = LatencyMeasurement {
+                timestamp: Utc::now(),
+                icmp_ping_ms,
+                stratum_latency_ms,
+                connection_active: client.is_connected(),
+            };
+
+            // Update session with measurement
+            let mut sessions_guard = sessions.lock().await;
+            if let Some(session) = sessions_guard.get_mut(&session_id) {
+                session.add_measurement(measurement);
+                measurement_count += 1;
+            }
+            drop(sessions_guard);
+
+            // Handle disconnection
+            if was_connected && !client.is_connected() {
+                tracing::warn!("Connection lost, classifying disconnect");
+
+                // Classify disconnect type (PRD Section 3.6)
+                let disconnect_type =
+                    task::classify_disconnect(&sessions, session_id).await;
+
+                // Record Disconnected event
+                let mut sessions_guard = sessions.lock().await;
+                if let Some(session) = sessions_guard.get_mut(&session_id) {
+                    session.add_event(ConnectionEvent {
+                        timestamp: Utc::now(),
+                        event_type: EventType::Disconnected {
+                            classification: disconnect_type.clone(),
+                        },
+                        details: None,
+                    });
+                }
+                drop(sessions_guard);
+
+                tracing::info!("Disconnect classified as: {:?}", disconnect_type);
+
+                // Record Reconnecting event
+                let mut sessions_guard = sessions.lock().await;
+                if let Some(session) = sessions_guard.get_mut(&session_id) {
+                    session.add_event(ConnectionEvent {
+                        timestamp: Utc::now(),
+                        event_type: EventType::Reconnecting,
+                        details: None,
+                    });
+                }
+                drop(sessions_guard);
+
+                // Attempt auto-reconnect (with exponential backoff)
+                match client.auto_reconnect().await {
+                    Ok(()) => {
+                        tracing::info!("Reconnection successful");
+
+                        // Record Connected event
+                        let mut sessions_guard = sessions.lock().await;
+                        if let Some(session) = sessions_guard.get_mut(&session_id) {
+                            session.add_event(ConnectionEvent {
+                                timestamp: Utc::now(),
+                                event_type: EventType::Connected,
+                                details: None,
+                            });
+                        }
+                        drop(sessions_guard);
+                    }
+                    Err(e) => {
+                        tracing::error!("Auto-reconnect failed: {}", e);
+                        // Will retry on next loop iteration
+                    }
+                }
+            }
+
+            // Attempt to reconnect if not connected
+            if !client.is_connected() {
+                tracing::debug!("Not connected, attempting reconnect");
+
+                // Record Reconnecting event (if not already recent)
+                let mut sessions_guard = sessions.lock().await;
+                if let Some(session) = sessions_guard.get_mut(&session_id) {
+                    // Check if last event was Reconnecting (avoid spam)
+                    let should_log = session
+                        .events
+                        .last()
+                        .map(|e| !matches!(e.event_type, EventType::Reconnecting))
+                        .unwrap_or(true);
+
+                    if should_log {
+                        session.add_event(ConnectionEvent {
+                            timestamp: Utc::now(),
+                            event_type: EventType::Reconnecting,
+                            details: None,
+                        });
+                    }
+                }
+                drop(sessions_guard);
+
+                // Attempt connection (non-blocking, single attempt)
+                match client.connect().await {
+                    Ok(()) => {
+                        tracing::info!("Reconnection successful");
+
+                        // Record Connected event
+                        let mut sessions_guard = sessions.lock().await;
+                        if let Some(session) = sessions_guard.get_mut(&session_id) {
+                            session.add_event(ConnectionEvent {
+                                timestamp: Utc::now(),
+                                event_type: EventType::Connected,
+                                details: None,
+                            });
+                        }
+                        drop(sessions_guard);
+                    }
+                    Err(e) => {
+                        tracing::debug!("Reconnection attempt failed: {}", e);
+                        // Will retry on next loop iteration
+                    }
+                }
+            }
+        }
+
+        // Cleanup: disconnect client
+        if client.is_connected() {
+            tracing::info!("Disconnecting from pool");
+            let _ = client.disconnect().await;
+        }
+
+        tracing::info!(
+            "Test completed for session {}, collected {} measurements",
+            session_id,
+            measurement_count
+        );
+    })
+}

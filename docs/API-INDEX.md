@@ -2,7 +2,7 @@
 
 Navigation guide for StratumTest documentation. Use this index to find relevant modules and architecture documentation.
 
-## Core Implementation (Iteration 1 - Complete)
+## Core Implementation (Iteration 1-2)
 
 ### Data Models & Architecture
 - [**01 - Core Data Models**](modules/01-core-data-models.md)
@@ -16,16 +16,28 @@ Navigation guide for StratumTest documentation. Use this index to find relevant 
   - TestReport (aggregated statistics)
   - **PRD Sections:** 3.1, 3.2, 3.3, 3.5, 3.6, 3.7, Section 5
 
+### Test Execution
+- [**05 - Single-Pool Test Runner**](modules/05-runner.md) (NEW - Iteration 2)
+  - Background task spawning with `run_single_test()`
+  - 1-second measurement loop (ICMP + Stratum latency)
+  - Session state management (Arc<Mutex<HashMap>>)
+  - Disconnection classification algorithm
+  - Auto-reconnect with exponential backoff
+  - Graceful degradation (ICMP fallback)
+  - Duration timeout and user-initiated stop
+  - **PRD Sections:** 3.1, 3.2, 3.6
+  - **Test Coverage:** 25 unit tests in src-tauri/src/runner/tests.rs
+
 ### IPC & Architecture
 - [**Tauri IPC Interface**](architecture/tauri-ipc-interface.md)
   - 5 Tauri commands (start_test, stop_test, get_current_metrics, get_report, export_report)
-  - AppState management
+  - AppState management with session task handles
   - Frontend ↔ Backend communication patterns
   - Error handling & serialization
   - Thread safety & concurrency model
   - **PRD Sections:** 5.1, UI/UX Design patterns
 
-## Stratum Protocol Implementation (Iterations 2 & 7)
+## Stratum Protocol Implementation (Iterations 3 & 7)
 
 ### Stratum V1 (Iteration 3)
 - [**10 - Stratum V1 Client**](modules/10-stratum-v1-client.md) (COMPLETE)
@@ -168,12 +180,12 @@ Navigation guide for StratumTest documentation. Use this index to find relevant 
 ### By PRD Section
 | Section | Module | Iteration | Status |
 |---------|--------|-----------|--------|
-| 3.1 (Stratum Clients) | 10-Stratum V1, 11-Stratum V2 | 3, 7 | Complete/Complete |
-| 3.2 (Dual Latency) | 01-Core Models, 20-Metrics | 1, 3 | Complete/Complete |
+| 3.1 (Stratum Clients) | 05-Runner, 10-Stratum V1, 11-Stratum V2 | 2, 3, 7 | Complete/Complete/Complete |
+| 3.2 (Dual Latency) | 05-Runner, 01-Core Models, 20-Metrics | 2, 1, 3 | Complete/Complete/Complete |
 | 3.3 (Configuration) | 01-Core Models | 1 | Complete |
 | 3.4 (Real-time Dashboard) | 26-Dashboard | 4 | Complete |
 | 3.5 (Report Generation) | 30-Report Generation | 6 | Complete |
-| 3.6 (Disconnection) | 01-Core Models, 21-Auto-Reconnect | 1, 5 | Complete/Complete |
+| 3.6 (Disconnection) | 05-Runner, 01-Core Models, 21-Auto-Reconnect | 2, 1, 5 | Complete/Complete/Complete |
 | 3.7 (Server Processing) | 25-Server Assessment, 20-Metrics | 3, 3 | Complete/Complete |
 | 3.8 (Multi-Pool Testing) | 40-Multi-Pool Testing | 8 | Complete |
 | Section 5 (Data Model) | 01-Core Models, 25-Server Assessment, 40-Multi-Pool | 1, 3, 8 | Complete/Complete/Complete |
@@ -183,8 +195,8 @@ Navigation guide for StratumTest documentation. Use this index to find relevant 
 | Iteration | Modules | Status |
 |-----------|---------|--------|
 | 1 (Setup) | 01-Core Data Models, Tauri IPC | COMPLETE |
-| 2 (Stratum V1) | 10-Stratum V1 Client | COMPLETE (Iter 3) |
-| 3 (Metrics) | 20-Metrics Collection, 10-Stratum V1, 25-Server Assessment | COMPLETE |
+| 2 (Critical Fix) | 05-Single-Pool Test Runner | COMPLETE |
+| 3 (Stratum V1 + Metrics) | 10-Stratum V1 Client, 20-Metrics Collection, 25-Server Assessment | COMPLETE |
 | 4 (Dashboard) | 26-Real-time Dashboard | COMPLETE |
 | 5 (Auto-Reconnect) | 21-Auto-Reconnect Logic | COMPLETE |
 | 6 (Reports) | 30-Report Generation | COMPLETE |
@@ -211,7 +223,12 @@ src-tauri/src/
 │   ├── report.rs          # TestReport, ExportFormat
 │   └── tests.rs           # Comprehensive unit tests (includes 64 server assessment tests, disconnect event tests)
 │
-├── stratum/               # Iterations 3, 5 & 7 (Module 10, 21, 11)
+├── runner/              # Iteration 2 (Module 05 - COMPLETE)
+│   ├── mod.rs          # run_single_test() - Task spawning and measurement loop
+│   ├── task.rs         # classify_disconnect() - Disconnection classification
+│   └── tests.rs        # 25 unit tests for runner module
+│
+├── stratum/               # Iterations 3, 5 & 7 (Modules 10, 21, 11)
 │   ├── mod.rs            # StratumClient trait, factory function, create_client()
 │   ├── v1.rs             # StratumV1Client implementation (Modules 10, 21)
 │   │   ├── connect() - TCP + JSON-RPC handshake (Module 10)
@@ -343,10 +360,11 @@ For bugs or missing documentation:
 
 ---
 
-**Last Updated:** Iteration 8 - Multi-Pool Testing Infrastructure
-**Modules Created:**
-- Module 40: Multi-Pool Testing (MultiTestManager, SharedIcmpPinger, UiBatcher, MemoryManager) - Iteration 8
+**Last Updated:** Iteration 2 - Critical Bug Fix (Single-Pool Test Runner)
+**Modules Created in This Session:**
+- Module 05: Single-Pool Test Runner (337 run_single_test + 112 classify_disconnect lines, 25 tests) - Iteration 2
 **Modules Previously Created:**
+- Module 40: Multi-Pool Testing (MultiTestManager, SharedIcmpPinger, UiBatcher, MemoryManager) - Iteration 8
 - Module 30: Report Generation (348 HTML + 350 PDF lines, 8 base64 tests) - Iteration 6
 - Module 26: Real-time Dashboard (254 chart + 409 integration lines) - Iteration 4
 - Module 25: Server Assessment (capability detection, processing time calculation) - Iteration 3
