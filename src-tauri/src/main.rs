@@ -342,7 +342,9 @@ fn base64_decode(input: &str) -> Result<Vec<u8>, String> {
 fn main() {
     // Initialize logging with file appender (daily rotation)
     let file_appender = logging::create_file_appender();
-    let (non_blocking, _guard) = tracing_appender::non_blocking(file_appender);
+    let (non_blocking, _log_guard) = tracing_appender::non_blocking(file_appender);
+    // IMPORTANT: _log_guard must live until end of main() to keep logging working.
+    // If dropped early, all log writes will panic/crash the application.
 
     tracing_subscriber::fmt()
         .with_writer(non_blocking)
@@ -404,6 +406,9 @@ fn main() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+
+    // Keep _log_guard alive until application exits
+    drop(_log_guard);
 }
 
 // ============================================================================
