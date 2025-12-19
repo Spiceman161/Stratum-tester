@@ -268,6 +268,13 @@ async fn multi_test_count(state: tauri::State<'_, AppState>) -> Result<usize, St
     Ok(state.multi_test_manager.test_count())
 }
 
+/// Save HTML report to file
+#[tauri::command]
+async fn save_html_report(file_path: String, html_content: String) -> Result<(), String> {
+    std::fs::write(&file_path, html_content)
+        .map_err(|e| format!("Failed to write file: {}", e))
+}
+
 // ============================================================================
 // UTILITY FUNCTIONS
 // ============================================================================
@@ -403,6 +410,7 @@ fn main() {
             multi_get_test_limits,
             multi_can_add_test,
             multi_test_count,
+            save_html_report,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

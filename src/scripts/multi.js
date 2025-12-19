@@ -10,7 +10,8 @@
  * - Export comparative report
  */
 
-const { invoke, listen } = window.__TAURI__.core;
+const { invoke } = window.__TAURI__.core;
+const { listen } = window.__TAURI__.event;
 const { save } = window.__TAURI__.dialog;
 
 // =============================================================================
@@ -131,7 +132,6 @@ async function startAllTests() {
 
     try {
         const testIds = await invoke('multi_start_all_tests');
-        console.log(`Started ${testIds.length} tests`);
 
         // Update all pool statuses
         testIds.forEach(id => {
@@ -151,7 +151,6 @@ async function startAllTests() {
 async function stopAllTests() {
     try {
         await invoke('multi_stop_all_tests');
-        console.log('Stopped all tests');
 
         // Update all pool statuses
         pools.forEach(pool => {
@@ -173,10 +172,10 @@ async function updateTestLimits() {
     try {
         const limits = await invoke('multi_get_test_limits');
 
-        document.getElementById('current-tests').textContent = limits.currentTests;
-        document.getElementById('max-tests').textContent = limits.maxTests;
-        document.getElementById('memory-used').textContent = limits.memoryUsedMb.toFixed(1);
-        document.getElementById('memory-limit').textContent = limits.memoryLimitMb;
+        document.getElementById('current-tests').textContent = limits.current_tests;
+        document.getElementById('max-tests').textContent = limits.max_tests;
+        document.getElementById('memory-used').textContent = limits.memory_used_mb.toFixed(1);
+        document.getElementById('memory-limit').textContent = limits.memory_limit_mb;
     } catch (error) {
         console.error('Failed to update test limits:', error);
     }
@@ -199,17 +198,17 @@ async function updateComparisonTable() {
             return;
         }
 
-        tbody.innerHTML = rows.map(row => {
+        tbody.innerHTML = rows.map((row, index) => {
             // Update local pool info
-            const pool = pools.get(row.testId);
+            const pool = pools.get(row.test_id);
             if (pool) {
                 pool.status = row.status;
             }
 
             return `
-                <tr class="pool-row" data-test-id="${row.testId}">
+                <tr class="pool-row" data-test-id="${row.test_id}">
                     <td class="pool-address">
-                        ${row.poolAddress}:${row.port}
+                        ${row.pool_address}:${row.port}
                     </td>
                     <td>
                         <span class="status-badge status-${row.status.toLowerCase()}">
@@ -217,41 +216,41 @@ async function updateComparisonTable() {
                         </span>
                     </td>
                     <td class="metric-cell">
-                        <div class="metric-value">${formatLatency(row.currentPingMs)}</div>
-                        <div class="metric-avg">(avg: ${row.avgPingMs.toFixed(1)})</div>
-                        <span class="rating-badge rating-${row.pingRating.toLowerCase()}">
-                            ${row.pingRating}
+                        <div class="metric-value">${formatLatency(row.current_ping_ms)}</div>
+                        <div class="metric-avg">(avg: ${row.avg_ping_ms.toFixed(1)})</div>
+                        <span class="rating-badge rating-${row.ping_rating.toLowerCase()}">
+                            ${row.ping_rating}
                         </span>
                     </td>
                     <td class="metric-cell">
-                        <div class="metric-value">${formatLatency(row.currentStratumMs)}</div>
-                        <div class="metric-avg">(avg: ${row.avgStratumMs.toFixed(1)})</div>
-                        <span class="rating-badge rating-${row.stratumRating.toLowerCase()}">
-                            ${row.stratumRating}
+                        <div class="metric-value">${formatLatency(row.current_stratum_ms)}</div>
+                        <div class="metric-avg">(avg: ${row.avg_stratum_ms.toFixed(1)})</div>
+                        <span class="rating-badge rating-${row.stratum_rating.toLowerCase()}">
+                            ${row.stratum_rating}
                         </span>
                     </td>
                     <td class="metric-cell">
-                        <div class="metric-value">${formatLatency(row.currentServerMs)}</div>
-                        <div class="metric-avg">(avg: ${row.avgServerMs.toFixed(1)})</div>
-                        <span class="rating-badge rating-${row.serverRating.toLowerCase()}">
-                            ${row.serverRating}
+                        <div class="metric-value">${formatLatency(row.current_server_ms)}</div>
+                        <div class="metric-avg">(avg: ${row.avg_server_ms.toFixed(1)})</div>
+                        <span class="rating-badge rating-${row.server_rating.toLowerCase()}">
+                            ${row.server_rating}
                         </span>
                     </td>
                     <td class="uptime-cell">
-                        ${row.uptimePercent.toFixed(2)}%
+                        ${row.uptime_percent.toFixed(2)}%
                     </td>
                     <td class="errors-cell">
-                        <span class="${row.networkErrors > 0 ? 'error-count' : ''}">${row.networkErrors}</span>
+                        <span class="${row.network_errors > 0 ? 'error-count' : ''}">${row.network_errors}</span>
                     </td>
                     <td class="rating-cell">
-                        <div class="overall-rating rating-${row.pingRating.toLowerCase()}">
+                        <div class="overall-rating rating-${row.ping_rating.toLowerCase()}">
                             ${calculateOverallRating(row)}
                         </div>
                     </td>
                     <td class="actions-cell">
                         <button
                             class="btn btn-xs btn-danger"
-                            onclick="window.multiPool.removePool('${row.testId}')"
+                            onclick="window.multiPool.removePool('${row.test_id}')"
                             ${row.status === 'Running' ? 'disabled' : ''}
                         >
                             Remove
@@ -279,13 +278,9 @@ async function startBatchUpdateListener() {
 
     try {
         batchUpdateUnlisten = await listen('batch-metrics-update', (event) => {
-            console.log('Batch update received:', event.payload.length, 'pools');
-
             // Update comparison table with new data
             updateComparisonTable();
         });
-
-        console.log('Started listening for batch-metrics-update events');
     } catch (error) {
         console.error('Failed to start batch update listener:', error);
     }
@@ -301,7 +296,6 @@ function stopBatchUpdateListener() {
     if (batchUpdateUnlisten) {
         batchUpdateUnlisten();
         batchUpdateUnlisten = null;
-        console.log('Stopped listening for batch updates');
     }
 
     if (updateInterval) {
@@ -320,6 +314,7 @@ async function exportComparativeReport() {
 
         // Ask user for save location
         const filePath = await save({
+            defaultPath: 'comparative-report.html',
             filters: [{
                 name: 'HTML',
                 extensions: ['html']
@@ -333,9 +328,14 @@ async function exportComparativeReport() {
         // Generate HTML report
         const html = generateComparativeReportHTML(report);
 
-        // Save file (TODO: Need to implement save_file command or use filesystem API)
-        console.log('Comparative report generated:', report);
-        alert('Comparative report export not yet implemented (TODO)');
+        // Save file using Tauri command
+        await invoke('save_html_report', {
+            filePath: filePath,
+            htmlContent: html
+        });
+
+        alert('Report exported successfully to: ' + filePath);
+        hideError();
 
     } catch (error) {
         showError('Failed to export report: ' + error);
@@ -343,9 +343,148 @@ async function exportComparativeReport() {
 }
 
 function generateComparativeReportHTML(report) {
-    // TODO: Generate formatted HTML from ComparativeReport
-    // Similar to report generation in single-pool testing
-    return '<html>...</html>';
+    // Generate formatted HTML from ComparativeReport
+    const date = new Date(report.test_date).toLocaleString();
+    const durationMinutes = Math.floor(report.duration / 60);
+
+    let rankingHTML = '';
+    if (report.ranking && report.ranking.length > 0) {
+        rankingHTML = report.ranking.map(pool => {
+            const scoreClass = pool.overall_score >= 80 ? 'excellent' :
+                               pool.overall_score >= 60 ? 'good' :
+                               pool.overall_score >= 40 ? 'acceptable' : 'poor';
+
+            return `
+                <tr>
+                    <td>${pool.rank}</td>
+                    <td>${pool.pool_address}</td>
+                    <td class="score-${scoreClass}">${pool.overall_score}/100</td>
+                    <td>${pool.network_score}/100</td>
+                    <td>${pool.server_score}/100</td>
+                    <td>${pool.stability_score}/100</td>
+                </tr>
+            `;
+        }).join('');
+    } else {
+        rankingHTML = '<tr><td colspan="6">No ranking data available</td></tr>';
+    }
+
+    return `
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Multi-Pool Comparative Report</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 20px auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .header {
+            background: #2c3e50;
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        h1 {
+            margin: 0 0 10px 0;
+        }
+        .info {
+            opacity: 0.9;
+            font-size: 14px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        th {
+            background: #34495e;
+            color: white;
+            padding: 12px;
+            text-align: left;
+            font-weight: bold;
+        }
+        td {
+            padding: 12px;
+            border-bottom: 1px solid #ecf0f1;
+        }
+        tr:last-child td {
+            border-bottom: none;
+        }
+        tr:hover {
+            background: #f8f9fa;
+        }
+        .score-excellent { color: #27ae60; font-weight: bold; }
+        .score-good { color: #3498db; font-weight: bold; }
+        .score-acceptable { color: #f39c12; font-weight: bold; }
+        .score-poor { color: #e74c3c; font-weight: bold; }
+        .recommendation {
+            background: #ecf0f1;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .recommendation h3 {
+            margin-top: 0;
+            color: #2c3e50;
+        }
+        .footer {
+            text-align: center;
+            color: #7f8c8d;
+            font-size: 12px;
+            margin-top: 30px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🔀 Multi-Pool Comparative Report</h1>
+        <div class="info">
+            Generated: ${date} | Duration: ${durationMinutes} minutes | Pools tested: ${report.pools_tested}
+        </div>
+    </div>
+
+    ${report.recommended_primary ? `
+    <div class="recommendation">
+        <h3>📊 Recommendations</h3>
+        <p><strong>Primary Pool:</strong> ${report.ranking.find(p => p.test_id === report.recommended_primary)?.pool_address || 'N/A'}</p>
+        ${report.recommended_failover ? `<p><strong>Failover Pool:</strong> ${report.ranking.find(p => p.test_id === report.recommended_failover)?.pool_address || 'N/A'}</p>` : ''}
+        ${report.not_recommended && report.not_recommended.length > 0 ? `<p><strong>Not Recommended:</strong> ${report.not_recommended.length} pool(s) scored below 60/100</p>` : ''}
+    </div>
+    ` : ''}
+
+    <h2>Pool Rankings</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>Rank</th>
+                <th>Pool Address</th>
+                <th>Overall Score</th>
+                <th>Network Score</th>
+                <th>Server Score</th>
+                <th>Stability Score</th>
+            </tr>
+        </thead>
+        <tbody>
+            ${rankingHTML}
+        </tbody>
+    </table>
+
+    <div class="footer">
+        🤖 Generated with StratumTest - Whatsminer Manager Bot (t.me/whatsminer_manager_bot)
+    </div>
+</body>
+</html>
+    `.trim();
 }
 
 // =============================================================================
@@ -360,7 +499,7 @@ function formatLatency(value) {
 }
 
 function calculateOverallRating(row) {
-    const ratings = [row.pingRating, row.stratumRating, row.serverRating];
+    const ratings = [row.ping_rating, row.stratum_rating, row.server_rating];
 
     // Count excellent/good/acceptable/poor
     const counts = {

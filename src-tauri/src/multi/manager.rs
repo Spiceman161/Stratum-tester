@@ -10,6 +10,7 @@ use crate::models::{
     SessionStatus, TestLimits, TestSession,
 };
 use crate::multi::{MemoryManager, SharedIcmpPinger, UiBatcher};
+use crate::stratum::{StratumClient, v1::StratumV1Client};
 use dashmap::DashMap;
 use std::net::IpAddr;
 use std::sync::Arc;
@@ -454,11 +455,50 @@ impl MultiTestManager {
     ) {
         let mut interval = tokio::time::interval(Duration::from_secs(1));
 
+        // Get config and create Stratum client
+        let config = {
+            let session = match tests.get(&test_id) {
+                Some(s) => s,
+                None => {
+                    tracing::error!("Multi-pool test {} session not found, aborting", test_id);
+                    return; // Session removed
+                }
+            };
+            session.config.clone()
+        };
+
+        tracing::info!(
+            "Multi-pool test {} starting for {}:{} (protocol: {:?})",
+            test_id, config.pool_address, config.port, config.protocol
+        );
+
+        // Create Stratum V1 client
+        let mut stratum_client = StratumV1Client::new(config.clone());
+
+        // Try to connect to Stratum pool and measure connection latency
+        let mut connection_active = false;
+        let mut last_stratum_latency: Option<f64> = None;
+
+        let connect_start = tokio::time::Instant::now();
+        match stratum_client.connect().await {
+            Ok(()) => {
+                let connect_duration = connect_start.elapsed().as_secs_f64() * 1000.0;
+                connection_active = true;
+                last_stratum_latency = Some(connect_duration);
+                tracing::info!("✅ Multi-pool test {} connected to {} (latency: {:.1}ms)",
+                    test_id, config.pool_address, connect_duration);
+            }
+            Err(e) => {
+                tracing::warn!("❌ Multi-pool test {} failed to connect to {}: {}",
+                    test_id, config.pool_address, e);
+            }
+        }
+
         loop {
             interval.tick().await;
 
             // Get session config and start time
-            let (config, start_time, _current_status) = {
+            let start_time = {
                 let session = match tests.get(&test_id) {
                     Some(s) => s,
                     None => break, // Session removed
@@ -468,11 +508,7 @@ impl MultiTestManager {
                     break; // Test stopped
                 }
 
-                (
-                    session.config.clone(),
-                    session.start_time,
-                    session.status.clone(),
-                )
+                session.start_time
             };
 
             // Check test duration
@@ -515,13 +551,60 @@ impl MultiTestManager {
                 Err(_) => None,
             };
 
+            // Use stored Stratum latency (measured during connect)
+            // Check if connection is still active by verifying is_connected()
+            let stratum_latency_ms = if connection_active {
+                if stratum_client.is_connected() {
+                    // Connection still active, use stored latency
+                    last_stratum_latency
+                } else {
+                    // Connection lost, try to reconnect
+                    tracing::warn!("❌ Multi-pool test {} lost connection", test_id);
+                    connection_active = false;
+
+                    // Try to reconnect
+                    tracing::info!("Multi-pool test {} attempting reconnect...", test_id);
+                    let reconnect_start = tokio::time::Instant::now();
+                    match stratum_client.connect().await {
+                        Ok(()) => {
+                            let reconnect_duration = reconnect_start.elapsed().as_secs_f64() * 1000.0;
+                            connection_active = true;
+                            last_stratum_latency = Some(reconnect_duration);
+                            tracing::info!("✅ Multi-pool test {} reconnected to {} (latency: {:.1}ms)",
+                                test_id, config.pool_address, reconnect_duration);
+                            last_stratum_latency
+                        }
+                        Err(reconnect_err) => {
+                            tracing::warn!("❌ Multi-pool test {} reconnect failed: {}", test_id, reconnect_err);
+                            None
+                        }
+                    }
+                }
+            } else {
+                // Try to reconnect if not connected
+                let reconnect_start = tokio::time::Instant::now();
+                match stratum_client.connect().await {
+                    Ok(()) => {
+                        let reconnect_duration = reconnect_start.elapsed().as_secs_f64() * 1000.0;
+                        connection_active = true;
+                        last_stratum_latency = Some(reconnect_duration);
+                        tracing::info!("✅ Multi-pool test {} reconnected to {} (latency: {:.1}ms)",
+                            test_id, config.pool_address, reconnect_duration);
+                        last_stratum_latency
+                    }
+                    Err(e) => {
+                        tracing::warn!("❌ Multi-pool test {} reconnect failed: {}", test_id, e);
+                        None
+                    }
+                }
+            };
+
             // Create measurement
-            // TODO: Integrate with actual Stratum client for stratum_latency_ms
             let measurement = LatencyMeasurement {
                 timestamp: chrono::Utc::now(),
                 icmp_ping_ms,
-                stratum_latency_ms: None, // Will be populated by Stratum client integration
-                connection_active: true,
+                stratum_latency_ms,
+                connection_active,
             };
 
             // Update session measurements
@@ -535,6 +618,9 @@ impl MultiTestManager {
                 ui_batcher.submit_update(test_id, row);
             }
         }
+
+        // Disconnect on exit
+        let _ = stratum_client.disconnect().await;
     }
 
     /// Calculate actual uptime percentage from measurements
