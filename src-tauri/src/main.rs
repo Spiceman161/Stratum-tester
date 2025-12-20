@@ -47,15 +47,15 @@ async fn start_test(
     state.sessions.lock().await.insert(session_id, session);
 
     // ✅ CRITICAL FIX: Spawn background task to collect metrics
-    let task_handle = runner::run_single_test(
-        session_id,
-        config,
-        state.sessions.clone(),
-        app_handle,
-    ).await;
+    let task_handle =
+        runner::run_single_test(session_id, config, state.sessions.clone(), app_handle).await;
 
     // Store task handle for cancellation
-    state.session_tasks.lock().await.insert(session_id, task_handle);
+    state
+        .session_tasks
+        .lock()
+        .await
+        .insert(session_id, task_handle);
 
     info!("Background task spawned for session {}", session_id);
 
@@ -143,8 +143,8 @@ async fn download_logs() -> Result<String, String> {
     let log_dir = logging::get_log_dir();
 
     // Get the latest log file
-    let log_files = std::fs::read_dir(&log_dir)
-        .map_err(|e| format!("Failed to read log directory: {}", e))?;
+    let log_files =
+        std::fs::read_dir(&log_dir).map_err(|e| format!("Failed to read log directory: {}", e))?;
 
     let mut latest_log: Option<std::path::PathBuf> = None;
     let mut latest_time = std::time::SystemTime::UNIX_EPOCH;
@@ -195,7 +195,6 @@ async fn save_png_file(path: String, base64_data: String) -> Result<(), String> 
     Ok(())
 }
 
-/// Decode base64 string to bytes
 // ============================================================================
 // MULTI-POOL TESTING COMMANDS (PRD Section 3.8 - Phase 4)
 // ============================================================================
@@ -271,8 +270,7 @@ async fn multi_test_count(state: tauri::State<'_, AppState>) -> Result<usize, St
 /// Save HTML report to file
 #[tauri::command]
 async fn save_html_report(file_path: String, html_content: String) -> Result<(), String> {
-    std::fs::write(&file_path, html_content)
-        .map_err(|e| format!("Failed to write file: {}", e))
+    std::fs::write(&file_path, html_content).map_err(|e| format!("Failed to write file: {}", e))
 }
 
 // ============================================================================

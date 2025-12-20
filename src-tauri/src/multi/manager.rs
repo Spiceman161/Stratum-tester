@@ -5,12 +5,13 @@
 //!
 //! PRD Section 3.8 - Multi-Pool Testing (F8.1-F8.8)
 
+use crate::logging;
 use crate::models::{
-    ComparativeReport, ComparisonTableRow, ConnectionConfig, LatencyMeasurement, Rating,
+    ComparativeReport, ComparisonTableRow, ConnectionConfig, EventType, LatencyMeasurement, Rating,
     SessionStatus, TestLimits, TestSession,
 };
 use crate::multi::{MemoryManager, SharedIcmpPinger, UiBatcher};
-use crate::stratum::{StratumClient, v1::StratumV1Client};
+use crate::stratum::{v1::StratumV1Client, StratumClient};
 use dashmap::DashMap;
 use std::net::IpAddr;
 use std::sync::Arc;
@@ -29,7 +30,7 @@ use uuid::Uuid;
 /// - Tokio async runtime for concurrent execution
 ///
 /// PRD Section 3.8 - F8.1-F8.3
-#[derive(Debug)]
+#[derive(Clone)]
 pub struct MultiTestManager {
     /// Active test sessions: test_id -> TestSession
     tests: Arc<DashMap<Uuid, TestSession>>,
@@ -45,6 +46,9 @@ pub struct MultiTestManager {
 
     /// Memory manager (adaptive downsampling)
     memory_manager: Arc<MemoryManager>,
+
+    /// Tauri app handle for UI event emissions (logging)
+    app_handle: AppHandle,
 
     /// Maximum concurrent tests (default: 10)
     max_concurrent_tests: usize,
@@ -85,6 +89,7 @@ impl MultiTestManager {
             shared_pinger: Arc::new(shared_pinger),
             ui_batcher: Arc::new(ui_batcher),
             memory_manager: Arc::new(memory_manager),
+            app_handle,
             max_concurrent_tests,
         })
     }
@@ -193,9 +198,10 @@ impl MultiTestManager {
             let tests = Arc::clone(&self.tests);
             let shared_pinger = Arc::clone(&self.shared_pinger);
             let ui_batcher = Arc::clone(&self.ui_batcher);
+            let app_handle = self.app_handle.clone();
 
             let handle = tokio::spawn(async move {
-                Self::run_test_loop(test_id, tests, shared_pinger, ui_batcher).await;
+                Self::run_test_loop(test_id, tests, shared_pinger, ui_batcher, app_handle).await;
             });
 
             self.tasks.insert(test_id, handle);
@@ -447,11 +453,13 @@ impl MultiTestManager {
     /// * `tests` - Shared test storage
     /// * `shared_pinger` - Shared ICMP pinger
     /// * `ui_batcher` - UI update batcher
+    /// * `app_handle` - Tauri app handle for UI event emissions (logging)
     async fn run_test_loop(
         test_id: Uuid,
         tests: Arc<DashMap<Uuid, TestSession>>,
         shared_pinger: Arc<SharedIcmpPinger>,
         ui_batcher: Arc<UiBatcher>,
+        app_handle: AppHandle,
     ) {
         let mut interval = tokio::time::interval(Duration::from_secs(1));
 
@@ -469,7 +477,10 @@ impl MultiTestManager {
 
         tracing::info!(
             "Multi-pool test {} starting for {}:{} (protocol: {:?})",
-            test_id, config.pool_address, config.port, config.protocol
+            test_id,
+            config.pool_address,
+            config.port,
+            config.protocol
         );
 
         // Create Stratum V1 client
@@ -485,12 +496,34 @@ impl MultiTestManager {
                 let connect_duration = connect_start.elapsed().as_secs_f64() * 1000.0;
                 connection_active = true;
                 last_stratum_latency = Some(connect_duration);
-                tracing::info!("✅ Multi-pool test {} connected to {} (latency: {:.1}ms)",
-                    test_id, config.pool_address, connect_duration);
+
+                // Log to file
+                tracing::info!(
+                    "✅ Multi-pool test {} connected to {} (latency: {:.1}ms)",
+                    test_id,
+                    config.pool_address,
+                    connect_duration
+                );
+
+                // Emit to UI with Russian jargon
+                let msg = logging::format_event(&EventType::Connected);
+                logging::emit_log(&app_handle, "info", msg);
             }
             Err(e) => {
-                tracing::warn!("❌ Multi-pool test {} failed to connect to {}: {}",
-                    test_id, config.pool_address, e);
+                // Log to file
+                tracing::warn!(
+                    "❌ Multi-pool test {} failed to connect to {}: {}",
+                    test_id,
+                    config.pool_address,
+                    e
+                );
+
+                // Emit to UI
+                let msg = format!(
+                    "❌ Не удалось подключиться к пулу {}: {}",
+                    config.pool_address, e
+                );
+                logging::emit_log(&app_handle, "error", msg);
             }
         }
 
@@ -562,20 +595,51 @@ impl MultiTestManager {
                     tracing::warn!("❌ Multi-pool test {} lost connection", test_id);
                     connection_active = false;
 
+                    // Emit disconnection event to UI
+                    let msg = format!("🔴 Облом с подключением к пулу {}", config.pool_address);
+                    logging::emit_log(&app_handle, "warn", msg);
+
                     // Try to reconnect
                     tracing::info!("Multi-pool test {} attempting reconnect...", test_id);
+
+                    // Emit reconnecting event to UI
+                    let msg = logging::format_event(&EventType::Reconnecting);
+                    logging::emit_log(&app_handle, "info", msg);
+
                     let reconnect_start = tokio::time::Instant::now();
                     match stratum_client.connect().await {
                         Ok(()) => {
-                            let reconnect_duration = reconnect_start.elapsed().as_secs_f64() * 1000.0;
+                            let reconnect_duration =
+                                reconnect_start.elapsed().as_secs_f64() * 1000.0;
                             connection_active = true;
                             last_stratum_latency = Some(reconnect_duration);
-                            tracing::info!("✅ Multi-pool test {} reconnected to {} (latency: {:.1}ms)",
-                                test_id, config.pool_address, reconnect_duration);
+
+                            // Log to file
+                            tracing::info!(
+                                "✅ Multi-pool test {} reconnected to {} (latency: {:.1}ms)",
+                                test_id,
+                                config.pool_address,
+                                reconnect_duration
+                            );
+
+                            // Emit to UI
+                            let msg = logging::format_event(&EventType::Connected);
+                            logging::emit_log(&app_handle, "info", msg);
+
                             last_stratum_latency
                         }
                         Err(reconnect_err) => {
-                            tracing::warn!("❌ Multi-pool test {} reconnect failed: {}", test_id, reconnect_err);
+                            // Log to file
+                            tracing::warn!(
+                                "❌ Multi-pool test {} reconnect failed: {}",
+                                test_id,
+                                reconnect_err
+                            );
+
+                            // Emit to UI
+                            let msg = format!("❌ Переподключение не удалось: {}", reconnect_err);
+                            logging::emit_log(&app_handle, "error", msg);
+
                             None
                         }
                     }
@@ -588,12 +652,28 @@ impl MultiTestManager {
                         let reconnect_duration = reconnect_start.elapsed().as_secs_f64() * 1000.0;
                         connection_active = true;
                         last_stratum_latency = Some(reconnect_duration);
-                        tracing::info!("✅ Multi-pool test {} reconnected to {} (latency: {:.1}ms)",
-                            test_id, config.pool_address, reconnect_duration);
+
+                        // Log to file
+                        tracing::info!(
+                            "✅ Multi-pool test {} reconnected to {} (latency: {:.1}ms)",
+                            test_id,
+                            config.pool_address,
+                            reconnect_duration
+                        );
+
+                        // Emit to UI
+                        let msg = logging::format_event(&EventType::Connected);
+                        logging::emit_log(&app_handle, "info", msg);
+
                         last_stratum_latency
                     }
                     Err(e) => {
+                        // Log to file
                         tracing::warn!("❌ Multi-pool test {} reconnect failed: {}", test_id, e);
+
+                        // Emit to UI (only once every few attempts to avoid spam)
+                        // Note: This could be enhanced with throttling in the future
+
                         None
                     }
                 }

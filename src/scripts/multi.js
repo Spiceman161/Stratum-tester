@@ -10,6 +10,9 @@
  * - Export comparative report
  */
 
+// Import logger module for event logging
+import { EventLogger } from './logger.js';
+
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
 const { save } = window.__TAURI__.dialog;
@@ -20,6 +23,7 @@ const { save } = window.__TAURI__.dialog;
 
 let pools = new Map(); // test_id -> pool_info
 let updateInterval = null;
+let multiEventLogger = null; // Logger instance for multi-pool mode
 
 // =============================================================================
 // SCREEN NAVIGATION
@@ -34,6 +38,13 @@ function switchToMultiPool() {
 
     // Start listening for batch updates
     startBatchUpdateListener();
+
+    // Initialize event logger for multi-pool mode
+    if (multiEventLogger) {
+        multiEventLogger.destroy();
+    }
+    multiEventLogger = new EventLogger('multi-log-panel');
+    multiEventLogger.listen();
 }
 
 function switchToSingleTest() {
@@ -42,6 +53,12 @@ function switchToSingleTest() {
 
     // Stop listening
     stopBatchUpdateListener();
+
+    // Cleanup event logger
+    if (multiEventLogger) {
+        multiEventLogger.destroy();
+        multiEventLogger = null;
+    }
 }
 
 // =============================================================================
@@ -549,6 +566,16 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('multi-start-all-btn')?.addEventListener('click', startAllTests);
     document.getElementById('multi-stop-all-btn')?.addEventListener('click', stopAllTests);
     document.getElementById('multi-export-report-btn')?.addEventListener('click', exportComparativeReport);
+
+    // Download logs
+    document.getElementById('multi-download-logs-btn')?.addEventListener('click', async () => {
+        try {
+            const logPath = await invoke('download_logs');
+            alert(`Logs saved at:\n${logPath}\n\nYou can open this file to view detailed logs.`);
+        } catch (error) {
+            alert('Failed to download logs: ' + error);
+        }
+    });
 });
 
 // Export functions for global access (e.g., from onclick handlers)

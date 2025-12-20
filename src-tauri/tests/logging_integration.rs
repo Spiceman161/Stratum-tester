@@ -76,7 +76,10 @@ fn test_event_sequence_workflow() {
 
     for event in events {
         let formatted = format_event(&event);
-        assert!(!formatted.is_empty(), "All events should have a formatted message");
+        assert!(
+            !formatted.is_empty(),
+            "All events should have a formatted message"
+        );
     }
 }
 
@@ -344,7 +347,10 @@ fn test_different_events_produce_different_formatting() {
     // Check that not all messages are the same
     let first = &events[0];
     let all_same = events.iter().all(|e| e == first);
-    assert!(!all_same, "Different events should produce different messages");
+    assert!(
+        !all_same,
+        "Different events should produce different messages"
+    );
 }
 
 #[test]

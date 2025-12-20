@@ -55,7 +55,10 @@ mod tests {
     #[test]
     fn test_get_log_dir_not_empty() {
         let log_dir = get_log_dir();
-        assert!(!log_dir.as_os_str().is_empty(), "Log directory path should not be empty");
+        assert!(
+            !log_dir.as_os_str().is_empty(),
+            "Log directory path should not be empty"
+        );
     }
 
     #[test]

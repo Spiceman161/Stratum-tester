@@ -14,7 +14,6 @@
 ///
 /// Based on the working multi-pool `run_test_loop()` implementation in
 /// `src-tauri/src/multi/manager.rs` lines 449-538.
-
 mod task;
 #[cfg(test)]
 mod tests;
@@ -91,7 +90,10 @@ pub async fn run_single_test(
                 Some(p)
             }
             Err(e) => {
-                tracing::warn!("ICMP pinger unavailable: {}. Continuing with Stratum-only measurements.", e);
+                tracing::warn!(
+                    "ICMP pinger unavailable: {}. Continuing with Stratum-only measurements.",
+                    e
+                );
                 None
             }
         };
@@ -241,8 +243,7 @@ pub async fn run_single_test(
                 tracing::warn!("Connection lost, classifying disconnect");
 
                 // Classify disconnect type (PRD Section 3.6)
-                let disconnect_type =
-                    task::classify_disconnect(&sessions, session_id).await;
+                let disconnect_type = task::classify_disconnect(&sessions, session_id).await;
 
                 // Record Disconnected event
                 let mut sessions_guard = sessions.lock().await;

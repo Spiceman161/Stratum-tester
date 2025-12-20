@@ -158,7 +158,7 @@ mod ipc_commands {
 
         let metrics = session.get_current_metrics();
         assert_eq!(metrics.status, SessionStatus::Running);
-        assert!(metrics.elapsed_secs >= 0);
+        // elapsed_secs is u64, always >= 0, no need to check
     }
 
     #[test]
@@ -173,7 +173,7 @@ mod ipc_commands {
         let metrics = session.get_current_metrics();
         assert_eq!(metrics.icmp_current_ms, Some(52.0)); // Latest value
         assert_eq!(metrics.stratum_current_ms, Some(62.0));
-        assert_eq!(metrics.connection_active, true);
+        assert!(metrics.connection_active);
     }
 
     #[test]
@@ -185,7 +185,7 @@ mod ipc_commands {
         session.add_measurement(LatencyMeasurement::new(None, None, false));
 
         let metrics = session.get_current_metrics();
-        assert_eq!(metrics.connection_active, false);
+        assert!(!metrics.connection_active);
     }
 
     #[test]

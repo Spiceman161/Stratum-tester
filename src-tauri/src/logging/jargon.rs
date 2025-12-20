@@ -36,9 +36,7 @@ fn sanitize_log_input(input: &str) -> String {
 /// ```
 pub fn format_event(event_type: &EventType) -> String {
     match event_type {
-        EventType::Connected => {
-            "✅ Ворки залогинились на пул, готовы к работе".to_string()
-        }
+        EventType::Connected => "✅ Ворки залогинились на пул, готовы к работе".to_string(),
 
         EventType::Disconnected { classification } => match classification {
             DisconnectType::PoolIdleTimeout { idle_duration_sec } => {
@@ -65,9 +63,7 @@ pub fn format_event(event_type: &EventType) -> String {
                     wait_time_sec
                 )
             }
-            DisconnectType::Unknown => {
-                "❓ Отвалились от пула по неизвестной причине".to_string()
-            }
+            DisconnectType::Unknown => "❓ Отвалились от пула по неизвестной причине".to_string(),
         },
 
         EventType::Reconnecting => "🔄 Переподключаемся к пулу...".to_string(),
@@ -493,16 +489,14 @@ mod tests {
             },
         ];
 
-        let emojis = vec!["✅", "🔴", "⏰", "🔵", "❓", "🔄", "📦", "🔑", "🚫", "💬", "❌"];
+        let emojis = vec![
+            "✅", "🔴", "⏰", "🔵", "❓", "🔄", "📦", "🔑", "🚫", "💬", "❌",
+        ];
 
         for event in events {
             let msg = format_event(&event);
             let has_emoji = emojis.iter().any(|e| msg.contains(e));
-            assert!(
-                has_emoji,
-                "Event message should contain an emoji: {}",
-                msg
-            );
+            assert!(has_emoji, "Event message should contain an emoji: {}", msg);
         }
     }
 
