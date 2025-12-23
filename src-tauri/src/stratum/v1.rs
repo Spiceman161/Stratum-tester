@@ -169,6 +169,9 @@ impl StratumV1Client {
         let request_str = serde_json::to_string(&request)
             .map_err(|e| format!("Failed to serialize request: {}", e))?;
 
+        // Log the exact request being sent
+        tracing::debug!("Sending Stratum request: {}", request_str);
+
         // Send request
         let mut conn_guard = conn.lock().await;
         conn_guard
@@ -185,13 +188,25 @@ impl StratumV1Client {
 
         // Read response
         let mut response_line = String::new();
-        conn_guard
+        let bytes_read = conn_guard
             .reader
             .read_line(&mut response_line)
             .await
             .map_err(|e| format!("Failed to read response: {}", e))?;
 
         drop(conn_guard); // Release lock
+
+        // Log the raw response received
+        tracing::debug!(
+            "Received {} bytes: {:?}",
+            bytes_read,
+            response_line.trim()
+        );
+
+        // Check if response is empty
+        if response_line.trim().is_empty() {
+            return Err("Server sent empty response".to_string());
+        }
 
         // Parse response
         let response: Value = serde_json::from_str(&response_line)
@@ -259,16 +274,10 @@ impl StratumClient for StratumV1Client {
         })));
 
         // Perform mining.subscribe
+        // Standard format: just user agent, optionally session_id
+        // Some pools don't accept extra parameters (pool_address, port)
         let subscribe_result = self
-            .send_request(
-                "mining.subscribe",
-                json!([
-                    "StratumTest/1.0",
-                    null,
-                    self.config.pool_address,
-                    self.config.port
-                ]),
-            )
+            .send_request("mining.subscribe", json!(["StratumTest/1.0"]))
             .await?;
 
         tracing::debug!("Subscribe result: {:?}", subscribe_result);
@@ -306,15 +315,7 @@ impl StratumClient for StratumV1Client {
         let start = Instant::now();
 
         let _result = self
-            .send_request(
-                "mining.subscribe",
-                json!([
-                    "StratumTest/1.0",
-                    null,
-                    self.config.pool_address,
-                    self.config.port
-                ]),
-            )
+            .send_request("mining.subscribe", json!(["StratumTest/1.0"]))
             .await?;
 
         let elapsed = start.elapsed();
