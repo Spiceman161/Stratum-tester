@@ -3,30 +3,83 @@
  * Dark theme with color-coded quality indicators
  */
 
-/* === CSS Variables (Color Palette from PRD 6.2) === */
+/* === Cyberpunk CSS Variables === */
 :root {
-    /* Background */
-    --bg-primary: #0f172a;
-    --bg-secondary: #1e293b;
-    --bg-card: #334155;
+    /* Неоновые акценты */
+    --neon-cyan: #00ffff;
+    --neon-magenta: #ff00ff;
+    --neon-purple: #9d00ff;
+    --neon-blue: #0080ff;
+    --neon-pink: #ff0080;
+    --neon-green: #00ff00;
 
-    /* Text */
-    --text-primary: #f8fafc;
-    --text-secondary: #94a3b8;
+    /* Фоны */
+    --bg-void: #000000;
+    --bg-dark: #0a0a0f;
+    --bg-darker: #050508;
+    --bg-card: rgba(20, 20, 30, 0.6);
+    --bg-card-solid: #14141e;
+    --bg-input: rgba(10, 10, 20, 0.8);
 
-    /* Accent */
-    --accent-blue: #3b82f6;
-    --accent-purple: #8b5cf6;
+    /* Текст */
+    --text-bright: #ffffff;
+    --text-neon: #00ffff;
+    --text-dim: #8892b0;
+    --text-muted: #495670;
 
-    /* Status/Rating colors (PRD Section 3.2) */
-    --status-excellent: #22c55e;
-    --status-good: #84cc16;
-    --status-acceptable: #eab308;
-    --status-poor: #ef4444;
+    /* Grid паттерны */
+    --grid-color: rgba(0, 255, 255, 0.1);
+    --grid-glow: rgba(0, 255, 255, 0.2);
 
-    /* Chart */
-    --chart-line: #3b82f6;
-    --chart-disconnect: #ef4444;
+    /* Статусы (неоновые) */
+    --status-excellent: #00ff00;
+    --status-good: #80ff00;
+    --status-acceptable: #ffff00;
+    --status-poor: #ff0000;
+
+    /* Glow эффекты - Cyan */
+    --glow-cyan-strong:
+        0 0 5px var(--neon-cyan),
+        0 0 10px var(--neon-cyan),
+        0 0 20px var(--neon-cyan),
+        0 0 40px var(--neon-cyan);
+
+    --glow-cyan-medium:
+        0 0 3px var(--neon-cyan),
+        0 0 7px var(--neon-cyan),
+        0 0 15px var(--neon-cyan);
+
+    --glow-cyan-subtle:
+        0 0 2px var(--neon-cyan),
+        0 0 5px var(--neon-cyan);
+
+    /* Glow эффекты - Magenta */
+    --glow-magenta-strong:
+        0 0 5px var(--neon-magenta),
+        0 0 10px var(--neon-magenta),
+        0 0 20px var(--neon-magenta),
+        0 0 40px var(--neon-magenta);
+
+    --glow-magenta-medium:
+        0 0 3px var(--neon-magenta),
+        0 0 7px var(--neon-magenta),
+        0 0 15px var(--neon-magenta);
+
+    /* Glow эффекты - статусы */
+    --glow-green:
+        0 0 3px var(--status-excellent),
+        0 0 7px var(--status-excellent),
+        0 0 15px var(--status-excellent);
+
+    --glow-red:
+        0 0 3px var(--status-poor),
+        0 0 7px var(--status-poor),
+        0 0 15px var(--status-poor);
+
+    /* Borders */
+    --border-neon: 1px solid var(--neon-cyan);
+    --border-magenta: 1px solid var(--neon-magenta);
+    --border-dim: 1px solid rgba(0, 255, 255, 0.3);
 
     /* Spacing */
     --spacing-xs: 4px;
@@ -36,9 +89,14 @@
     --spacing-xl: 32px;
 
     /* Border radius */
-    --radius-sm: 4px;
-    --radius-md: 8px;
-    --radius-lg: 12px;
+    --radius-sm: 2px;
+    --radius-md: 4px;
+    --radius-lg: 8px;
+
+    /* Typography */
+    --font-display: 'Orbitron', sans-serif;
+    --font-body: 'Rajdhani', sans-serif;
+    --font-mono: 'Courier New', monospace;
 }
 
 /* === Global Styles === */
@@ -49,15 +107,42 @@
 }
 
 body {
-    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-    background-color: var(--bg-primary);
-    color: var(--text-primary);
+    font-family: var(--font-body);
+    background: var(--bg-void);
+    color: var(--text-bright);
     line-height: 1.6;
     overflow-x: hidden;
+    font-weight: 400;
+    letter-spacing: 0.5px;
+    position: relative;
+
+    /* SVG Grid background pattern - оптимизированный для производительности */
+    background-image: url('data:image/svg+xml,<svg width="50" height="50" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="grid" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M 50 0 L 0 0 0 50" fill="none" stroke="rgba(0,255,255,0.03)" stroke-width="1"/></pattern></defs><rect width="100%25" height="100%25" fill="url(%23grid)"/></svg>');
+    background-repeat: repeat;
+}
+
+/* Overlay для дополнительного эффекта глубины */
+body::before {
+    content: '';
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: radial-gradient(
+        ellipse at center,
+        transparent 0%,
+        var(--bg-dark) 50%,
+        var(--bg-void) 100%
+    );
+    pointer-events: none;
+    z-index: 0;
 }
 
 /* === App Layout === */
 .app {
+    position: relative;
+    z-index: 1;
     display: flex;
     flex-direction: column;
     min-height: 100vh;
@@ -88,26 +173,52 @@ body {
     padding: var(--spacing-xl) 0;
 }
 
-.app-header h1 {
-    font-size: 2.5rem;
-    margin-bottom: var(--spacing-sm);
-    background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
+/* Cyberpunk Title */
+.cyber-title {
+    font-family: var(--font-display);
+    font-size: 3rem;
+    font-weight: 900;
+    text-align: center;
+    color: var(--neon-cyan);
+    text-shadow: var(--glow-cyan-strong);
+    margin-bottom: var(--spacing-md);
+    letter-spacing: 4px;
+    text-transform: uppercase;
 }
 
-.subtitle {
-    color: var(--text-secondary);
+.cyber-title i {
+    margin-right: var(--spacing-md);
+    animation: spin-slow 20s linear infinite;
+    filter: drop-shadow(0 0 10px var(--neon-cyan));
+}
+
+@keyframes spin-slow {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+
+/* Cyberpunk Subtitle */
+.cyber-subtitle {
+    font-family: var(--font-body);
     font-size: 1rem;
+    text-align: center;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-bottom: var(--spacing-xl);
 }
 
 /* === Forms === */
 .config-form {
-    background: var(--bg-secondary);
+    background: var(--bg-card);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
     padding: var(--spacing-xl);
     border-radius: var(--radius-lg);
-    box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+    border: 1px solid var(--border-neon);
+    box-shadow:
+        0 0 20px rgba(0, 255, 255, 0.15),
+        inset 0 0 30px rgba(0, 0, 0, 0.5);
 }
 
 .form-group {
@@ -117,45 +228,174 @@ body {
 .form-group label {
     display: block;
     margin-bottom: var(--spacing-sm);
-    color: var(--text-primary);
-    font-weight: 500;
+    color: var(--text-neon);
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 0.875rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.form-group label i {
+    margin-right: var(--spacing-xs);
+    color: var(--neon-cyan);
+    filter: drop-shadow(0 0 3px var(--neon-cyan));
 }
 
 .form-group input,
 .form-group select {
     width: 100%;
     padding: var(--spacing-md);
-    background: var(--bg-card);
-    border: 1px solid transparent;
+    background: var(--bg-input);
+    border: 1px solid var(--border-dim);
     border-radius: var(--radius-md);
-    color: var(--text-primary);
+    color: var(--text-bright);
+    font-family: var(--font-body);
     font-size: 1rem;
-    transition: border-color 0.3s;
+    transition: all 0.3s ease;
 }
 
 .form-group input:focus,
 .form-group select:focus {
     outline: none;
-    border-color: var(--accent-blue);
+    border-color: var(--neon-cyan);
+    box-shadow:
+        0 0 10px rgba(0, 255, 255, 0.3),
+        inset 0 0 5px rgba(0, 255, 255, 0.1);
+    background: var(--bg-input);
+}
+
+.form-group input::placeholder {
+    color: var(--text-muted);
 }
 
 .hint {
     display: block;
     margin-top: var(--spacing-xs);
-    color: var(--text-secondary);
-    font-size: 0.875rem;
+    color: var(--text-dim);
+    font-size: 0.75rem;
+    font-family: var(--font-body);
 }
 
 .error-message {
     margin-top: var(--spacing-md);
     padding: var(--spacing-md);
-    background: rgba(239, 68, 68, 0.1);
+    background: rgba(255, 0, 85, 0.1);
     border: 1px solid var(--status-poor);
     border-radius: var(--radius-md);
     color: var(--status-poor);
+    font-family: var(--font-body);
+    text-shadow: 0 0 5px rgba(255, 0, 85, 0.3);
 }
 
-/* === Buttons === */
+.divider {
+    text-align: center;
+    margin: var(--spacing-xl) 0;
+    color: var(--text-dim);
+    font-size: 0.875rem;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+}
+
+/* === Cyberpunk Buttons === */
+.btn-cyber {
+    padding: var(--spacing-md) var(--spacing-xl);
+    border: 2px solid var(--neon-cyan);
+    border-radius: 50px;
+    background: transparent;
+    color: var(--neon-cyan);
+    font-family: var(--font-display);
+    font-size: 1rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.3s ease;
+    box-shadow:
+        0 0 10px rgba(0, 255, 255, 0.3),
+        inset 0 0 10px rgba(0, 255, 255, 0.1);
+}
+
+.btn-cyber::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 0;
+    height: 0;
+    background: rgba(0, 255, 255, 0.2);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    transition: width 0.6s, height 0.6s;
+}
+
+.btn-cyber:hover {
+    background: rgba(0, 255, 255, 0.1);
+    box-shadow:
+        0 0 20px rgba(0, 255, 255, 0.6),
+        inset 0 0 15px rgba(0, 255, 255, 0.2);
+    transform: translateY(-2px);
+}
+
+.btn-cyber:hover::before {
+    width: 300px;
+    height: 300px;
+}
+
+.btn-cyber:active {
+    transform: translateY(0);
+}
+
+.btn-cyber i {
+    margin-right: var(--spacing-xs);
+    filter: drop-shadow(0 0 5px var(--neon-cyan));
+}
+
+/* Primary variant - главная кнопка с пульсацией */
+.btn-cyber-primary {
+    border-color: var(--neon-cyan);
+    color: var(--neon-cyan);
+    animation: pulse-glow 2s ease-in-out infinite;
+}
+
+@keyframes pulse-glow {
+    0%, 100% {
+        box-shadow:
+            0 0 10px rgba(0, 255, 255, 0.4),
+            inset 0 0 10px rgba(0, 255, 255, 0.1);
+    }
+    50% {
+        box-shadow:
+            0 0 25px rgba(0, 255, 255, 0.8),
+            inset 0 0 15px rgba(0, 255, 255, 0.2);
+    }
+}
+
+/* Secondary variant - второстепенные кнопки */
+.btn-cyber-secondary {
+    border-color: var(--border-neon);
+    color: var(--text-neon);
+    box-shadow:
+        0 0 5px rgba(0, 255, 255, 0.2),
+        inset 0 0 5px rgba(0, 255, 255, 0.05);
+}
+
+.btn-cyber-secondary:hover {
+    border-color: var(--neon-cyan);
+    color: var(--neon-cyan);
+}
+
+/* Large variant - крупная кнопка */
+.btn-cyber-large {
+    width: 100%;
+    padding: var(--spacing-lg) var(--spacing-xl);
+    font-size: 1.25rem;
+    will-change: transform, box-shadow;
+}
+
+/* Old button classes (deprecated, keep for compatibility) */
 .btn {
     padding: var(--spacing-md) var(--spacing-xl);
     border: none;
@@ -167,23 +407,25 @@ body {
 }
 
 .btn-primary {
-    background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+    background: linear-gradient(135deg, var(--neon-cyan), var(--neon-purple));
     color: white;
+    border: 1px solid var(--neon-cyan);
 }
 
 .btn-primary:hover {
     transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(59, 130, 246, 0.4);
+    box-shadow: 0 4px 12px rgba(0, 255, 255, 0.4);
 }
 
 .btn-secondary {
     background: var(--bg-card);
-    color: var(--text-primary);
-    border: 1px solid var(--text-secondary);
+    color: var(--text-bright);
+    border: 1px solid var(--border-dim);
 }
 
 .btn-secondary:hover {
-    background: var(--bg-secondary);
+    background: var(--bg-card-solid);
+    border-color: var(--neon-cyan);
 }
 
 .btn-large {
@@ -465,33 +707,52 @@ body {
 
 /* === Banner (PRD Section 6.5) === */
 .app-banner {
-    background: linear-gradient(135deg, rgba(59, 130, 246, 0.1), rgba(139, 92, 246, 0.1));
-    border-top: 1px solid var(--bg-card);
+    background: linear-gradient(135deg, rgba(0, 255, 255, 0.1), rgba(255, 0, 255, 0.1));
+    border-top: 1px solid var(--neon-cyan);
     padding: var(--spacing-md) var(--spacing-lg);
     display: flex;
     align-items: center;
     justify-content: center;
     gap: var(--spacing-md);
     font-size: 0.875rem;
+    box-shadow: 0 -5px 20px rgba(0, 255, 255, 0.2);
+    font-family: var(--font-body);
+}
+
+/* Модификатор для рекламного баннера (для будущей монетизации) */
+.app-banner.ad-banner {
+    background: linear-gradient(135deg, rgba(255, 215, 0, 0.1), rgba(255, 140, 0, 0.1));
+    border-top: 1px solid rgba(255, 215, 0, 0.5);
+    padding: var(--spacing-lg);
+    flex-direction: column;
+    text-align: center;
+}
+
+.app-banner.ad-banner .banner-text {
+    font-size: 1rem;
+    font-weight: 600;
 }
 
 .banner-icon {
     font-size: 1.25rem;
+    filter: drop-shadow(0 0 5px var(--neon-cyan));
 }
 
 .banner-text {
-    color: var(--text-secondary);
+    color: var(--text-dim);
 }
 
 .banner-link {
-    color: var(--accent-blue);
+    color: var(--neon-cyan);
     text-decoration: none;
-    font-weight: 500;
-    transition: color 0.3s;
+    font-weight: 600;
+    transition: all 0.3s;
+    text-shadow: 0 0 5px rgba(0, 255, 255, 0.3);
 }
 
 .banner-link:hover {
-    color: var(--accent-purple);
+    color: var(--neon-magenta);
+    text-shadow: 0 0 10px rgba(255, 0, 255, 0.5);
 }
 
 /* === Responsive Design === */
