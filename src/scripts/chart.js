@@ -31,20 +31,20 @@ export class LatencyChart {
                 labels: [], // timestamps
                 datasets: [
                     {
-                        label: 'ICMP Ping',
+                        label: 'ICMP Пинг',
                         data: [],
-                        borderColor: 'rgb(34, 197, 94)', // --status-excellent green
-                        backgroundColor: 'rgba(34, 197, 94, 0.1)',
+                        borderColor: '#00ff88', // Neon green
+                        backgroundColor: 'rgba(0, 255, 136, 0.1)',
                         borderWidth: 2,
                         tension: 0.3,
                         pointRadius: 0, // no points for performance
                         pointHitRadius: 10, // but allow hover detection
                     },
                     {
-                        label: 'Stratum Latency',
+                        label: 'Stratum Задержка',
                         data: [],
-                        borderColor: 'rgb(59, 130, 246)', // --accent-blue
-                        backgroundColor: 'rgba(59, 130, 246, 0.1)',
+                        borderColor: '#00ffff', // Neon cyan
+                        backgroundColor: 'rgba(0, 255, 255, 0.1)',
                         borderWidth: 2,
                         tension: 0.3,
                         pointRadius: 0,
@@ -64,31 +64,110 @@ export class LatencyChart {
                         display: true,
                         position: 'top',
                         labels: {
-                            color: '#f8fafc', // --text-primary
+                            color: '#e0f7ff', // Cyan-white
                             usePointStyle: true,
                             padding: 15,
+                            font: {
+                                family: 'Rajdhani, sans-serif',
+                                size: 13,
+                                weight: '600'
+                            }
                         }
                     },
                     tooltip: {
                         enabled: true,
-                        backgroundColor: 'rgba(15, 23, 42, 0.9)', // --bg-primary with opacity
-                        titleColor: '#f8fafc',
-                        bodyColor: '#f8fafc',
-                        borderColor: '#334155',
+                        backgroundColor: 'rgba(10, 14, 26, 0.95)', // Dark with blur effect
+                        titleColor: '#00ffff',
+                        bodyColor: '#e0f7ff',
+                        borderColor: '#00ffff',
                         borderWidth: 1,
                         padding: 12,
                         displayColors: true,
+                        titleFont: {
+                            family: 'Orbitron, sans-serif',
+                            size: 12,
+                            weight: 'bold'
+                        },
+                        bodyFont: {
+                            family: 'Rajdhani, sans-serif',
+                            size: 13
+                        },
                         callbacks: {
                             label: (context) => {
                                 const label = context.dataset.label || '';
                                 const value = context.parsed.y;
                                 if (value === null) return `${label}: N/A`;
-                                return `${label}: ${value.toFixed(1)} ms`;
+                                return `${label}: ${value.toFixed(1)} мс`;
                             }
                         }
                     },
                     annotation: {
-                        annotations: {}  // Will be populated by markDisconnection()
+                        annotations: {
+                            // Threshold lines для границ качества (PRD Section 3.2)
+                            threshold50: {
+                                type: 'line',
+                                yMin: 50,
+                                yMax: 50,
+                                borderColor: 'rgba(0, 255, 136, 0.4)', // Green - Excellent/Good граница
+                                borderWidth: 1,
+                                borderDash: [5, 5],
+                                label: {
+                                    display: true,
+                                    content: 'Excellent (< 50ms)',
+                                    position: 'end',
+                                    backgroundColor: 'rgba(0, 255, 136, 0.8)',
+                                    color: '#0a0e1a',
+                                    font: {
+                                        size: 10,
+                                        weight: 'bold',
+                                        family: 'Rajdhani, sans-serif'
+                                    },
+                                    padding: 4,
+                                }
+                            },
+                            threshold100: {
+                                type: 'line',
+                                yMin: 100,
+                                yMax: 100,
+                                borderColor: 'rgba(255, 255, 0, 0.4)', // Yellow - Good/Acceptable граница
+                                borderWidth: 1,
+                                borderDash: [5, 5],
+                                label: {
+                                    display: true,
+                                    content: 'Good (50-100ms)',
+                                    position: 'end',
+                                    backgroundColor: 'rgba(255, 255, 0, 0.8)',
+                                    color: '#0a0e1a',
+                                    font: {
+                                        size: 10,
+                                        weight: 'bold',
+                                        family: 'Rajdhani, sans-serif'
+                                    },
+                                    padding: 4,
+                                }
+                            },
+                            threshold200: {
+                                type: 'line',
+                                yMin: 200,
+                                yMax: 200,
+                                borderColor: 'rgba(255, 0, 85, 0.4)', // Red - Acceptable/Poor граница
+                                borderWidth: 1,
+                                borderDash: [5, 5],
+                                label: {
+                                    display: true,
+                                    content: 'Acceptable (100-200ms)',
+                                    position: 'end',
+                                    backgroundColor: 'rgba(255, 0, 85, 0.8)',
+                                    color: '#ffffff',
+                                    font: {
+                                        size: 10,
+                                        weight: 'bold',
+                                        family: 'Rajdhani, sans-serif'
+                                    },
+                                    padding: 4,
+                                }
+                            }
+                        }  // Disconnect markers будут добавлены markDisconnection()
                     }
                 },
                 scales: {
@@ -97,13 +176,22 @@ export class LatencyChart {
                         display: true,
                         title: {
                             display: true,
-                            text: 'Time Elapsed',
-                            color: '#94a3b8', // --text-secondary
+                            text: 'Время',
+                            color: '#8fb3d1',
+                            font: {
+                                family: 'Rajdhani, sans-serif',
+                                size: 12,
+                                weight: '600'
+                            }
                         },
                         ticks: {
-                            color: '#94a3b8',
+                            color: '#8fb3d1',
                             maxRotation: 0,
                             autoSkipPadding: 20,
+                            font: {
+                                family: 'Rajdhani, sans-serif',
+                                size: 11
+                            },
                             callback: function(value, index) {
                                 // Show time labels every 30 seconds
                                 if (index % 30 === 0 || index === 0) {
@@ -113,7 +201,7 @@ export class LatencyChart {
                             }
                         },
                         grid: {
-                            color: 'rgba(148, 163, 184, 0.1)',
+                            color: 'rgba(0, 255, 255, 0.1)',
                         }
                     },
                     y: {
@@ -121,14 +209,23 @@ export class LatencyChart {
                         display: true,
                         title: {
                             display: true,
-                            text: 'Latency (ms)',
-                            color: '#94a3b8',
+                            text: 'Задержка (мс)',
+                            color: '#8fb3d1',
+                            font: {
+                                family: 'Rajdhani, sans-serif',
+                                size: 12,
+                                weight: '600'
+                            }
                         },
                         ticks: {
-                            color: '#94a3b8',
+                            color: '#8fb3d1',
+                            font: {
+                                family: 'Rajdhani, sans-serif',
+                                size: 11
+                            }
                         },
                         grid: {
-                            color: 'rgba(148, 163, 184, 0.1)',
+                            color: 'rgba(0, 255, 255, 0.1)',
                         },
                         beginAtZero: true,
                         // Add threshold lines for rating boundaries (PRD Section 3.2)
@@ -192,16 +289,16 @@ export class LatencyChart {
 
         // Color based on disconnect type (PRD Section 3.6)
         const colors = {
-            network: 'rgba(239, 68, 68, 0.7)',    // Red - affects rating
-            idle: 'rgba(234, 179, 8, 0.7)',       // Yellow - expected behavior
-            requested: 'rgba(59, 130, 246, 0.7)', // Blue - planned reconnect
+            network: 'rgba(255, 0, 85, 0.8)',     // Neon red - affects rating
+            idle: 'rgba(255, 170, 0, 0.8)',       // Neon yellow - expected behavior
+            requested: 'rgba(0, 128, 255, 0.8)',  // Neon blue - planned reconnect
         };
 
         // Emoji labels for disconnect types
         const labels = {
-            network: '🔴 Network Error',
-            idle: '🟡 Pool Idle',
-            requested: '🔵 Pool Request',
+            network: '🔴 Ошибка сети',
+            idle: '🟡 Пул неактивен',
+            requested: '🔵 Запрос пула',
         };
 
         const annotationId = `disconnect_${elapsedSecs}`;
@@ -255,8 +352,13 @@ export class LatencyChart {
         this.chart.data.datasets[1].data = [];
         this.disconnectAnnotations = [];
 
-        // Clear all annotation markers
-        this.chart.options.plugins.annotation.annotations = {};
+        // Clear only disconnect markers, preserve threshold lines
+        const annotations = this.chart.options.plugins.annotation.annotations;
+        Object.keys(annotations).forEach(key => {
+            if (key.startsWith('disconnect_')) {
+                delete annotations[key];
+            }
+        });
 
         this.chart.update('none');
     }

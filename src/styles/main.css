@@ -3,6 +3,32 @@
  * Dark theme with color-coded quality indicators
  */
 
+/* === Font Display Optimization === */
+/* Override Font Awesome @font-face to add font-display: swap for better performance */
+@font-face {
+    font-family: "Font Awesome 6 Free";
+    font-style: normal;
+    font-weight: 900;
+    font-display: swap;
+    src: url("../fonts/fontawesome/webfonts/fa-solid-900.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "Font Awesome 6 Free";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("../fonts/fontawesome/webfonts/fa-regular-400.woff2") format("woff2");
+}
+
+@font-face {
+    font-family: "Font Awesome 6 Brands";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("../fonts/fontawesome/webfonts/fa-brands-400.woff2") format("woff2");
+}
+
 /* === Cyberpunk CSS Variables === */
 :root {
     /* Неоновые акценты */
@@ -116,9 +142,11 @@ body {
     letter-spacing: 0.5px;
     position: relative;
 
-    /* SVG Grid background pattern - оптимизированный для производительности */
-    background-image: url('data:image/svg+xml,<svg width="50" height="50" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="grid" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M 50 0 L 0 0 0 50" fill="none" stroke="rgba(0,255,255,0.03)" stroke-width="1"/></pattern></defs><rect width="100%25" height="100%25" fill="url(%23grid)"/></svg>');
-    background-repeat: repeat;
+    /* CSS Grid background pattern - CSP-safe, оптимизированный для производительности */
+    background-image:
+        linear-gradient(rgba(0, 255, 255, 0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 255, 255, 0.03) 1px, transparent 1px);
+    background-size: 50px 50px;
 }
 
 /* Overlay для дополнительного эффекта глубины */
@@ -180,7 +208,7 @@ body::before {
     font-weight: 900;
     text-align: center;
     color: var(--neon-cyan);
-    text-shadow: var(--glow-cyan-strong);
+    text-shadow: var(--glow-cyan-subtle);
     margin-bottom: var(--spacing-md);
     letter-spacing: 4px;
     text-transform: uppercase;
@@ -188,8 +216,8 @@ body::before {
 
 .cyber-title i {
     margin-right: var(--spacing-md);
-    animation: spin-slow 20s linear infinite;
-    filter: drop-shadow(0 0 10px var(--neon-cyan));
+    animation: spin-slow 20s linear infinite; /* 20s = медленное вращение для декоративного эффекта */
+    filter: drop-shadow(0 0 5px var(--neon-cyan)); /* 5px = умеренное свечение для читаемости */
 }
 
 @keyframes spin-slow {
@@ -357,18 +385,18 @@ body::before {
 .btn-cyber-primary {
     border-color: var(--neon-cyan);
     color: var(--neon-cyan);
-    animation: pulse-glow 2s ease-in-out infinite;
+    animation: pulse-glow 2s ease-in-out infinite; /* 2s = комфортная частота пульсации для привлечения внимания */
 }
 
 @keyframes pulse-glow {
     0%, 100% {
         box-shadow:
-            0 0 10px rgba(0, 255, 255, 0.4),
+            0 0 10px rgba(0, 255, 255, 0.4), /* 10px = базовое свечение в спокойном состоянии */
             inset 0 0 10px rgba(0, 255, 255, 0.1);
     }
     50% {
         box-shadow:
-            0 0 25px rgba(0, 255, 255, 0.8),
+            0 0 25px rgba(0, 255, 255, 0.8), /* 25px = пик свечения, создает эффект дыхания */
             inset 0 0 15px rgba(0, 255, 255, 0.2);
     }
 }
@@ -442,24 +470,52 @@ body::before {
 }
 
 /* === Dashboard === */
+/* === Dashboard Header === */
 .dashboard-header {
-    background: var(--bg-secondary);
+    background: var(--bg-card);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
     padding: var(--spacing-lg);
     border-radius: var(--radius-lg);
+    border: 1px solid var(--border-neon);
     margin-bottom: var(--spacing-lg);
+    box-shadow:
+        0 0 20px rgba(0, 255, 255, 0.15),
+        inset 0 0 30px rgba(0, 0, 0, 0.5);
 }
 
 .pool-info h2 {
+    font-family: var(--font-display);
     font-size: 1.25rem;
+    font-weight: 700;
     margin-bottom: var(--spacing-sm);
-    color: var(--accent-blue);
+    color: var(--neon-cyan);
+    text-shadow: 0 0 10px rgba(0, 255, 255, 0.5);
+    letter-spacing: 1px;
+}
+
+.pool-info h2 i {
+    margin-right: var(--spacing-xs);
+    filter: drop-shadow(0 0 5px var(--neon-cyan));
 }
 
 .status-row {
     display: flex;
     gap: var(--spacing-lg);
-    color: var(--text-secondary);
+    color: var(--text-dim);
     font-size: 0.875rem;
+    font-family: var(--font-body);
+}
+
+.status-row span {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-xs);
+}
+
+.status-row i {
+    color: var(--neon-cyan);
+    filter: drop-shadow(0 0 3px rgba(0, 255, 255, 0.5));
 }
 
 .timer-section {
@@ -469,52 +525,103 @@ body::before {
     align-items: center;
 }
 
+/* Status Indicator с пульсацией */
 .status-indicator {
     display: flex;
     align-items: center;
     gap: var(--spacing-sm);
+    font-family: var(--font-display);
+    font-size: 0.875rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
 }
 
 .status-dot {
-    width: 12px;
-    height: 12px;
+    width: 16px; /* 16px = оптимальный размер для видимости индикатора */
+    height: 16px;
     border-radius: 50%;
     background: var(--status-good);
-    animation: pulse 2s infinite;
+    position: relative;
+    animation: status-pulse 2s ease-in-out infinite; /* 2s = синхронизация с ring-pulse */
+}
+
+/* Ring пульсация для status dot */
+.status-dot::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 100%;
+    height: 100%;
+    border-radius: 50%;
+    border: 2px solid currentColor; /* 2px = достаточная толщина для видимости расширяющегося кольца */
+    transform: translate(-50%, -50%);
+    animation: ring-pulse 2s ease-in-out infinite; /* 2s = синхронизация с основной пульсацией точки */
+    opacity: 0;
+}
+
+@keyframes status-pulse {
+    0%, 100% {
+        transform: scale(1);
+        box-shadow: 0 0 10px currentColor; /* 10px = базовое свечение точки */
+    }
+    50% {
+        transform: scale(1.1); /* 1.1 = незначительное увеличение, не отвлекает от контента */
+        box-shadow: 0 0 20px currentColor; /* 20px = удвоенное свечение для пульсации */
+    }
+}
+
+@keyframes ring-pulse {
+    0% {
+        transform: translate(-50%, -50%) scale(1);
+        opacity: 0.8; /* 0.8 = начальная видимость кольца */
+    }
+    100% {
+        transform: translate(-50%, -50%) scale(2.5); /* 2.5 = расширение кольца в 2.5 раза (радарный эффект) */
+        opacity: 0; /* 0 = плавное исчезновение кольца на краях */
+    }
 }
 
 .status-dot.connecting {
     background: var(--status-acceptable);
+    color: var(--status-acceptable);
 }
 
 .status-dot.connected {
     background: var(--status-excellent);
+    color: var(--status-excellent);
 }
 
 .status-dot.disconnected {
     background: var(--status-poor);
+    color: var(--status-poor);
 }
 
 /* PRD Section 3.6 - Auto-reconnect status (Iteration 5) */
 .status-dot.reconnecting {
     background: var(--status-good);
-    animation: pulse-reconnect 1s infinite;
+    color: var(--status-good);
+    animation: status-pulse 1s ease-in-out infinite; /* 1s = ускоренная пульсация для индикации процесса переподключения */
 }
 
-@keyframes pulse {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.5; }
-}
-
-@keyframes pulse-reconnect {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.5; }
+#status-text {
+    color: var(--text-neon);
+    text-shadow: 0 0 5px rgba(0, 255, 255, 0.3);
 }
 
 .timer {
-    font-family: 'Courier New', monospace;
+    font-family: var(--font-display);
     font-size: 1.125rem;
-    color: var(--text-primary);
+    font-weight: 600;
+    color: var(--neon-cyan);
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-xs);
+    text-shadow: 0 0 5px rgba(0, 255, 255, 0.3);
+}
+
+.timer i {
+    filter: drop-shadow(0 0 5px var(--neon-cyan));
 }
 
 /* === Metrics Cards === */
@@ -526,30 +633,92 @@ body::before {
 }
 
 .metric-card {
-    background: var(--bg-secondary);
+    background: var(--bg-card);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
     padding: var(--spacing-lg);
     border-radius: var(--radius-lg);
+    border: 1px solid var(--border-dim);
     text-align: center;
+    position: relative;
+    overflow: hidden;
+    transition: all 0.3s ease;
+    contain: layout style paint;
+    box-shadow:
+        0 0 10px rgba(0, 255, 255, 0.1),
+        inset 0 0 20px rgba(0, 0, 0, 0.5);
+}
+
+/* Scan-line анимация для metric cards */
+.metric-card::before {
+    content: '';
+    position: absolute;
+    top: -100%;
+    left: 0;
+    width: 100%;
+    height: 2px; /* 2px = тонкая линия сканирования для киберпанк-эффекта */
+    background: linear-gradient(90deg,
+        transparent,
+        var(--neon-cyan),
+        transparent
+    );
+    animation: scan-line 3s ease-in-out infinite; /* 3s = медленная развертка сверху вниз */
+    opacity: 0.5; /* 0.5 = полупрозрачность, чтобы не отвлекать от данных */
+}
+
+@keyframes scan-line {
+    0% {
+        top: -100%; /* Начало: полностью над карточкой */
+    }
+    100% {
+        top: 200%; /* Конец: полностью под карточкой (избыток для плавности) */
+    }
+}
+
+.metric-card:hover {
+    border-color: var(--neon-cyan);
+    box-shadow:
+        0 0 25px rgba(0, 255, 255, 0.3),
+        inset 0 0 25px rgba(0, 0, 0, 0.6);
+    transform: translateY(-2px);
+}
+
+.metric-icon {
+    font-size: 2.5rem;
+    margin-bottom: var(--spacing-sm);
+    color: var(--neon-cyan);
+    filter: drop-shadow(0 0 10px var(--neon-cyan));
 }
 
 .metric-label {
-    color: var(--text-secondary);
+    color: var(--text-dim);
     font-size: 0.875rem;
+    font-family: var(--font-display);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
     margin-bottom: var(--spacing-sm);
 }
 
 .metric-value {
-    font-size: 2rem;
-    font-weight: bold;
+    font-size: 2.5rem;
+    font-weight: 900;
+    font-family: var(--font-display);
+    color: var(--neon-cyan);
     margin-bottom: var(--spacing-sm);
+    text-shadow: 0 0 15px rgba(0, 255, 255, 0.5);
 }
 
 .metric-rating {
-    font-size: 0.875rem;
-    font-weight: 500;
+    font-size: 0.75rem;
+    font-weight: 700;
+    font-family: var(--font-display);
+    text-transform: uppercase;
+    letter-spacing: 1px;
     padding: var(--spacing-xs) var(--spacing-md);
     border-radius: var(--radius-sm);
     display: inline-block;
+    border: 1px solid currentColor;
 }
 
 /* Rating color classes (PRD Section 3.2) */
@@ -577,32 +746,95 @@ body::before {
 .stats-row {
     display: flex;
     justify-content: space-around;
-    background: var(--bg-secondary);
+    background: var(--bg-card);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
     padding: var(--spacing-md);
     border-radius: var(--radius-md);
+    border: 1px solid var(--border-dim);
     margin-bottom: var(--spacing-lg);
-    color: var(--text-secondary);
+    color: var(--text-dim);
+    font-family: var(--font-body);
+    font-size: 0.875rem;
+    box-shadow:
+        0 0 10px rgba(0, 255, 255, 0.1),
+        inset 0 0 20px rgba(0, 0, 0, 0.5);
+}
+
+.stats-row span {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-xs);
+}
+
+.stats-row i {
+    color: var(--neon-cyan);
+    filter: drop-shadow(0 0 3px rgba(0, 255, 255, 0.5));
 }
 
 .stats-row strong {
-    color: var(--text-primary);
+    color: var(--neon-cyan);
+    font-family: var(--font-display);
+    font-weight: 700;
+    margin-left: var(--spacing-xs);
 }
 
 /* === Chart === */
 .chart-container {
-    background: var(--bg-secondary);
+    background: var(--bg-card);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
     padding: var(--spacing-lg);
     border-radius: var(--radius-lg);
+    border: 1px solid var(--border-neon);
     margin-bottom: var(--spacing-lg);
     min-height: 300px;
+    position: relative;
+    overflow: hidden;
+    box-shadow:
+        0 0 20px rgba(0, 255, 255, 0.15),
+        inset 0 0 30px rgba(0, 0, 0, 0.5);
+}
+
+/* Shimmer эффект для chart container */
+.chart-container::before {
+    content: '';
+    position: absolute;
+    top: -50%;
+    left: -50%;
+    width: 200%; /* 200% = двойная ширина для диагонального движения */
+    height: 200%; /* 200% = двойная высота для диагонального движения */
+    background: linear-gradient(
+        45deg, /* 45deg = диагональное направление свечения */
+        transparent 30%,
+        rgba(0, 255, 255, 0.05) 50%, /* 0.05 = очень тонкое свечение, не мешает графику */
+        transparent 70%
+    );
+    animation: shimmer 8s linear infinite; /* 8s = медленная плавная волна через контейнер */
+    pointer-events: none;
+}
+
+@keyframes shimmer {
+    0% {
+        transform: translateX(-100%) translateY(-100%); /* Начало: левый верхний угол за пределами контейнера */
+    }
+    100% {
+        transform: translateX(100%) translateY(100%); /* Конец: правый нижний угол за пределами контейнера */
+    }
 }
 
 /* === Log Panel (Phase 2 - Logging System) === */
 .log-panel-container {
-    background: var(--bg-secondary);
+    background: var(--bg-card);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
     border-radius: var(--radius-lg);
+    border: 1px solid var(--border-dim);
     margin-bottom: var(--spacing-lg);
     overflow: hidden;
+    box-shadow:
+        0 0 15px rgba(0, 255, 255, 0.1),
+        inset 0 0 25px rgba(0, 0, 0, 0.5);
 }
 
 .log-panel-header {
@@ -610,13 +842,19 @@ body::before {
     justify-content: space-between;
     align-items: center;
     padding: var(--spacing-md) var(--spacing-lg);
-    border-bottom: 1px solid var(--bg-card);
+    border-bottom: 1px solid var(--border-dim);
+    background: rgba(0, 0, 0, 0.3);
 }
 
 .log-panel-header h3 {
     margin: 0;
     font-size: 1rem;
-    color: var(--text-secondary);
+    font-family: var(--font-display);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--neon-cyan);
+    text-shadow: 0 0 10px rgba(0, 255, 255, 0.5);
 }
 
 .btn-sm {
@@ -625,37 +863,42 @@ body::before {
 }
 
 .log-panel {
-    background: var(--bg-card);
+    background: var(--bg-darker);
     height: 200px;
     overflow-y: auto;
     padding: var(--spacing-md);
-    font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+    font-family: var(--font-mono);
     font-size: 0.875rem;
+    contain: strict;
 }
 
-/* Custom scrollbar for log panel */
+/* Cyan Scrollbar для log panel */
 .log-panel::-webkit-scrollbar {
-    width: 8px;
+    width: 10px;
 }
 
 .log-panel::-webkit-scrollbar-track {
-    background: var(--bg-secondary);
+    background: rgba(0, 0, 0, 0.5);
+    border-radius: 5px;
 }
 
 .log-panel::-webkit-scrollbar-thumb {
-    background: var(--text-muted);
-    border-radius: 4px;
+    background: var(--border-dim);
+    border-radius: 5px;
+    border: 2px solid rgba(0, 0, 0, 0.5);
+    transition: all 0.3s ease;
 }
 
 .log-panel::-webkit-scrollbar-thumb:hover {
-    background: var(--text-secondary);
+    background: var(--neon-cyan);
+    box-shadow: 0 0 10px rgba(0, 255, 255, 0.5);
 }
 
 .log-entry {
     display: flex;
     gap: 12px;
     padding: 6px 0;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+    border-bottom: 1px solid rgba(0, 255, 255, 0.05);
 }
 
 .log-entry:last-child {
@@ -670,39 +913,116 @@ body::before {
 
 .log-level {
     font-weight: bold;
-    min-width: 50px;
+    font-family: var(--font-display);
+    min-width: 60px;
     flex-shrink: 0;
     text-transform: uppercase;
+    letter-spacing: 1px;
 }
 
 .log-message {
-    color: var(--text-secondary);
+    color: var(--text-dim);
     flex: 1;
     word-wrap: break-word;
 }
 
-/* Level-specific colors */
+/* Неоновые уровни логов (ИНФО/ПРЕДУПР/ОШИБКА) */
 .log-info .log-level {
-    color: #4ade80; /* Green */
+    color: var(--status-excellent);
+    text-shadow: 0 0 5px rgba(0, 255, 136, 0.5);
 }
 
 .log-warn .log-level {
-    color: #facc15; /* Yellow */
+    color: var(--status-acceptable);
+    text-shadow: 0 0 5px rgba(255, 170, 0, 0.5);
 }
 
 .log-error .log-level {
-    color: #f87171; /* Red */
+    color: var(--status-poor);
+    text-shadow: 0 0 5px rgba(255, 0, 85, 0.5);
 }
 
 /* === Report === */
 .report-container {
-    background: var(--bg-secondary);
+    background: var(--bg-card);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
     padding: var(--spacing-xl);
     border-radius: var(--radius-lg);
+    border: 1px solid var(--border-neon);
     margin-bottom: var(--spacing-lg);
-    font-family: monospace;
+    font-family: var(--font-body);
     white-space: pre-wrap;
     overflow-x: auto;
+    box-shadow:
+        0 0 20px rgba(0, 255, 255, 0.15),
+        inset 0 0 30px rgba(0, 0, 0, 0.5);
+    max-height: 70vh;
+    overflow-y: auto;
+}
+
+/* Custom scrollbar для report */
+.report-container::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+}
+
+.report-container::-webkit-scrollbar-track {
+    background: rgba(0, 0, 0, 0.5);
+    border-radius: 5px;
+}
+
+.report-container::-webkit-scrollbar-thumb {
+    background: var(--border-dim);
+    border-radius: 5px;
+    border: 2px solid rgba(0, 0, 0, 0.5);
+    transition: all 0.3s ease;
+}
+
+.report-container::-webkit-scrollbar-thumb:hover {
+    background: var(--neon-cyan);
+    box-shadow: 0 0 10px rgba(0, 255, 255, 0.5);
+}
+
+/* Стили для содержимого отчета */
+.report-container h2 {
+    font-family: var(--font-display);
+    color: var(--neon-cyan);
+    text-shadow: 0 0 10px rgba(0, 255, 255, 0.5);
+    margin-bottom: var(--spacing-md);
+    letter-spacing: 2px;
+}
+
+.report-container h3 {
+    font-family: var(--font-display);
+    color: var(--text-primary);
+    margin-top: var(--spacing-lg);
+    margin-bottom: var(--spacing-sm);
+}
+
+.report-container strong {
+    color: var(--neon-cyan);
+    font-weight: 700;
+}
+
+.report-container .excellent {
+    color: var(--status-excellent);
+    text-shadow: 0 0 5px rgba(0, 255, 136, 0.5);
+}
+
+.report-container .good {
+    color: var(--status-good);
+    text-shadow: 0 0 5px rgba(132, 204, 22, 0.5);
+}
+
+.report-container .acceptable {
+    color: var(--status-acceptable);
+    text-shadow: 0 0 5px rgba(255, 170, 0, 0.5);
+}
+
+.report-container .poor {
+    color: var(--status-poor);
+    text-shadow: 0 0 5px rgba(255, 0, 85, 0.5);
 }
 
 /* === Banner (PRD Section 6.5) === */
@@ -786,5 +1106,37 @@ body::before {
     .app-banner {
         flex-direction: column;
         text-align: center;
+    }
+}
+
+/* === Accessibility: Reduced Motion === */
+/* Отключение анимаций для пользователей с настройкой prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+
+    /* Сохраняем только статичные состояния для важных индикаторов */
+    .status-dot {
+        animation: none;
+        box-shadow: 0 0 10px currentColor; /* Только базовое свечение */
+    }
+
+    .status-dot::before {
+        display: none; /* Убираем ring-pulse полностью */
+    }
+
+    .btn-cyber-primary {
+        animation: none;
+        box-shadow: 0 0 10px rgba(0, 255, 255, 0.4); /* Только базовое свечение */
+    }
+
+    .metric-card::before,
+    .chart-container::before {
+        display: none; /* Убираем декоративные анимации */
     }
 }
