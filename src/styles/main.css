@@ -423,6 +423,12 @@ body::before {
     will-change: transform, box-shadow;
 }
 
+/* Small variant - компактные кнопки */
+.btn-cyber.btn-sm {
+    padding: var(--spacing-sm) var(--spacing-md);
+    font-size: 0.875rem;
+}
+
 /* Old button classes (deprecated, keep for compatibility) */
 .btn {
     padding: var(--spacing-md) var(--spacing-xl);
@@ -1107,6 +1113,30 @@ body::before {
         flex-direction: column;
         text-align: center;
     }
+
+    /* Multi-Pool Screen responsive */
+    .multi-control-buttons {
+        flex-direction: column;
+    }
+
+    .multi-control-buttons .btn-cyber {
+        width: 100%;
+    }
+
+    .form-row {
+        flex-direction: column;
+    }
+
+    .form-group.compact {
+        width: 100%;
+        min-width: unset;
+    }
+
+    .comparison-table th,
+    .comparison-table td {
+        font-size: 0.75rem;
+        padding: var(--spacing-sm);
+    }
 }
 
 /* === Accessibility: Reduced Motion === */
@@ -1139,4 +1169,184 @@ body::before {
     .chart-container::before {
         display: none; /* Убираем декоративные анимации */
     }
+}
+
+/* === Multi-Pool Screen (Cyberpunk Styles) === */
+.multi-pool-header {
+    text-align: center;
+    margin-bottom: var(--spacing-xl);
+    padding: var(--spacing-xl);
+    background: var(--bg-card);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border-neon);
+    box-shadow:
+        0 0 20px rgba(0, 255, 255, 0.15),
+        inset 0 0 30px rgba(0, 0, 0, 0.5);
+}
+
+.add-pool-section {
+    background: var(--bg-card);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    padding: var(--spacing-lg);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border-dim);
+    margin-bottom: var(--spacing-lg);
+    box-shadow:
+        0 0 15px rgba(0, 255, 255, 0.1),
+        inset 0 0 25px rgba(0, 0, 0, 0.5);
+}
+
+.form-row {
+    display: flex;
+    gap: var(--spacing-md);
+    align-items: flex-end;
+    flex-wrap: wrap;
+}
+
+.form-group.compact {
+    flex: 1;
+    min-width: 150px;
+}
+
+.form-group.compact label {
+    display: block;
+    margin-bottom: var(--spacing-xs);
+    font-family: var(--font-body);
+    font-size: 0.875rem;
+    color: var(--text-neon);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.form-group.compact label i {
+    margin-right: var(--spacing-xs);
+    filter: drop-shadow(0 0 3px var(--neon-cyan));
+}
+
+.test-limits {
+    margin-top: var(--spacing-md);
+    padding: var(--spacing-md);
+    background: rgba(0, 255, 255, 0.05);
+    border-left: 3px solid var(--neon-cyan);
+    border-radius: var(--radius-md);
+    font-family: var(--font-mono);
+    font-size: 0.875rem;
+    color: var(--text-dim);
+}
+
+.test-limits i {
+    color: var(--neon-cyan);
+    margin-right: var(--spacing-xs);
+    filter: drop-shadow(0 0 3px var(--neon-cyan));
+}
+
+.test-limits strong {
+    color: var(--neon-cyan);
+    text-shadow: 0 0 5px rgba(0, 255, 255, 0.5);
+}
+
+.multi-control-buttons {
+    display: flex;
+    gap: var(--spacing-md);
+    margin-bottom: var(--spacing-lg);
+    flex-wrap: wrap;
+}
+
+.comparison-table-container {
+    background: var(--bg-card);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    padding: var(--spacing-lg);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border-neon);
+    margin-bottom: var(--spacing-lg);
+    overflow-x: auto;
+    box-shadow:
+        0 0 20px rgba(0, 255, 255, 0.15),
+        inset 0 0 30px rgba(0, 0, 0, 0.5);
+}
+
+.comparison-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-family: var(--font-body);
+}
+
+.comparison-table thead {
+    background: var(--bg-darker);
+    position: sticky; /* Note: Может влиять на производительность при >20 строках.
+                         Текущий максимум - 10 пулов, поэтому приемлемо. */
+    top: 0;
+    z-index: 10;
+}
+
+.comparison-table th {
+    padding: var(--spacing-md);
+    text-align: left;
+    font-family: var(--font-display);
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--neon-cyan);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    border-bottom: 2px solid var(--neon-cyan);
+    box-shadow: 0 0 10px rgba(0, 255, 255, 0.3);
+    white-space: nowrap;
+}
+
+.comparison-table th i {
+    margin-right: var(--spacing-xs);
+    filter: drop-shadow(0 0 5px var(--neon-cyan));
+}
+
+.comparison-table td {
+    padding: var(--spacing-md);
+    border-bottom: 1px solid var(--border-dim);
+    color: var(--text-bright);
+    font-size: 0.875rem;
+}
+
+.comparison-table tbody tr {
+    transition: all 0.3s ease;
+}
+
+.comparison-table tbody tr:hover {
+    background: rgba(0, 255, 255, 0.05);
+    box-shadow: inset 0 0 15px rgba(0, 255, 255, 0.1);
+}
+
+.comparison-table .empty-state {
+    text-align: center;
+    color: var(--text-dim);
+    font-style: italic;
+    padding: var(--spacing-xl) !important;
+}
+
+.comparison-table .empty-state i {
+    font-size: 3rem;
+    color: var(--neon-cyan);
+    opacity: 0.3;
+    margin-bottom: var(--spacing-md);
+    filter: drop-shadow(0 0 10px var(--neon-cyan));
+}
+
+/* Scrollbar для таблицы */
+.comparison-table-container::-webkit-scrollbar {
+    height: 10px;
+}
+
+.comparison-table-container::-webkit-scrollbar-thumb {
+    background: var(--border-dim);
+    border-radius: 5px;
+    border: 2px solid rgba(0, 0, 0, 0.5);
+    transition: all 0.3s ease;
+}
+
+.comparison-table-container::-webkit-scrollbar-thumb:hover {
+    background: var(--neon-cyan);
+    box-shadow: 0 0 10px rgba(0, 255, 255, 0.5);
 }

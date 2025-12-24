@@ -273,8 +273,11 @@
         <div id="multi-pool-screen" class="screen">
             <div class="container">
                 <header class="multi-pool-header">
-                    <h1>Multi-Pool Comparison</h1>
-                    <p class="subtitle">Test up to 10 pools simultaneously</p>
+                    <h1 class="cyber-title">
+                        <i class="fa-solid fa-diagram-project"></i>
+                        МУЛЬТИ-ПУЛЫ
+                    </h1>
+                    <p class="cyber-subtitle">Сравните до 10 пулов одновременно</p>
                 </header>
 
                 <!-- Add Pool Form -->
@@ -282,7 +285,10 @@
                     <form id="add-pool-form" class="add-pool-form">
                         <div class="form-row">
                             <div class="form-group compact">
-                                <label for="multi-pool-address">Pool Address</label>
+                                <label for="multi-pool-address">
+                                    <i class="fa-solid fa-server"></i>
+                                    Адрес пула
+                                </label>
                                 <input
                                     type="text"
                                     id="multi-pool-address"
@@ -292,7 +298,10 @@
                             </div>
 
                             <div class="form-group compact">
-                                <label for="multi-port">Port</label>
+                                <label for="multi-port">
+                                    <i class="fa-solid fa-network-wired"></i>
+                                    Порт
+                                </label>
                                 <input
                                     type="number"
                                     id="multi-port"
@@ -304,7 +313,10 @@
                             </div>
 
                             <div class="form-group compact">
-                                <label for="multi-worker">Worker</label>
+                                <label for="multi-worker">
+                                    <i class="fa-solid fa-user-astronaut"></i>
+                                    Воркер
+                                </label>
                                 <input
                                     type="text"
                                     id="multi-worker"
@@ -314,23 +326,29 @@
                             </div>
 
                             <div class="form-group compact">
-                                <label for="multi-protocol">Protocol</label>
+                                <label for="multi-protocol">
+                                    <i class="fa-solid fa-bolt"></i>
+                                    Протокол
+                                </label>
                                 <select id="multi-protocol">
                                     <option value="StratumV1" selected>V1</option>
                                     <option value="StratumV2">V2</option>
                                 </select>
                             </div>
 
-                            <button type="submit" class="btn btn-sm btn-primary" id="add-pool-btn">
-                                + Add Pool
+                            <button type="submit" class="btn-cyber btn-cyber-primary btn-sm" id="add-pool-btn" aria-label="Добавить пул в список для тестирования">
+                                <i class="fa-solid fa-plus"></i>
+                                ДОБАВИТЬ ПУЛ
                             </button>
                         </div>
                     </form>
 
                     <div class="test-limits" id="test-limits">
-                        Tests: <strong id="current-tests">0</strong> / <strong id="max-tests">10</strong>
+                        <i class="fa-solid fa-list-check"></i>
+                        Тесты: <strong id="current-tests">0</strong> / <strong id="max-tests">10</strong>
                         &nbsp;•&nbsp;
-                        Memory: <strong id="memory-used">0</strong>MB / <strong id="memory-limit">512</strong>MB
+                        <i class="fa-solid fa-memory"></i>
+                        Память: <strong id="memory-used">0</strong> МБ / <strong id="memory-limit">512</strong> МБ
                     </div>
 
                     <div class="error-message" id="multi-error" style="display: none;"></div>
@@ -338,17 +356,21 @@
 
                 <!-- Control Buttons -->
                 <div class="multi-control-buttons">
-                    <button class="btn btn-primary" id="multi-start-all-btn">
-                        ▶ Start All Tests
+                    <button class="btn-cyber btn-cyber-primary btn-cyber-large" id="multi-start-all-btn" aria-label="Запустить тестирование всех добавленных пулов">
+                        <i class="fa-solid fa-play"></i>
+                        ЗАПУСТИТЬ ВСЕ
                     </button>
-                    <button class="btn btn-secondary" id="multi-stop-all-btn">
-                        ⏹ Stop All Tests
+                    <button class="btn-cyber btn-cyber-secondary btn-cyber-large" id="multi-stop-all-btn" aria-label="Остановить все текущие тесты">
+                        <i class="fa-solid fa-stop"></i>
+                        ОСТАНОВИТЬ ВСЕ
                     </button>
-                    <button class="btn btn-secondary" id="multi-export-report-btn">
-                        📄 Export Comparative Report
+                    <button class="btn-cyber btn-cyber-secondary btn-cyber-large" id="multi-export-report-btn" aria-label="Экспортировать сравнительный отчет">
+                        <i class="fa-solid fa-file-export"></i>
+                        ЭКСПОРТ ОТЧЁТА
                     </button>
-                    <button class="btn btn-secondary" id="back-to-main-btn">
-                        ← Back to Single Test
+                    <button class="btn-cyber btn-cyber-secondary btn-cyber-large" id="back-to-main-btn" aria-label="Вернуться к режиму одиночного теста">
+                        <i class="fa-solid fa-arrow-left"></i>
+                        НАЗАД К ОДИНОЧНОМУ
                     </button>
                 </div>
 
@@ -357,21 +379,23 @@
                     <table class="comparison-table" id="comparison-table">
                         <thead>
                             <tr>
-                                <th>Pool Address</th>
-                                <th>Status</th>
-                                <th>ICMP Ping (ms)</th>
-                                <th>Stratum Latency (ms)</th>
-                                <th>Server Processing (ms)</th>
-                                <th>Uptime (%)</th>
-                                <th>Errors</th>
-                                <th>Rating</th>
-                                <th>Actions</th>
+                                <th><i class="fa-solid fa-server"></i> Адрес пула</th>
+                                <th><i class="fa-solid fa-signal"></i> Статус</th>
+                                <th><i class="fa-solid fa-satellite-dish"></i> ICMP Пинг (мс)</th>
+                                <th><i class="fa-solid fa-tower-broadcast"></i> Stratum Задержка (мс)</th>
+                                <th><i class="fa-solid fa-microchip"></i> Обработка Сервера (мс)</th>
+                                <th><i class="fa-solid fa-chart-line"></i> Аптайм (%)</th>
+                                <th><i class="fa-solid fa-triangle-exclamation"></i> Ошибки</th>
+                                <th><i class="fa-solid fa-star"></i> Рейтинг</th>
+                                <th><i class="fa-solid fa-gears"></i> Действия</th>
                             </tr>
                         </thead>
                         <tbody id="comparison-table-body">
                             <tr class="empty-state">
                                 <td colspan="9">
-                                    No pools added. Use the form above to add up to 10 pools.
+                                    <i class="fa-solid fa-inbox"></i>
+                                    <br>
+                                    Пулы не добавлены. Используйте форму выше, чтобы добавить до 10 пулов.
                                 </td>
                             </tr>
                         </tbody>
