@@ -48,6 +48,15 @@ Navigation guide for StratumTest documentation. Use this index to find relevant 
   - Thread safety & concurrency model
   - **PRD Sections:** 5.1, UI/UX Design patterns
 
+- [**Cross-Platform Support**](architecture/cross-platform-support.md)
+  - ICMP vs TCP measurement comparison (accuracy, privileges, performance)
+  - Platform-specific behavior (Windows, macOS, Linux)
+  - Automatic fallback mechanism with transparent API
+  - Platform-specific privilege hints in logs
+  - Integration with Runner module (uses pool port for TCP fallback)
+  - User guide for different platforms
+  - **PRD Section:** 3.2 (Dual Latency Monitoring with fallback)
+
 ## Stratum Protocol Implementation (Iterations 3 & 7)
 
 ### Stratum V1 (Iteration 3)
@@ -81,18 +90,18 @@ Navigation guide for StratumTest documentation. Use this index to find relevant 
 ## Metrics & Monitoring (Iteration 3)
 
 ### Dual Latency Measurement
-- [**20 - Metrics Collection**](modules/20-metrics-collection.md) (COMPLETE)
+- [**20 - Metrics Collection**](modules/20-metrics-collection.md) (COMPLETE - Iteration 3 + TCP Fallback)
   - **ICMP Ping:** surge-ping ICMP Echo Request/Reply with hostname resolution
+  - **TCP Fallback:** Automatic TCP connection timing (cross-platform, no privileges needed)
   - **Stratum Latency:** Application-level response time measurement
   - **MetricsCollector:** Orchestration of dual measurements at 1-second intervals
   - **LatencyTracker:** Statistical aggregation (min/avg/max/jitter)
-  - **Graceful Degradation:** Continues without ICMP if firewall-blocked
-  - **TCP Ping Fallback:** Planned for Windows privilege workaround
+  - **Graceful Degradation:** Continues with TCP fallback if ICMP unavailable
   - **Packet Loss Tracking:** Helper function for future extension
   - **PRD Sections:** 3.2, 3.7
-  - **Test Coverage:** 38 unit tests + 26 integration tests
+  - **Test Coverage:** 38 unit tests + 26 integration tests + 25 TCP fallback tests + 16 TCP integration tests = 105 tests
   - **File Structure:**
-    - `src-tauri/src/metrics/icmp.rs` - IcmpPinger with surge-ping
+    - `src-tauri/src/metrics/icmp.rs` - IcmpPinger with ICMP/TCP fallback, new `new_with_port()`, `is_using_tcp_fallback()`, `get_pinger_type()`
     - `src-tauri/src/metrics/collector.rs` - MetricsCollector orchestration
     - `src-tauri/src/metrics/tracker.rs` - LatencyTracker statistics
     - `src-tauri/src/metrics/mod.rs` - Helper functions and re-exports
@@ -215,6 +224,7 @@ Navigation guide for StratumTest documentation. Use this index to find relevant 
 | 6 (Reports) | 30-Report Generation | COMPLETE |
 | 7 (Stratum V2) | 11-Stratum V2 Client | COMPLETE |
 | 8 (Multi-Pool) | 40-Multi-Pool Testing | COMPLETE |
+| Phase 3 (TCP Fallback) | 20-Metrics Collection (updated), Cross-Platform Architecture | COMPLETE |
 
 ---
 
@@ -380,18 +390,20 @@ For bugs or missing documentation:
 
 ---
 
-**Last Updated:** Phase 2 - Logging System
-**Modules Created in This Session:**
-- Module 05: Single-Pool Test Runner (337 run_single_test + 112 classify_disconnect lines, 25 tests) - Iteration 2
-- Module 06: Event Logging & Russian Mining Jargon (195 code lines, 61 unit + 23 integration tests) - Phase 2
+**Last Updated:** Phase 3 - TCP Fallback & Cross-Platform Support
+**Modules Updated in This Session:**
+- Module 20: Metrics Collection (Added TCP fallback documentation, new methods: `new_with_port()`, `is_using_tcp_fallback()`, `get_pinger_type()`) - Phase 3
+- Architecture: Cross-Platform Support (New architecture doc covering ICMP vs TCP, platform-specific behavior, user guides) - Phase 3
 **Modules Previously Created:**
 - Module 40: Multi-Pool Testing (MultiTestManager, SharedIcmpPinger, UiBatcher, MemoryManager) - Iteration 8
 - Module 30: Report Generation (348 HTML + 350 PDF lines, 8 base64 tests) - Iteration 6
 - Module 26: Real-time Dashboard (254 chart + 409 integration lines) - Iteration 4
 - Module 25: Server Assessment (capability detection, processing time calculation) - Iteration 3
 - Module 21: Auto-Reconnect Logic (exponential backoff, disconnection classification, duration tracking) - Iteration 5
-- Module 20: Metrics Collection (ICMP + Stratum dual measurement) - Iteration 3
+- Module 20: Metrics Collection (ICMP + Stratum dual measurement, now with TCP fallback) - Iteration 3
 - Module 11: Stratum V2 Client (binary protocol, Noise framework stub, channel management) - Iteration 7
 - Module 10: Stratum V1 Client (TCP, JSON-RPC, subscribe/authorize) - Iteration 3
+- Module 06: Event Logging & Russian Mining Jargon (195 code lines, 61 unit + 23 integration tests) - Phase 2
+- Module 05: Single-Pool Test Runner (337 run_single_test + 112 classify_disconnect lines, 25 tests) - Iteration 2
 - Module 01: Core Data Models (all structs and enums) - Iteration 1
-**Next Review:** Phase 4 (Advanced Features - TCP Fallback, Selective UI Updates)
+**Next Review:** Phase 4 (Advanced Features - Adaptive Fallback Switching, Measurement Caching)

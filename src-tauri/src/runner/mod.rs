@@ -83,15 +83,16 @@ pub async fn run_single_test(
         // Initialize Stratum client
         let mut client = StratumV1Client::new(config.clone());
 
-        // Initialize ICMP pinger (may fail if firewall blocks ICMP)
-        let pinger = match IcmpPinger::new(config.pool_address.clone()) {
+        // Initialize network pinger (ICMP or TCP fallback)
+        // Uses pool port for TCP fallback if ICMP requires root privileges
+        let pinger = match IcmpPinger::new_with_port(config.pool_address.clone(), config.port) {
             Ok(p) => {
-                tracing::info!("ICMP pinger initialized successfully");
+                tracing::info!("Network pinger initialized (type: {})", p.get_pinger_type());
                 Some(p)
             }
             Err(e) => {
                 tracing::warn!(
-                    "ICMP pinger unavailable: {}. Continuing with Stratum-only measurements.",
+                    "Network pinger unavailable: {}. Continuing with Stratum-only measurements.",
                     e
                 );
                 None

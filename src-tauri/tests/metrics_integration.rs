@@ -3,6 +3,9 @@
 /// Tests full workflows for LatencyMeasurement and LatencyTracker
 /// Based on PRD Sections 3.1 and 3.2
 #[cfg(test)]
+#[allow(clippy::manual_range_contains)]
+#[allow(clippy::nonminimal_bool)]
+#[allow(clippy::assertions_on_constants)]
 mod metrics_integration {
     use stratum_test_lib::metrics::LatencyTracker;
     use stratum_test_lib::models::LatencyMeasurement;

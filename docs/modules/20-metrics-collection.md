@@ -31,64 +31,74 @@ The architecture supports graceful degradation: if ICMP is unavailable (firewall
 ### Struct: `IcmpPinger`
 
 **File:** `src-tauri/src/metrics/icmp.rs`
-**Purpose:** Encapsulate ICMP Echo Request/Reply operations for network latency measurement
+**Purpose:** Encapsulate ICMP Echo Request/Reply operations with automatic TCP fallback for network latency measurement (cross-platform compatible)
 
 **Fields:**
 - `target: String` - IP address or hostname to ping
-- `client: surge_ping::Client` - ICMP socket client (requires elevated privileges on Windows)
-- `sequence: AtomicU16` - Incrementing sequence number for identification
+- `port: u16` - Port for TCP fallback (typically pool port like 3333)
+- `pinger_type: PingerType` - Either `Icmp(Client)` or `Tcp` for fallback
+- `sequence: AtomicU16` - Incrementing sequence number for ICMP identification
+
+**Features:**
+- Automatic fallback from ICMP to TCP connection timing
+- Works on Windows, macOS, and Linux without root when using TCP
+- Platform-specific logging hints for privilege escalation
+- Configurable TCP port for mining pool connections
 
 **Example:**
 ```rust
 use crate::metrics::IcmpPinger;
 
-// Create pinger for pool server
-let mut pinger = IcmpPinger::new("us1.stratum.slushpool.com".to_string())?;
+// Create pinger with automatic ICMP/TCP selection
+// First tries ICMP, falls back to TCP on port 3333 if unavailable
+let pinger = IcmpPinger::new_with_port("us1.stratum.slushpool.com".to_string(), 3333)?;
 
-// Measure round-trip time
+// Measure round-trip time (uses ICMP or TCP internally)
 let rtt_ms = pinger.ping().await?;
 println!("Network RTT: {:.1}ms", rtt_ms);
 
-// Check availability (single test ping)
-if pinger.is_icmp_available().await {
-    println!("ICMP is accessible");
+// Check which pinger type is being used
+if pinger.is_using_tcp_fallback() {
+    println!("Using TCP fallback (ICMP requires root privileges)");
+} else {
+    println!("Using ICMP (native network layer measurement)");
 }
 ```
 
 ### Method: `fn new(target: String) -> Result<Self, String>`
 
-**Purpose:** Create new ICMP pinger for target address
+**Purpose:** Create new pinger with automatic ICMP/TCP selection (uses port 80 for TCP fallback)
 **Arguments:**
 - `target: String` - IP address (e.g., "8.8.8.8") or hostname (e.g., "pool.example.com")
 
 **Returns:**
-- `Ok(IcmpPinger)` - Successfully created pinger
-- `Err(msg)` - ICMP socket creation failed (likely privilege issue on Windows)
-
-**Error Message Format:**
-```
-"Failed to create ICMP client (may need elevated privileges): [system error]"
-```
+- `Ok(IcmpPinger)` - Successfully created pinger (may use ICMP or TCP internally)
+- `Err(msg)` - Both ICMP and TCP failed (should not happen in normal operation)
 
 **Behavior:**
-1. Build surge_ping Config with 2-second timeout
-2. Create ICMP Client from config
-3. Initialize sequence counter at 0
-4. Store target address for future pings
+1. Try to create ICMP client first (requires root on macOS/Linux)
+2. If ICMP succeeds: Use ICMP for all future pings
+3. If ICMP fails: Fall back to TCP on port 80
+4. Log info/warning messages indicating which method is being used
 
-**Privilege Requirements:**
-- **Linux:** Raw socket access (typically available to normal processes via ICMP security model)
-- **Windows:** Requires elevated privileges (run as Administrator) OR ICMP via ICMP Handle API (handled by surge-ping)
-- **macOS:** Raw socket access (requires elevated privileges)
+**Cross-Platform Behavior:**
+| Platform | ICMP Available | Fallback | Typical Behavior |
+|----------|---|---|---|
+| Windows (admin) | ✅ Yes | N/A | Uses ICMP natively |
+| Windows (user) | ❌ No | TCP | Falls back to TCP automatically |
+| macOS (sudo) | ✅ Yes | N/A | Uses ICMP with elevated privs |
+| macOS (user) | ❌ No | TCP | Falls back to TCP automatically |
+| Linux (sudo) | ✅ Yes | N/A | Uses ICMP with elevated privs |
+| Linux (user) | ❌ No | TCP | Falls back to TCP automatically |
 
 **Example with Error Handling:**
 ```rust
 match IcmpPinger::new("1.1.1.1".to_string()) {
     Ok(pinger) => {
-        println!("ICMP pinger created successfully");
+        println!("Pinger created (type: {})", pinger.get_pinger_type());
     }
     Err(e) => {
-        eprintln!("ICMP unavailable: {}", e);
+        eprintln!("Pinger initialization failed: {}", e);
         // Continue with Stratum-only measurement
     }
 }
@@ -96,16 +106,65 @@ match IcmpPinger::new("1.1.1.1".to_string()) {
 
 **Related Modules:**
 - [Metrics Collection](../modules/20-metrics-collection.md) - MetricsCollector handles creation errors gracefully
-- PRD Section 3.2 - Fallback to TCP ping if ICMP blocked (future enhancement)
+- [Cross-Platform Support Architecture](../architecture/cross-platform-support.md) - Design rationale and platform specifics
+- PRD Section 3.2 - Dual latency monitoring (ICMP primary, TCP fallback)
+
+### Method: `fn new_with_port(target: String, port: u16) -> Result<Self, String>`
+
+**Purpose:** Create new pinger for target address with specified port for TCP fallback
+**Arguments:**
+- `target: String` - IP address (e.g., "8.8.8.8") or hostname (e.g., "us1.stratum.slushpool.com")
+- `port: u16` - Port to use for TCP fallback (e.g., 3333 for mining pool, 80 for HTTP)
+
+**Returns:**
+- `Ok(IcmpPinger)` - Successfully created pinger (may use ICMP or TCP internally)
+- `Err(msg)` - Both ICMP and TCP failed
+
+**Behavior:**
+1. Attempt to create surge_ping ICMP client
+2. If successful (ICMP available):
+   - Log: `"Using ICMP ping for [target]"`
+   - Store `PingerType::Icmp(client)`
+   - Port is stored but not used for ICMP
+3. If ICMP fails (permissions, firewall):
+   - Log warning: `"ICMP unavailable (...), using TCP ping fallback on port [port]"`
+   - Platform-specific hint for macOS: `"Tip: Run with 'sudo' to enable ICMP ping on macOS"`
+   - Platform-specific hint for Linux: `"Tip: Run with 'sudo' or set CAP_NET_RAW capability to enable ICMP ping"`
+   - Store `PingerType::Tcp` with target and port
+4. Return success with appropriate pinger type
+
+**Typical Usage (called from runner module):**
+```rust
+// Create pinger using pool's Stratum port for TCP fallback
+let pinger = IcmpPinger::new_with_port(
+    config.pool_address.clone(),
+    config.port  // e.g., 3333
+)?;
+```
+
+**Performance Implications:**
+- **ICMP:** Network layer measurement, fastest (1-5ms per ping)
+- **TCP:** Transport layer measurement, slightly slower due to 3-way handshake (2-10ms per ping)
+- **Difference:** TCP adds ~1-5ms compared to ICMP
+
+**Related Modules:**
+- [Single-Pool Test Runner](../modules/05-runner.md) - Calls `new_with_port()` during initialization
+- [Cross-Platform Support Architecture](../architecture/cross-platform-support.md) - Architecture rationale
 
 ### Method: `async fn ping(&self) -> Result<f64, String>`
 
-**Purpose:** Perform ICMP Echo Request/Reply and measure round-trip time
+**Purpose:** Perform network latency measurement (ICMP or TCP based on availability)
 **Returns:**
 - `Ok(rtt_ms)` - Round-trip time in milliseconds as f64
-- `Err(msg)` - ICMP failed (firewall, timeout, no response)
+- `Err(msg)` - Measurement failed
 
-**Measurement Process:**
+**Measurement Flow:**
+1. Check `pinger_type`:
+   - If `Icmp(client)`: Call `ping_icmp(client)`
+   - If `Tcp`: Call `ping_tcp()`
+2. Return result to caller
+
+**ICMP Measurement Process:**
 1. Parse target as IP address, fallback to DNS hostname resolution
 2. Increment sequence number for identification
 3. Prepare 56-byte ICMP payload (standard ping size)
@@ -116,25 +175,43 @@ match IcmpPinger::new("1.1.1.1".to_string()) {
 8. Calculate elapsed time
 9. Convert to milliseconds
 
-**Timing Details:**
+**TCP Measurement Process:**
+1. Format address as `target:port`
+2. Record start time
+3. Attempt TCP connection with 5-second timeout
+4. If successful: calculate elapsed time and close stream
+5. Convert elapsed time to milliseconds
+6. Return measurement (includes TCP handshake overhead)
+
+**Timing Details (ICMP):**
 - Timeout: 2 seconds (hardcoded in Config)
 - Payload: 56 bytes (standard, same as Unix ping)
 - Identifier: Process ID (OS-provided unique value)
 - Sequence: Auto-incrementing U16 (supports up to 65535 pings)
 
-**Error Handling:**
+**Timing Details (TCP):**
+- Timeout: 5 seconds for connection attempt
+- Includes: DNS resolution (if applicable), TCP 3-way handshake, immediate close
+- No payload exchange (connection only)
+
+**Error Handling (ICMP):**
 - Invalid target address: `"Invalid target address: [reason]"`
 - Hostname resolution failed: `"Failed to resolve hostname [name]: [reason]"`
 - No addresses for hostname: `"No addresses found for [hostname]"`
-- Ping failed (timeout/firewall): `"Ping failed: [reason]"`
+- Ping failed (timeout/firewall): `"ICMP ping failed: [reason]"`
+
+**Error Handling (TCP):**
+- Connection timeout: `"TCP ping failed: operation timed out"`
+- Connection refused: `"TCP ping failed: connection refused"`
+- Invalid address: `"TCP ping failed: [reason]"`
 
 **Example:**
 ```rust
-let pinger = IcmpPinger::new("8.8.8.8".to_string())?;
+let pinger = IcmpPinger::new_with_port("pool.example.com".to_string(), 3333)?;
 
 // Single measurement
 let rtt = pinger.ping().await?;
-println!("RTT: {:.1}ms", rtt);
+println!("RTT: {:.1}ms (may be ICMP or TCP)", rtt);
 
 // Multiple measurements (e.g., in loop)
 for i in 0..10 {
@@ -146,8 +223,9 @@ for i in 0..10 {
 ```
 
 **Performance:**
-- Typical latency: 10-200ms (network dependent)
-- Process per ping: < 1ms
+- ICMP typical latency: 10-200ms (network dependent)
+- TCP typical latency: 10-205ms (network + handshake overhead)
+- Process per measurement: < 1ms
 - Resolution: milliseconds (f64 allows sub-millisecond precision)
 
 **DNS Behavior:**
@@ -158,7 +236,43 @@ for i in 0..10 {
 
 **Related Modules:**
 - [Stratum V1 Client](../modules/10-stratum-v1-client.md) - Parallel measurement of Stratum latency
-- [Server Assessment](../modules/25-server-assessment.md) - Uses ICMP as network baseline for server processing time
+- [Server Assessment](../modules/25-server-assessment.md) - Uses network latency as baseline for server processing time
+
+### Method: `fn is_using_tcp_fallback(&self) -> bool`
+
+**Purpose:** Check if pinger is currently using TCP fallback instead of ICMP
+**Returns:**
+- `true` - TCP fallback is being used (ICMP was unavailable)
+- `false` - ICMP is being used (native network layer measurement)
+
+**Example:**
+```rust
+let pinger = IcmpPinger::new_with_port("pool.example.com".to_string(), 3333)?;
+
+if pinger.is_using_tcp_fallback() {
+    println!("Using TCP fallback (ICMP requires elevated privileges)");
+} else {
+    println!("Using ICMP (best accuracy, native network layer)");
+}
+```
+
+**Use Case:** Informing user about measurement method quality in logs or UI
+
+### Method: `fn get_pinger_type(&self) -> &str`
+
+**Purpose:** Get human-readable description of pinger type
+**Returns:**
+- `"ICMP"` if using ICMP
+- `"TCP"` if using TCP fallback
+
+**Example:**
+```rust
+let pinger = IcmpPinger::new_with_port("pool.example.com".to_string(), 3333)?;
+println!("Pinger type: {}", pinger.get_pinger_type());
+// Output: "ICMP" or "TCP"
+```
+
+**Use Case:** Logging and debugging pinger selection
 
 ### Method: `async fn is_icmp_available(&self) -> bool`
 
@@ -544,9 +658,9 @@ if let Some(jitter) = tracker.jitter() {
 
 #### Function: `pub async fn ping_host(address: &str) -> Result<f64, String>`
 
-**Purpose:** Generic ping function (placeholder for future TCP fallback)
+**Purpose:** Generic ping function (placeholder for convenience wrapper)
 **Current Status:** Placeholder returning 45.0ms (marked #[allow(dead_code)])
-**Future Enhancement:** Will implement TCP ping fallback when ICMP blocked
+**Note:** Use `IcmpPinger::new_with_port()` for actual measurements with fallback support
 
 #### Function: `pub fn calculate_jitter(measurements: &[f64]) -> f64`
 
@@ -788,9 +902,9 @@ Future: Move these to ConnectionConfig if different profiles needed.
 
 ## Future Enhancements
 
-- TCP ping fallback when ICMP blocked (PRD Section 3.2)
 - Packet loss tracking (need to collect sequence numbers from failure events)
 - Configurable measurement interval (currently hardcoded 1 second)
 - Measurement history (sliding window for long-running tests)
 - Per-server statistics (if testing multiple pools)
 - Integration with connection state for auto-skip when disconnected
+- Adaptive TCP vs ICMP switching (detect when ICMP becomes available and switch)

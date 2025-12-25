@@ -1,7 +1,11 @@
+#![allow(clippy::useless_vec)]
+#![allow(clippy::empty_line_after_doc_comments)]
+#![allow(clippy::field_reassign_with_default)]
 /// Comprehensive tests for data models
 ///
 /// Tests cover PRD requirements from sections 3.2, 3.3, 3.6, 3.7, and 5.1
 /// Target: 70%+ unit test coverage, 90%+ critical path coverage
+
 use super::*;
 use chrono::{Duration, Utc};
 

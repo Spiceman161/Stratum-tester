@@ -1,3 +1,5 @@
+#![allow(clippy::len_zero)]
+#![allow(clippy::unnecessary_unwrap)]
 //! Integration tests for the logging module
 //!
 //! Tests the complete logging workflow including:

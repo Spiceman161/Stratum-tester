@@ -905,7 +905,7 @@ mod tests {
         let mut client = StratumV2Client::new(config);
 
         // Test exponential progression: 1s, 2s, 4s, 8s, 16s, 32s, 60s (capped)
-        let expected_delays = vec![1, 2, 4, 8, 16, 32, 60, 60];
+        let expected_delays = [1, 2, 4, 8, 16, 32, 60, 60];
 
         for (index, &expected_secs) in expected_delays.iter().enumerate() {
             client.reconnect_attempts = index as u32;

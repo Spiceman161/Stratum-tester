@@ -1,3 +1,4 @@
+#![allow(clippy::empty_line_after_doc_comments)]
 //! Multi-Pool Testing Integration Tests
 //!
 //! Comprehensive tests for the multi-pool testing module covering:
