@@ -3,6 +3,7 @@ name = "stratum-test"
 version = "1.0.0"
 description = "Desktop diagnostic tool for mining pool connection quality testing"
 authors = ["StratumTest Team"]
+license = "PolyForm-Noncommercial-1.0.0"
 edition = "2021"
 
 [lib]

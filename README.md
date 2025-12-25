@@ -4,7 +4,7 @@
 
 **A desktop diagnostic tool for testing mining pool connection quality without GPU load**
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: PolyForm Noncommercial](https://img.shields.io/badge/License-PolyForm%20Noncommercial-blue.svg)](LICENSE)
 [![Tauri](https://img.shields.io/badge/Tauri-2.0-blue.svg)](https://tauri.app/)
 [![Rust](https://img.shields.io/badge/Rust-2021-orange.svg)](https://www.rust-lang.org/)
 
@@ -385,7 +385,27 @@ Features:
 
 ## License
 
-This project is licensed under the **MIT License** - see the [LICENSE](LICENSE) file for details.
+This project is licensed under the **PolyForm Noncommercial 1.0.0** license.
+
+### Что это означает простыми словами?
+
+✅ **Вы можете:**
+- Свободно использовать программу для личных целей
+- Изучать и модифицировать исходный код
+- Делиться программой с друзьями и коллегами
+- Использовать для тестирования и диагностики ваших майнинг-ферм
+- Создавать производные работы для некоммерческих целей
+- Использовать в образовательных и исследовательских целях
+
+❌ **Вы НЕ можете:**
+- Продавать программу или её модификации
+- Использовать в коммерческих сервисах без разрешения
+- Включать в платные продукты
+- Предоставлять как коммерческую услугу (SaaS)
+
+**Для коммерческого использования** свяжитесь с автором для получения отдельной лицензии.
+
+Полный текст лицензии: [LICENSE](LICENSE) | [PolyForm Project](https://polyformproject.org/licenses/noncommercial/1.0.0)
 
 ---
 
