@@ -197,11 +197,7 @@ impl StratumV1Client {
         drop(conn_guard); // Release lock
 
         // Log the raw response received
-        tracing::debug!(
-            "Received {} bytes: {:?}",
-            bytes_read,
-            response_line.trim()
-        );
+        tracing::debug!("Received {} bytes: {:?}", bytes_read, response_line.trim());
 
         // Check if response is empty
         if response_line.trim().is_empty() {

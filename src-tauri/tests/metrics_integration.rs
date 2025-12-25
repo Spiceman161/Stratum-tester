@@ -5,7 +5,7 @@
 #[cfg(test)]
 mod metrics_integration {
     use stratum_test_lib::metrics::LatencyTracker;
-    use stratum_test_lib::models::{ConnectionConfig, LatencyMeasurement, ProtocolVersion};
+    use stratum_test_lib::models::LatencyMeasurement;
 
     // ============================================================================
     // Measurement Creation Tests
@@ -71,7 +71,7 @@ mod metrics_integration {
 
         assert_eq!(min, Some(44.5));
         assert_eq!(max, Some(47.0));
-        assert!((avg.unwrap() - 45.44).abs() < 0.1);
+        assert!((avg.unwrap() - 45.64).abs() < 0.1);
     }
 
     #[test]

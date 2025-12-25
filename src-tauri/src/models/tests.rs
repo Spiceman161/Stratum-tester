@@ -983,10 +983,10 @@ mod current_metrics_tests {
         let session = TestSession::new(config);
 
         // Small delay to ensure elapsed_secs > 0
-        std::thread::sleep(std::time::Duration::from_millis(100));
+        std::thread::sleep(std::time::Duration::from_secs(1));
         let metrics = session.get_current_metrics();
 
-        assert!(metrics.elapsed_secs >= 0);
+        assert!(metrics.elapsed_secs > 0);
     }
 
     #[test]

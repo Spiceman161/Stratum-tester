@@ -14,10 +14,10 @@
 //! PRD Section 3.8 - Multi-Pool Testing (F8.1-F8.8)
 
 use std::sync::Arc;
+use std::thread;
 use stratum_test_lib::models::{
-    AggregatedMeasurement, AggregatedStats, ComparativeReport, ComparisonTableRow,
-    ConnectionConfig, DownsamplePolicy, Rating, SessionStatus, StratumProtocol, TestLimits,
-    TestSession,
+    AggregatedStats, ComparativeReport, ComparisonTableRow, ConnectionConfig, DownsamplePolicy,
+    ProtocolVersion, Rating, SessionStatus, TestLimits, TestSession,
 };
 use uuid::Uuid;
 
@@ -31,7 +31,7 @@ fn create_test_config(pool_address: &str, port: u16) -> ConnectionConfig {
         port,
         worker: format!("test.{}", port),
         password: "x".to_string(),
-        protocol: StratumProtocol::V1,
+        protocol: ProtocolVersion::StratumV1,
         test_duration_secs: 60,
     }
 }
@@ -79,7 +79,7 @@ fn test_limits_can_add_test_at_max_minus_one() {
 #[test]
 fn test_limits_memory_warning_threshold() {
     let mut limits = TestLimits::default();
-    limits.memory_used_mb = 450; // 87.8% of 512
+    limits.memory_used_mb = 461; // 90.04% of 512 - above 90% threshold
     assert!(limits.is_memory_warning());
 }
 
@@ -715,7 +715,7 @@ fn test_create_single_pool_config() {
 fn test_all_configs_have_valid_protocol() {
     let configs = create_pool_configs(5);
     for config in configs {
-        assert_eq!(config.protocol, StratumProtocol::V1);
+        assert_eq!(config.protocol, ProtocolVersion::StratumV1);
     }
 }
 

@@ -5,7 +5,7 @@
 use chrono::{Duration, Utc};
 use std::fs;
 use std::path::Path;
-use stratum_tester::models::*;
+use stratum_test_lib::models::*;
 
 // Helper to create a sample report for testing
 fn create_sample_report() -> TestReport {
@@ -57,7 +57,7 @@ fn create_sample_report() -> TestReport {
             ),
         ],
         server_assessment: Some(ServerAssessment {
-            protocol_version: "Stratum V1".to_string(),
+            protocol_version: ProtocolVersion::StratumV1,
             server_software: Some("ckpool/1.0".to_string()),
             server_processing_min_ms: 20.0,
             server_processing_avg_ms: 33.0,
@@ -85,8 +85,10 @@ fn test_html_export_creates_file() {
     let report = create_sample_report();
     let output_path = temp_dir.join("report.html");
 
-    let result =
-        stratum_tester::report::html::export_html(&report, output_path.to_string_lossy().as_ref());
+    let result = stratum_test_lib::report::html::export_html(
+        &report,
+        output_path.to_string_lossy().as_ref(),
+    );
 
     assert!(result.is_ok());
     assert!(Path::new(&output_path).exists());
@@ -104,8 +106,10 @@ fn test_html_export_contains_title() {
     let report = create_sample_report();
     let output_path = temp_dir.join("report.html");
 
-    let _ =
-        stratum_tester::report::html::export_html(&report, output_path.to_string_lossy().as_ref());
+    let _ = stratum_test_lib::report::html::export_html(
+        &report,
+        output_path.to_string_lossy().as_ref(),
+    );
 
     let content = fs::read_to_string(&output_path).expect("Failed to read HTML file");
     assert!(content.contains("STRATUMTEST REPORT"));
@@ -124,8 +128,10 @@ fn test_html_export_contains_pool_info() {
     let report = create_sample_report();
     let output_path = temp_dir.join("report.html");
 
-    let _ =
-        stratum_tester::report::html::export_html(&report, output_path.to_string_lossy().as_ref());
+    let _ = stratum_test_lib::report::html::export_html(
+        &report,
+        output_path.to_string_lossy().as_ref(),
+    );
 
     let content = fs::read_to_string(&output_path).expect("Failed to read HTML file");
 
@@ -149,8 +155,10 @@ fn test_html_export_contains_metrics() {
     let report = create_sample_report();
     let output_path = temp_dir.join("report.html");
 
-    let _ =
-        stratum_tester::report::html::export_html(&report, output_path.to_string_lossy().as_ref());
+    let _ = stratum_test_lib::report::html::export_html(
+        &report,
+        output_path.to_string_lossy().as_ref(),
+    );
 
     let content = fs::read_to_string(&output_path).expect("Failed to read HTML file");
 
@@ -173,8 +181,10 @@ fn test_html_export_contains_disconnect_log() {
     let report = create_sample_report();
     let output_path = temp_dir.join("report.html");
 
-    let _ =
-        stratum_tester::report::html::export_html(&report, output_path.to_string_lossy().as_ref());
+    let _ = stratum_test_lib::report::html::export_html(
+        &report,
+        output_path.to_string_lossy().as_ref(),
+    );
 
     let content = fs::read_to_string(&output_path).expect("Failed to read HTML file");
 
@@ -195,8 +205,10 @@ fn test_html_export_contains_server_assessment() {
     let report = create_sample_report();
     let output_path = temp_dir.join("report.html");
 
-    let _ =
-        stratum_tester::report::html::export_html(&report, output_path.to_string_lossy().as_ref());
+    let _ = stratum_test_lib::report::html::export_html(
+        &report,
+        output_path.to_string_lossy().as_ref(),
+    );
 
     let content = fs::read_to_string(&output_path).expect("Failed to read HTML file");
 
@@ -218,8 +230,10 @@ fn test_html_export_contains_valid_html_structure() {
     let report = create_sample_report();
     let output_path = temp_dir.join("report.html");
 
-    let _ =
-        stratum_tester::report::html::export_html(&report, output_path.to_string_lossy().as_ref());
+    let _ = stratum_test_lib::report::html::export_html(
+        &report,
+        output_path.to_string_lossy().as_ref(),
+    );
 
     let content = fs::read_to_string(&output_path).expect("Failed to read HTML file");
 
@@ -245,8 +259,10 @@ fn test_html_export_contains_rating_colors() {
     let report = create_sample_report();
     let output_path = temp_dir.join("report.html");
 
-    let _ =
-        stratum_tester::report::html::export_html(&report, output_path.to_string_lossy().as_ref());
+    let _ = stratum_test_lib::report::html::export_html(
+        &report,
+        output_path.to_string_lossy().as_ref(),
+    );
 
     let content = fs::read_to_string(&output_path).expect("Failed to read HTML file");
 
@@ -268,8 +284,10 @@ fn test_html_export_no_server_assessment() {
 
     let output_path = temp_dir.join("report_no_server.html");
 
-    let _ =
-        stratum_tester::report::html::export_html(&report, output_path.to_string_lossy().as_ref());
+    let _ = stratum_test_lib::report::html::export_html(
+        &report,
+        output_path.to_string_lossy().as_ref(),
+    );
 
     let content = fs::read_to_string(&output_path).expect("Failed to read HTML file");
 
@@ -296,7 +314,7 @@ fn test_pdf_export_creates_file() {
     let output_path = temp_dir.join("report.pdf");
 
     let result =
-        stratum_tester::report::pdf::export_pdf(&report, output_path.to_string_lossy().as_ref());
+        stratum_test_lib::report::pdf::export_pdf(&report, output_path.to_string_lossy().as_ref());
 
     assert!(result.is_ok());
     assert!(Path::new(&output_path).exists());
@@ -319,7 +337,7 @@ fn test_pdf_export_file_size_reasonable() {
     let output_path = temp_dir.join("report.pdf");
 
     let _ =
-        stratum_tester::report::pdf::export_pdf(&report, output_path.to_string_lossy().as_ref());
+        stratum_test_lib::report::pdf::export_pdf(&report, output_path.to_string_lossy().as_ref());
 
     let metadata = fs::metadata(&output_path).expect("Failed to get file metadata");
     let file_size = metadata.len();
@@ -342,7 +360,7 @@ fn test_pdf_export_contains_pool_info() {
     let output_path = temp_dir.join("report.pdf");
 
     let _ =
-        stratum_tester::report::pdf::export_pdf(&report, output_path.to_string_lossy().as_ref());
+        stratum_test_lib::report::pdf::export_pdf(&report, output_path.to_string_lossy().as_ref());
 
     let content = fs::read(&output_path).expect("Failed to read PDF file");
     let content_str = String::from_utf8_lossy(&content);
@@ -365,7 +383,7 @@ fn test_pdf_export_with_server_assessment() {
     let output_path = temp_dir.join("report_with_server.pdf");
 
     let result =
-        stratum_tester::report::pdf::export_pdf(&report, output_path.to_string_lossy().as_ref());
+        stratum_test_lib::report::pdf::export_pdf(&report, output_path.to_string_lossy().as_ref());
 
     assert!(result.is_ok());
     assert!(Path::new(&output_path).exists());
@@ -383,7 +401,7 @@ fn test_pdf_export_invalid_path() {
     let invalid_path = "/nonexistent/path/that/does/not/exist/report.pdf";
 
     let report = create_sample_report();
-    let result = stratum_tester::report::pdf::export_pdf(&report, invalid_path);
+    let result = stratum_test_lib::report::pdf::export_pdf(&report, invalid_path);
 
     // Should fail due to invalid path
     assert!(result.is_err());
@@ -401,7 +419,7 @@ fn test_export_html_through_interface() {
     let report = create_sample_report();
     let output_path = temp_dir.join("report_interface.html");
 
-    let result = stratum_tester::report::export(
+    let result = stratum_test_lib::report::export(
         report,
         ExportFormat::Html,
         output_path.to_string_lossy().as_ref(),
@@ -423,7 +441,7 @@ fn test_export_pdf_through_interface() {
     let report = create_sample_report();
     let output_path = temp_dir.join("report_interface.pdf");
 
-    let result = stratum_tester::report::export(
+    let result = stratum_test_lib::report::export(
         report,
         ExportFormat::Pdf,
         output_path.to_string_lossy().as_ref(),
@@ -441,7 +459,8 @@ fn test_export_pdf_through_interface() {
 fn test_export_png_returns_error() {
     let report = create_sample_report();
 
-    let result = stratum_tester::report::export(report, ExportFormat::Png, "/some/path/report.png");
+    let result =
+        stratum_test_lib::report::export(report, ExportFormat::Png, "/some/path/report.png");
 
     // PNG export should return error (requires frontend html2canvas)
     assert!(result.is_err());
