@@ -113,7 +113,7 @@ export class LatencyChart {
                                 borderDash: [5, 5],
                                 label: {
                                     display: true,
-                                    content: 'Excellent (< 50ms)',
+                                    content: 'Отлично (< 50мс)',
                                     position: 'end',
                                     backgroundColor: 'rgba(0, 255, 136, 0.8)',
                                     color: '#0a0e1a',
@@ -134,7 +134,7 @@ export class LatencyChart {
                                 borderDash: [5, 5],
                                 label: {
                                     display: true,
-                                    content: 'Good (50-100ms)',
+                                    content: 'Хорошо (50-100мс)',
                                     position: 'end',
                                     backgroundColor: 'rgba(255, 255, 0, 0.8)',
                                     color: '#0a0e1a',
@@ -155,7 +155,7 @@ export class LatencyChart {
                                 borderDash: [5, 5],
                                 label: {
                                     display: true,
-                                    content: 'Acceptable (100-200ms)',
+                                    content: 'Приемлемо (100-200мс)',
                                     position: 'end',
                                     backgroundColor: 'rgba(255, 0, 85, 0.8)',
                                     color: '#ffffff',

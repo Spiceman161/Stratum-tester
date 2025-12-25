@@ -1,297 +1,578 @@
 /**
- * Multi-Pool Testing Styles
+ * Multi-Pool Testing Styles - CYBERPUNK EDITION
  * PRD Section 3.8 - Phase 4
+ *
+ * ВАЖНО: Этот файл следует киберпанк-дизайну из main.css
+ * Использует CSS custom properties для согласованности
  */
 
 /* =============================================================================
    MULTI-POOL HEADER
+   Киберпанк-заголовок с glassmorphism и neon glow
    ============================================================================= */
 
 .multi-pool-header {
     text-align: center;
-    margin-bottom: 2rem;
+    margin-bottom: var(--spacing-xl);
+    padding: var(--spacing-xl);
+    background: var(--bg-card);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border-radius: var(--radius-lg);
+    border: var(--border-neon);
+    box-shadow:
+        0 0 20px rgba(0, 255, 255, 0.15),
+        inset 0 0 30px rgba(0, 0, 0, 0.5);
 }
 
 .multi-pool-header h1 {
+    font-family: var(--font-display);
     font-size: 2rem;
-    margin-bottom: 0.5rem;
+    font-weight: 700;
+    color: var(--neon-cyan);
+    text-transform: uppercase;
+    letter-spacing: 3px;
+    margin-bottom: var(--spacing-sm);
+    text-shadow:
+        0 0 10px var(--neon-cyan),
+        0 0 20px var(--neon-cyan),
+        0 0 30px rgba(0, 255, 255, 0.5);
+}
+
+.multi-pool-header h1 i {
+    margin-right: var(--spacing-sm);
+    filter: drop-shadow(0 0 8px var(--neon-cyan)); /* 8px = яркое свечение для иконки заголовка */
+}
+
+.multi-pool-header p {
+    font-family: var(--font-body);
+    font-size: 0.875rem;
+    color: var(--text-dim);
+    margin: 0;
 }
 
 /* =============================================================================
    ADD POOL FORM
+   Темный glassmorphism для лучшей читаемости неоновых цветов
    ============================================================================= */
 
 .add-pool-section {
-    background: #f8f9fa;
-    padding: 1.5rem;
-    border-radius: 8px;
-    margin-bottom: 2rem;
+    background: var(--bg-darker);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    padding: var(--spacing-lg);
+    border-radius: var(--radius-lg);
+    border: var(--border-neon);
+    margin-bottom: var(--spacing-lg);
+    box-shadow:
+        0 0 15px rgba(0, 255, 255, 0.2),
+        inset 0 0 25px rgba(0, 0, 0, 0.8);
+}
+
+.add-pool-section h3 {
+    font-family: var(--font-display);
+    font-size: 1.25rem;
+    color: var(--neon-cyan);
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-bottom: var(--spacing-md);
+    text-shadow: 0 0 10px var(--neon-cyan);
+}
+
+.add-pool-section h3 i {
+    margin-right: var(--spacing-xs);
+    filter: drop-shadow(0 0 5px var(--neon-cyan));
 }
 
 .add-pool-form .form-row {
     display: flex;
-    gap: 1rem;
+    gap: var(--spacing-md);
     align-items: flex-end;
+    flex-wrap: wrap;
 }
 
 .add-pool-form .form-group.compact {
     flex: 1;
+    min-width: 150px;
     margin-bottom: 0;
 }
 
 .add-pool-form .form-group.compact label {
+    display: block;
+    font-family: var(--font-body);
     font-size: 0.875rem;
-    margin-bottom: 0.25rem;
+    font-weight: 600;
+    color: var(--text-neon);
+    margin-bottom: var(--spacing-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.add-pool-form .form-group.compact label i {
+    margin-right: var(--spacing-xs);
+    color: var(--neon-cyan);
+    filter: drop-shadow(0 0 3px var(--neon-cyan));
 }
 
 .add-pool-form .form-group.compact input,
 .add-pool-form .form-group.compact select {
     width: 100%;
-    padding: 0.5rem;
-    border: 1px solid #dee2e6;
-    border-radius: 4px;
-}
-
-.btn-sm {
-    padding: 0.5rem 1rem;
+    padding: var(--spacing-sm) var(--spacing-md);
+    background: rgba(10, 14, 26, 0.8);
+    border: 1px solid var(--border-dim);
+    border-radius: var(--radius-md);
+    font-family: var(--font-mono);
     font-size: 0.875rem;
-    white-space: nowrap;
+    color: var(--text-bright);
+    transition: all 0.3s ease;
 }
 
-.btn-xs {
-    padding: 0.25rem 0.5rem;
-    font-size: 0.75rem;
+.add-pool-form .form-group.compact input:focus,
+.add-pool-form .form-group.compact select:focus {
+    outline: none;
+    border-color: var(--neon-cyan);
+    box-shadow:
+        0 0 10px rgba(0, 255, 255, 0.3),
+        inset 0 0 5px rgba(0, 255, 255, 0.1);
 }
 
+.add-pool-form .form-group.compact input::placeholder {
+    color: var(--text-dim);
+    opacity: 0.6;
+}
+
+/* Test limits - киберпанк info panel */
 .test-limits {
-    margin-top: 1rem;
-    padding: 0.75rem;
-    background: white;
-    border-radius: 4px;
+    margin-top: var(--spacing-md);
+    padding: var(--spacing-md);
+    background: rgba(10, 14, 26, 0.6);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--border-dim);
+    font-family: var(--font-body);
     font-size: 0.875rem;
-    color: #6c757d;
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--spacing-md);
+}
+
+.test-limits i {
+    color: var(--neon-cyan);
+    filter: drop-shadow(0 0 3px var(--neon-cyan));
 }
 
 .test-limits strong {
-    color: #212529;
-    font-weight: 600;
+    color: var(--neon-cyan);
+    font-weight: 700;
+    text-shadow: 0 0 5px var(--neon-cyan);
 }
 
 .divider {
     text-align: center;
-    margin: 1rem 0;
-    color: #adb5bd;
-    font-size: 0.875rem;
+    margin: var(--spacing-md) 0;
+    color: var(--text-dim);
+    font-family: var(--font-display);
+    font-size: 0.75rem;
     text-transform: uppercase;
+    letter-spacing: 2px;
 }
 
 /* =============================================================================
    CONTROL BUTTONS
+   Используют .btn-cyber стили из main.css
    ============================================================================= */
 
 .multi-control-buttons {
     display: flex;
-    gap: 1rem;
-    margin-bottom: 2rem;
+    gap: var(--spacing-md);
+    margin-bottom: var(--spacing-lg);
     flex-wrap: wrap;
 }
 
-.multi-control-buttons .btn {
+.multi-control-buttons .btn-cyber {
     flex: 1;
     min-width: 150px;
 }
 
 /* =============================================================================
    COMPARISON TABLE
+   Киберпанк-таблица с glassmorphism и neon accents
    ============================================================================= */
 
 .comparison-table-container {
+    background: var(--bg-darker);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    padding: var(--spacing-lg);
+    border-radius: var(--radius-lg);
+    border: var(--border-neon);
+    margin-bottom: var(--spacing-lg);
     overflow-x: auto;
-    margin-bottom: 2rem;
-    background: white;
-    border-radius: 8px;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    box-shadow:
+        0 0 20px rgba(0, 255, 255, 0.2),
+        inset 0 0 30px rgba(0, 0, 0, 0.8);
 }
 
 .comparison-table {
     width: 100%;
-    border-collapse: collapse;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-family: var(--font-body);
     font-size: 0.875rem;
 }
 
 .comparison-table thead {
-    background: #343a40;
-    color: white;
+    background: var(--bg-darker);
+    position: sticky; /* Note: Может влиять на производительность при >20 строках.
+                         Текущий максимум - 10 пулов, поэтому приемлемо. */
+    top: 0;
+    z-index: 10;
 }
 
 .comparison-table th {
-    padding: 1rem 0.75rem;
+    padding: var(--spacing-md);
     text-align: left;
-    font-weight: 600;
+    font-family: var(--font-display);
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--neon-cyan);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    border-bottom: 2px solid var(--neon-cyan);
+    box-shadow: 0 0 10px rgba(0, 255, 255, 0.3);
     white-space: nowrap;
 }
 
+.comparison-table th i {
+    margin-right: var(--spacing-xs);
+    filter: drop-shadow(0 0 5px var(--neon-cyan)); /* 5px = умеренное свечение для иконок таблицы */
+}
+
 .comparison-table tbody tr {
-    border-bottom: 1px solid #dee2e6;
-    transition: background-color 0.2s;
+    border-bottom: 1px solid var(--border-dim);
+    transition: all 0.3s ease;
 }
 
 .comparison-table tbody tr:hover {
-    background-color: #f8f9fa;
+    background: rgba(0, 255, 255, 0.05);
+    box-shadow: inset 0 0 15px rgba(0, 255, 255, 0.1);
 }
 
 .comparison-table tbody tr.empty-state {
-    background: #f8f9fa;
+    background: rgba(10, 14, 26, 0.5);
 }
 
 .comparison-table tbody tr.empty-state td {
-    padding: 3rem;
+    padding: var(--spacing-xl) var(--spacing-lg);
     text-align: center;
-    color: #6c757d;
+    color: var(--text-dim);
     font-size: 1rem;
+    font-family: var(--font-body);
+}
+
+.comparison-table tbody tr.empty-state td i {
+    display: block;
+    font-size: 3rem;
+    margin-bottom: var(--spacing-md);
+    color: var(--neon-cyan);
+    opacity: 0.3;
 }
 
 .comparison-table td {
-    padding: 0.75rem;
+    padding: var(--spacing-md) var(--spacing-sm);
+    color: var(--text-bright);
 }
 
-/* Pool Address Column */
+/* Pool Address Column - монохромный шрифт */
 .pool-address {
-    font-family: 'Courier New', monospace;
+    font-family: var(--font-mono);
     font-weight: 500;
-    color: #495057;
+    color: var(--neon-cyan);
+    text-shadow: 0 0 5px rgba(0, 255, 255, 0.5);
 }
 
-/* Status Badges */
+/* =============================================================================
+   STATUS BADGES - CYBERPUNK STYLE
+   Используют status-dot паттерн из main.css
+   ============================================================================= */
+
 .status-badge {
-    display: inline-block;
-    padding: 0.25rem 0.5rem;
-    border-radius: 4px;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacing-xs);
+    padding: var(--spacing-xs) var(--spacing-sm);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-display);
     font-size: 0.75rem;
     font-weight: 600;
     text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border: 1px solid currentColor;
 }
 
 .status-idle {
-    background: #e9ecef;
-    color: #6c757d;
+    color: var(--text-dim);
+    background: rgba(143, 179, 209, 0.1);
 }
 
 .status-running {
-    background: #d1ecf1;
-    color: #0c5460;
+    color: var(--neon-cyan);
+    background: rgba(0, 255, 255, 0.1);
+    box-shadow: 0 0 10px rgba(0, 255, 255, 0.3);
+    animation: pulse-glow 2s ease-in-out infinite; /* 2s = частота пульсации статуса */
 }
 
 .status-completed {
-    background: #d4edda;
-    color: #155724;
+    color: var(--status-excellent);
+    background: rgba(0, 255, 0, 0.1);
+    box-shadow: 0 0 10px rgba(0, 255, 0, 0.2);
 }
 
 .status-failed {
-    background: #f8d7da;
-    color: #721c24;
+    color: var(--status-poor);
+    background: rgba(255, 0, 85, 0.1);
+    box-shadow: 0 0 10px rgba(255, 0, 85, 0.3);
 }
 
-/* Metric Cells */
+/* Status indicator dot */
+.status-badge::before {
+    content: '';
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+    box-shadow: 0 0 6px currentColor;
+}
+
+/* =============================================================================
+   METRIC CELLS
+   Числовые значения с киберпанк-акцентами
+   ============================================================================= */
+
 .metric-cell {
     text-align: center;
 }
 
 .metric-value {
-    font-weight: 600;
+    font-family: var(--font-mono);
+    font-weight: 700;
     font-size: 1rem;
-    color: #212529;
+    color: var(--neon-cyan);
+    text-shadow: 0 0 5px rgba(0, 255, 255, 0.5);
 }
 
 .metric-avg {
-    font-size: 0.75rem;
-    color: #6c757d;
-    margin-top: 0.125rem;
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--text-dim);
+    margin-top: var(--spacing-xs);
+    display: block;
 }
 
-/* Rating Badges */
+/* =============================================================================
+   RATING BADGES - PRD THRESHOLDS
+   Используют цветовую схему из PRD Section 3.2
+   ============================================================================= */
+
 .rating-badge {
     display: inline-block;
-    padding: 0.125rem 0.375rem;
-    border-radius: 3px;
+    padding: var(--spacing-xs) var(--spacing-sm);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-display);
     font-size: 0.625rem;
     font-weight: 700;
     text-transform: uppercase;
-    margin-top: 0.25rem;
+    letter-spacing: 0.5px;
+    margin-top: var(--spacing-xs);
+    border: 1px solid currentColor;
 }
 
 .rating-excellent {
-    background: #28a745;
-    color: white;
+    color: var(--status-excellent);
+    background: rgba(0, 255, 0, 0.15);
+    box-shadow: 0 0 8px rgba(0, 255, 0, 0.3);
 }
 
 .rating-good {
-    background: #17a2b8;
-    color: white;
+    color: var(--status-good);
+    background: rgba(128, 255, 0, 0.15);
+    box-shadow: 0 0 8px rgba(128, 255, 0, 0.3);
 }
 
 .rating-acceptable {
-    background: #ffc107;
-    color: #212529;
+    color: var(--status-acceptable);
+    background: rgba(255, 255, 0, 0.15);
+    box-shadow: 0 0 8px rgba(255, 255, 0, 0.3);
 }
 
 .rating-poor {
-    background: #dc3545;
-    color: white;
+    color: var(--status-poor);
+    background: rgba(255, 0, 85, 0.15);
+    box-shadow: 0 0 8px rgba(255, 0, 85, 0.3);
 }
 
-/* Uptime Cell */
+/* =============================================================================
+   UPTIME CELL
+   Процент uptime с цветовым кодированием
+   ============================================================================= */
+
 .uptime-cell {
     text-align: center;
-    font-weight: 600;
 }
 
-/* Errors Cell */
+.uptime-value {
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: 1rem;
+}
+
+/* Цветовое кодирование uptime по PRD Section 3.2 */
+.uptime-excellent {
+    color: var(--status-excellent);
+    text-shadow: 0 0 5px var(--status-excellent);
+}
+
+.uptime-good {
+    color: var(--status-good);
+    text-shadow: 0 0 5px var(--status-good);
+}
+
+.uptime-acceptable {
+    color: var(--status-acceptable);
+    text-shadow: 0 0 5px var(--status-acceptable);
+}
+
+.uptime-poor {
+    color: var(--status-poor);
+    text-shadow: 0 0 5px var(--status-poor);
+}
+
+/* =============================================================================
+   ERRORS CELL
+   Счетчик ошибок с красным акцентом
+   ============================================================================= */
+
 .errors-cell {
     text-align: center;
 }
 
 .error-count {
-    color: #dc3545;
+    font-family: var(--font-mono);
     font-weight: 700;
+    font-size: 1rem;
+    color: var(--status-poor);
+    text-shadow: 0 0 8px var(--status-poor);
 }
 
-/* Overall Rating Cell */
+.error-count.zero {
+    color: var(--status-excellent);
+    text-shadow: 0 0 5px var(--status-excellent);
+}
+
+/* =============================================================================
+   OVERALL RATING CELL
+   Общий рейтинг с крупным badge
+   ============================================================================= */
+
 .rating-cell {
     text-align: center;
 }
 
 .overall-rating {
     display: inline-block;
-    padding: 0.5rem 1rem;
-    border-radius: 6px;
+    padding: var(--spacing-sm) var(--spacing-md);
+    border-radius: var(--radius-md);
+    font-family: var(--font-display);
     font-weight: 700;
     font-size: 0.875rem;
     text-transform: uppercase;
+    letter-spacing: 1px;
+    border: 2px solid currentColor;
 }
 
-/* Actions Cell */
+/* Используем те же цвета что и rating-badge */
+.overall-rating.rating-excellent {
+    color: var(--status-excellent);
+    background: rgba(0, 255, 0, 0.2);
+    box-shadow:
+        0 0 15px rgba(0, 255, 0, 0.4),
+        inset 0 0 10px rgba(0, 255, 0, 0.1);
+}
+
+.overall-rating.rating-good {
+    color: var(--status-good);
+    background: rgba(128, 255, 0, 0.2);
+    box-shadow:
+        0 0 15px rgba(128, 255, 0, 0.4),
+        inset 0 0 10px rgba(128, 255, 0, 0.1);
+}
+
+.overall-rating.rating-acceptable {
+    color: var(--status-acceptable);
+    background: rgba(255, 255, 0, 0.2);
+    box-shadow:
+        0 0 15px rgba(255, 255, 0, 0.4),
+        inset 0 0 10px rgba(255, 255, 0, 0.1);
+}
+
+.overall-rating.rating-poor {
+    color: var(--status-poor);
+    background: rgba(255, 0, 85, 0.2);
+    box-shadow:
+        0 0 15px rgba(255, 0, 85, 0.4),
+        inset 0 0 10px rgba(255, 0, 85, 0.1);
+}
+
+/* =============================================================================
+   ACTIONS CELL
+   Кнопки действий в таблице
+   ============================================================================= */
+
 .actions-cell {
     text-align: center;
 }
 
+/* Delete button - киберпанк danger style */
 .btn-danger {
-    background: #dc3545;
-    color: white;
-    border: none;
+    padding: var(--spacing-xs) var(--spacing-sm);
+    background: rgba(255, 0, 85, 0.2);
+    color: var(--status-poor);
+    border: 1px solid var(--status-poor);
+    border-radius: var(--radius-sm);
+    font-family: var(--font-display);
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    box-shadow: 0 0 10px rgba(255, 0, 85, 0.2);
 }
 
 .btn-danger:hover:not(:disabled) {
-    background: #c82333;
+    background: rgba(255, 0, 85, 0.3);
+    box-shadow:
+        0 0 15px rgba(255, 0, 85, 0.4),
+        inset 0 0 10px rgba(255, 0, 85, 0.1);
+    transform: translateY(-2px);
+}
+
+.btn-danger:active:not(:disabled) {
+    transform: translateY(0);
 }
 
 .btn-danger:disabled {
-    opacity: 0.5;
+    opacity: 0.3;
     cursor: not-allowed;
+    box-shadow: none;
 }
 
 /* =============================================================================
    RESPONSIVE DESIGN
+   Адаптация для мобильных устройств
    ============================================================================= */
 
 @media (max-width: 768px) {
@@ -301,15 +582,22 @@
     }
 
     .add-pool-form .form-group.compact {
-        margin-bottom: 1rem;
+        width: 100%;
+        min-width: unset;
+        margin-bottom: var(--spacing-md);
+    }
+
+    .add-pool-form .form-group.compact:last-of-type {
+        margin-bottom: 0;
     }
 
     .multi-control-buttons {
         flex-direction: column;
     }
 
-    .multi-control-buttons .btn {
-        min-width: 100%;
+    .multi-control-buttons .btn-cyber {
+        width: 100%;
+        min-width: unset;
     }
 
     .comparison-table {
@@ -318,29 +606,36 @@
 
     .comparison-table th,
     .comparison-table td {
-        padding: 0.5rem 0.25rem;
+        padding: var(--spacing-sm);
     }
 }
 
 /* =============================================================================
-   ANIMATIONS
+   ACCESSIBILITY - REDUCED MOTION
+   Отключение анимаций для пользователей с prefers-reduced-motion
    ============================================================================= */
 
-@keyframes pulse {
-    0%, 100% {
-        opacity: 1;
+@media (prefers-reduced-motion: reduce) {
+    .status-running {
+        animation: none;
     }
-    50% {
-        opacity: 0.5;
-    }
-}
 
-.status-running .status-badge {
-    animation: pulse 2s infinite;
+    .comparison-table tbody tr {
+        transition: none;
+    }
+
+    .btn-danger {
+        transition: none;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+        transform: none;
+    }
 }
 
 /* =============================================================================
    SCREEN VISIBILITY
+   Управление отображением экранов
    ============================================================================= */
 
 .screen {

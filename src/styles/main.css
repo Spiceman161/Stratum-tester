@@ -1187,16 +1187,16 @@ body::before {
 }
 
 .add-pool-section {
-    background: var(--bg-card);
+    background: var(--bg-darker); /* Темный фон для лучшей читаемости неоновых цветов */
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
     padding: var(--spacing-lg);
     border-radius: var(--radius-lg);
-    border: 1px solid var(--border-dim);
+    border: 1px solid var(--border-neon);
     margin-bottom: var(--spacing-lg);
     box-shadow:
-        0 0 15px rgba(0, 255, 255, 0.1),
-        inset 0 0 25px rgba(0, 0, 0, 0.5);
+        0 0 15px rgba(0, 255, 255, 0.2),
+        inset 0 0 25px rgba(0, 0, 0, 0.8);
 }
 
 .form-row {
@@ -1256,7 +1256,7 @@ body::before {
 }
 
 .comparison-table-container {
-    background: var(--bg-card);
+    background: var(--bg-darker); /* Темный фон для лучшей читаемости таблицы */
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
     padding: var(--spacing-lg);
@@ -1265,8 +1265,8 @@ body::before {
     margin-bottom: var(--spacing-lg);
     overflow-x: auto;
     box-shadow:
-        0 0 20px rgba(0, 255, 255, 0.15),
-        inset 0 0 30px rgba(0, 0, 0, 0.5);
+        0 0 20px rgba(0, 255, 255, 0.2),
+        inset 0 0 30px rgba(0, 0, 0, 0.8);
 }
 
 .comparison-table {
