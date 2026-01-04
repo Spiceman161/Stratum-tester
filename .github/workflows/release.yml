@@ -149,9 +149,75 @@ jobs:
           asset_name: StratumTest-v${{ needs.create-release.outputs.version }}-Windows-x64.exe.sha256
           asset_content_type: text/plain
 
+  build-linux:
+    name: Build Linux Release
+    needs: create-release
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev \
+            build-essential \
+            curl \
+            wget \
+            file \
+            libssl-dev \
+            libgtk-3-dev \
+            libayatana-appindicator3-dev \
+            librsvg2-dev
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version "^2.0.0"
+
+      - name: Cache Cargo
+        uses: actions/cache@v3
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+          key: ${{ runner.os }}-cargo-release-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Build Tauri app
+        run: |
+          cd src-tauri
+          cargo tauri build --verbose
+
+      - name: Prepare and Upload Linux Assets
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="${{ needs.create-release.outputs.version }}"
+          
+          # Find and Rename AppImage
+          APPIMAGE_PATH=$(find src-tauri/target/release/bundle/appimage -name "*.AppImage" | head -n 1)
+          if [ -f "$APPIMAGE_PATH" ]; then
+            NEW_APPIMAGE="StratumTester-v${VERSION}-Linux-x64.AppImage"
+            mv "$APPIMAGE_PATH" "$NEW_APPIMAGE"
+            echo "Uploading $NEW_APPIMAGE..."
+            gh release upload ${{ github.ref_name }} "$NEW_APPIMAGE"
+          fi
+
+          # Find and Rename Deb
+          DEB_PATH=$(find src-tauri/target/release/bundle/deb -name "*.deb" | head -n 1)
+          if [ -f "$DEB_PATH" ]; then
+            NEW_DEB="StratumTester-v${VERSION}-Linux-x64.deb"
+            mv "$DEB_PATH" "$NEW_DEB"
+            echo "Uploading $NEW_DEB..."
+            gh release upload ${{ github.ref_name }} "$NEW_DEB"
+          fi
+
   notify-release:
     name: Notify Release Complete
-    needs: [create-release, build-windows]
+    needs: [create-release, build-windows, build-linux]
     runs-on: ubuntu-latest
 
     steps:
