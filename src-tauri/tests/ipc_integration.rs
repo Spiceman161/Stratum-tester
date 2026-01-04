@@ -1,6 +1,6 @@
 /// Integration tests for Tauri IPC commands
 ///
-/// Tests the complete workflow of the StratumTest application through Tauri commands:
+/// Tests the complete workflow of the StratumTester application through Tauri commands:
 /// - start_test (configuration validation, session creation)
 /// - get_current_metrics (real-time dashboard data)
 /// - stop_test (session termination)
@@ -12,7 +12,7 @@ use stratum_test_lib::models::*;
 
 // Note: These are unit-level integration tests that test the command logic
 // without running the actual Tauri application. For full E2E testing with
-// real network operations, see stratumtest_e2e_integration.rs
+// real network operations, see StratumTester_e2e_integration.rs
 
 mod ipc_commands {
     use super::*;

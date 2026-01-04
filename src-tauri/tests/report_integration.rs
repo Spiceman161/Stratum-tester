@@ -79,7 +79,7 @@ fn create_sample_report() -> TestReport {
 
 #[test]
 fn test_html_export_creates_file() {
-    let temp_dir = std::env::temp_dir().join("stratumtest_html_tests");
+    let temp_dir = std::env::temp_dir().join("StratumTester_html_tests");
     let _ = fs::create_dir_all(&temp_dir);
 
     let report = create_sample_report();
@@ -100,7 +100,7 @@ fn test_html_export_creates_file() {
 
 #[test]
 fn test_html_export_contains_title() {
-    let temp_dir = std::env::temp_dir().join("stratumtest_html_tests");
+    let temp_dir = std::env::temp_dir().join("StratumTester_html_tests");
     let _ = fs::create_dir_all(&temp_dir);
 
     let report = create_sample_report();
@@ -112,8 +112,8 @@ fn test_html_export_contains_title() {
     );
 
     let content = fs::read_to_string(&output_path).expect("Failed to read HTML file");
-    assert!(content.contains("STRATUMTEST REPORT"));
-    assert!(content.contains("StratumTest Report"));
+    assert!(content.contains("StratumTester REPORT"));
+    assert!(content.contains("StratumTester Report"));
 
     // Cleanup
     let _ = fs::remove_file(&output_path);
@@ -122,7 +122,7 @@ fn test_html_export_contains_title() {
 
 #[test]
 fn test_html_export_contains_pool_info() {
-    let temp_dir = std::env::temp_dir().join("stratumtest_html_tests");
+    let temp_dir = std::env::temp_dir().join("StratumTester_html_tests");
     let _ = fs::create_dir_all(&temp_dir);
 
     let report = create_sample_report();
@@ -149,7 +149,7 @@ fn test_html_export_contains_pool_info() {
 
 #[test]
 fn test_html_export_contains_metrics() {
-    let temp_dir = std::env::temp_dir().join("stratumtest_html_tests");
+    let temp_dir = std::env::temp_dir().join("StratumTester_html_tests");
     let _ = fs::create_dir_all(&temp_dir);
 
     let report = create_sample_report();
@@ -175,7 +175,7 @@ fn test_html_export_contains_metrics() {
 
 #[test]
 fn test_html_export_contains_disconnect_log() {
-    let temp_dir = std::env::temp_dir().join("stratumtest_html_tests");
+    let temp_dir = std::env::temp_dir().join("StratumTester_html_tests");
     let _ = fs::create_dir_all(&temp_dir);
 
     let report = create_sample_report();
@@ -199,7 +199,7 @@ fn test_html_export_contains_disconnect_log() {
 
 #[test]
 fn test_html_export_contains_server_assessment() {
-    let temp_dir = std::env::temp_dir().join("stratumtest_html_tests");
+    let temp_dir = std::env::temp_dir().join("StratumTester_html_tests");
     let _ = fs::create_dir_all(&temp_dir);
 
     let report = create_sample_report();
@@ -224,7 +224,7 @@ fn test_html_export_contains_server_assessment() {
 
 #[test]
 fn test_html_export_contains_valid_html_structure() {
-    let temp_dir = std::env::temp_dir().join("stratumtest_html_tests");
+    let temp_dir = std::env::temp_dir().join("StratumTester_html_tests");
     let _ = fs::create_dir_all(&temp_dir);
 
     let report = create_sample_report();
@@ -253,7 +253,7 @@ fn test_html_export_contains_valid_html_structure() {
 
 #[test]
 fn test_html_export_contains_rating_colors() {
-    let temp_dir = std::env::temp_dir().join("stratumtest_html_tests");
+    let temp_dir = std::env::temp_dir().join("StratumTester_html_tests");
     let _ = fs::create_dir_all(&temp_dir);
 
     let report = create_sample_report();
@@ -276,7 +276,7 @@ fn test_html_export_contains_rating_colors() {
 
 #[test]
 fn test_html_export_no_server_assessment() {
-    let temp_dir = std::env::temp_dir().join("stratumtest_html_tests");
+    let temp_dir = std::env::temp_dir().join("StratumTester_html_tests");
     let _ = fs::create_dir_all(&temp_dir);
 
     let mut report = create_sample_report();
@@ -307,7 +307,7 @@ fn test_html_export_no_server_assessment() {
 
 #[test]
 fn test_pdf_export_creates_file() {
-    let temp_dir = std::env::temp_dir().join("stratumtest_pdf_tests");
+    let temp_dir = std::env::temp_dir().join("StratumTester_pdf_tests");
     let _ = fs::create_dir_all(&temp_dir);
 
     let report = create_sample_report();
@@ -330,7 +330,7 @@ fn test_pdf_export_creates_file() {
 
 #[test]
 fn test_pdf_export_file_size_reasonable() {
-    let temp_dir = std::env::temp_dir().join("stratumtest_pdf_tests");
+    let temp_dir = std::env::temp_dir().join("StratumTester_pdf_tests");
     let _ = fs::create_dir_all(&temp_dir);
 
     let report = create_sample_report();
@@ -353,7 +353,7 @@ fn test_pdf_export_file_size_reasonable() {
 
 #[test]
 fn test_pdf_export_contains_pool_info() {
-    let temp_dir = std::env::temp_dir().join("stratumtest_pdf_tests");
+    let temp_dir = std::env::temp_dir().join("StratumTester_pdf_tests");
     let _ = fs::create_dir_all(&temp_dir);
 
     let report = create_sample_report();
@@ -366,7 +366,7 @@ fn test_pdf_export_contains_pool_info() {
     let content_str = String::from_utf8_lossy(&content);
 
     // Check for some text content in PDF
-    assert!(content_str.contains("STRATUMTEST REPORT") || content_str.contains("StratumTest")); // At least one variant
+    assert!(content_str.contains("StratumTester REPORT") || content_str.contains("StratumTester")); // At least one variant
     assert!(content_str.contains("stratum+tcp") || content_str.contains("3333"));
 
     // Cleanup
@@ -376,7 +376,7 @@ fn test_pdf_export_contains_pool_info() {
 
 #[test]
 fn test_pdf_export_with_server_assessment() {
-    let temp_dir = std::env::temp_dir().join("stratumtest_pdf_tests");
+    let temp_dir = std::env::temp_dir().join("StratumTester_pdf_tests");
     let _ = fs::create_dir_all(&temp_dir);
 
     let report = create_sample_report();
@@ -413,7 +413,7 @@ fn test_pdf_export_invalid_path() {
 
 #[test]
 fn test_export_html_through_interface() {
-    let temp_dir = std::env::temp_dir().join("stratumtest_export_tests");
+    let temp_dir = std::env::temp_dir().join("StratumTester_export_tests");
     let _ = fs::create_dir_all(&temp_dir);
 
     let report = create_sample_report();
@@ -435,7 +435,7 @@ fn test_export_html_through_interface() {
 
 #[test]
 fn test_export_pdf_through_interface() {
-    let temp_dir = std::env::temp_dir().join("stratumtest_export_tests");
+    let temp_dir = std::env::temp_dir().join("StratumTester_export_tests");
     let _ = fs::create_dir_all(&temp_dir);
 
     let report = create_sample_report();

@@ -15,7 +15,7 @@ use uuid::Uuid;
 ///
 /// 1. **PoolIdleTimeout** - Pool disconnected due to idle time (no shares submitted)
 ///    - Detected when time since last `mining.notify` >= 8 minutes (480 seconds)
-///    - This is EXPECTED behavior for StratumTest (we don't submit shares)
+///    - This is EXPECTED behavior for StratumTester (we don't submit shares)
 ///    - Should NOT negatively affect rating
 ///
 /// 2. **PoolRequested** - Pool requested reconnection via `client.reconnect` message

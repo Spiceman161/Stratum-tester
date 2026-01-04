@@ -9,7 +9,7 @@
 
 ## Overview
 
-Iteration 5 implements robust automatic reconnection logic when the Stratum connection is lost. The module distinguishes between three types of disconnections (Network Error, Pool Idle Timeout, Pool Requested) and applies appropriate recovery strategies. This is critical because StratumTest doesn't submit shares, causing pools to disconnect idle workers after ~10 minutes—an expected behavior that must not negatively impact connection quality ratings.
+Iteration 5 implements robust automatic reconnection logic when the Stratum connection is lost. The module distinguishes between three types of disconnections (Network Error, Pool Idle Timeout, Pool Requested) and applies appropriate recovery strategies. This is critical because StratumTester doesn't submit shares, causing pools to disconnect idle workers after ~10 minutes—an expected behavior that must not negatively impact connection quality ratings.
 
 The auto-reconnect implementation includes:
 - **Exponential backoff** strategy (1s → 2s → 4s → 8s → max 60s) to avoid hammering the server
@@ -563,4 +563,4 @@ Module 21 provides a production-ready auto-reconnect mechanism that:
 - ✅ Distinguishes between expected timeouts (no rating impact) and true network errors
 - ✅ Integrates with existing Stratum V1 client lifecycle
 
-The implementation follows PRD Section 3.6 specifications and enables StratumTest to accurately diagnose pool connection quality despite the inherent limitation that idle workers are disconnected after ~10 minutes.
+The implementation follows PRD Section 3.6 specifications and enables StratumTester to accurately diagnose pool connection quality despite the inherent limitation that idle workers are disconnected after ~10 minutes.

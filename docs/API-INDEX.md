@@ -1,6 +1,6 @@
-# StratumTest Documentation Index
+# StratumTester Documentation Index
 
-Navigation guide for StratumTest documentation. Use this index to find relevant modules and architecture documentation.
+Navigation guide for StratumTester documentation. Use this index to find relevant modules and architecture documentation.
 
 ## Core Implementation (Iteration 1-2)
 
@@ -30,7 +30,7 @@ Navigation guide for StratumTest documentation. Use this index to find relevant 
 
 - [**06 - Event Logging & Russian Mining Jargon**](modules/06-logging-system.md) (NEW - Phase 2)
   - Dual logging (file rotation + real-time UI emission)
-  - Daily rotating logs to %APPDATA%/StratumTest/logs/
+  - Daily rotating logs to %APPDATA%/StratumTester/logs/
   - Russian mining jargon formatter (11 event types, 4 disconnect types)
   - Tauri event emission (app-log-event) with LogEvent struct
   - Milestone progress messages (60s, 5min, 10min, 15min, 30min, 1h)
@@ -253,7 +253,7 @@ src-tauri/src/
 │
 ├── logging/             # Phase 2 (Module 06 - COMPLETE)
 │   ├── mod.rs          # Module exports (format_event, format_milestone, emit_log)
-│   ├── file_logger.rs  # Daily log rotation to %APPDATA%/StratumTest/logs/
+│   ├── file_logger.rs  # Daily log rotation to %APPDATA%/StratumTester/logs/
 │   ├── ui_logger.rs    # Tauri event emission (LogEvent struct)
 │   ├── jargon.rs       # Russian mining jargon formatter (11 events, 4 disconnect types)
 │   └── tests in each file

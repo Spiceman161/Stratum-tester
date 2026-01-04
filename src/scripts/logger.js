@@ -1,5 +1,5 @@
 /**
- * EventLogger - Real-time log display for StratumTest
+ * EventLogger - Real-time log display for StratumTester
  *
  * Listens to backend log events and displays them in a scrollable panel.
  * Implements circular buffer (max 500 entries) with auto-scroll.

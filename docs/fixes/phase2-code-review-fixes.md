@@ -203,7 +203,7 @@ match latest_log {
 ```
 
 **Attack Vector Mitigated:**
-1. Attacker creates symlink in log directory: `%APPDATA%/StratumTest/logs/malicious.log -> C:/Windows/System32/config/SAM`
+1. Attacker creates symlink in log directory: `%APPDATA%/StratumTester/logs/malicious.log -> C:/Windows/System32/config/SAM`
 2. Without validation: `download_logs` returns `C:/Windows/System32/config/SAM` path
 3. With validation: Canonicalized path detected as outside log_dir → security violation error
 

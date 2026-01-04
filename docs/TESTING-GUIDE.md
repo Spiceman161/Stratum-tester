@@ -1,8 +1,8 @@
-# StratumTest Testing Guide
+# StratumTester Testing Guide
 
 ## Overview
 
-This guide documents the comprehensive test suite for StratumTest, created during Iteration 1: Project Setup & Core Structures. The tests ensure data model integrity, state management correctness, and Tauri IPC command functionality.
+This guide documents the comprehensive test suite for StratumTester, created during Iteration 1: Project Setup & Core Structures. The tests ensure data model integrity, state management correctness, and Tauri IPC command functionality.
 
 **Test Statistics:**
 - Total Tests: 122
@@ -1964,7 +1964,7 @@ SetupConnection Configuration (2 tests):
   - Validates pool address and port preserved
 
 - test_setup_connection_vendor_info
-  - Validates StratumTest vendor identification
+  - Validates StratumTester vendor identification
 
 **Coverage:** 100% of all message types and error paths
 
@@ -3206,12 +3206,12 @@ Tests verify log directory management and file appender creation:
 
 - `test_get_log_dir_not_empty` - Path is properly constructed
 - `test_get_log_dir_ends_with_logs` - Ends with "logs" directory
-- `test_get_log_dir_contains_stratum_test` - Contains "StratumTest" in path
+- `test_get_log_dir_contains_stratum_test` - Contains "StratumTester" in path
 - `test_get_log_dir_path_structure` - Has at least 2 path components
 - `test_create_file_appender_returns_appender` - Appender creation succeeds
 - `test_get_log_dir_fallback_with_no_config_dir` - Handles fallback case
 - `test_log_dir_path_consistency` - Multiple calls return same path
-- `test_log_dir_ends_with_correct_segments` - Verifies StratumTest/logs structure
+- `test_log_dir_ends_with_correct_segments` - Verifies StratumTester/logs structure
 
 **Coverage:** 100% of file logger functions, all edge cases with directory paths
 

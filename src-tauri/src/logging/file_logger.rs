@@ -1,13 +1,13 @@
 /// File logging with daily rotation
 ///
-/// Logs are stored in %APPDATA%/StratumTest/logs/ on Windows
-/// with daily rotation (stratum-test.YYYY-MM-DD.log)
+/// Logs are stored in %APPDATA%/StratumTester/logs/ on Windows
+/// with daily rotation (stratum-tester.YYYY-MM-DD.log)
 use std::path::PathBuf;
 use tracing_appender::rolling::RollingFileAppender;
 
 /// Get the log directory path
 ///
-/// Returns: `%APPDATA%/StratumTest/logs/` on Windows
+/// Returns: `%APPDATA%/StratumTester/logs/` on Windows
 ///
 /// # Example
 /// ```no_run
@@ -16,7 +16,7 @@ use tracing_appender::rolling::RollingFileAppender;
 /// ```
 pub fn get_log_dir() -> PathBuf {
     let mut path = dirs::config_dir().unwrap_or_else(|| PathBuf::from("."));
-    path.push("StratumTest");
+    path.push("StratumTester");
     path.push("logs");
     path
 }
@@ -44,8 +44,8 @@ pub fn create_file_appender() -> RollingFileAppender {
     std::fs::create_dir_all(&log_dir).ok();
 
     // Create rolling appender with daily rotation
-    // Files will be named: stratum-test.YYYY-MM-DD.log
-    tracing_appender::rolling::daily(log_dir, "stratum-test.log")
+    // Files will be named: stratum-tester.YYYY-MM-DD.log
+    tracing_appender::rolling::daily(log_dir, "stratum-tester.log")
 }
 
 #[cfg(test)]
@@ -75,15 +75,15 @@ mod tests {
         let log_dir = get_log_dir();
         let path_str = log_dir.to_string_lossy();
         assert!(
-            path_str.contains("StratumTest"),
-            "Log directory should contain 'StratumTest'"
+            path_str.contains("StratumTester"),
+            "Log directory should contain 'StratumTester'"
         );
     }
 
     #[test]
     fn test_get_log_dir_path_structure() {
         let log_dir = get_log_dir();
-        // Verify the path has at least 3 components: config_dir/StratumTest/logs
+        // Verify the path has at least 3 components: config_dir/StratumTester/logs
         assert!(
             log_dir.components().count() >= 2,
             "Log directory should have multiple path components"
@@ -129,13 +129,13 @@ mod tests {
             );
         }
 
-        // Second to last should be "StratumTest"
+        // Second to last should be "StratumTester"
         if components.len() >= 2 {
             let second_last = &components[components.len() - 2];
             assert_eq!(
                 second_last.as_os_str().to_string_lossy(),
-                "StratumTest",
-                "Second to last component should be 'StratumTest'"
+                "StratumTester",
+                "Second to last component should be 'StratumTester'"
             );
         }
     }

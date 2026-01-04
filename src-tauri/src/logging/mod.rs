@@ -1,7 +1,7 @@
 /// Logging system with file rotation and UI emission
 ///
-/// This module provides comprehensive logging for StratumTest with:
-/// - Daily rotating file logs to %APPDATA%/StratumTest/logs/
+/// This module provides comprehensive logging for StratumTester with:
+/// - Daily rotating file logs to %APPDATA%/StratumTester/logs/
 /// - Real-time log emission to UI via Tauri events
 /// - Russian mining jargon formatting for user-friendly messages
 pub mod file_logger;

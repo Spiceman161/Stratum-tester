@@ -1,4 +1,4 @@
-/// Data models for StratumTest application
+/// Data models for StratumTester application
 ///
 /// This module contains all core data structures used throughout the application,
 /// including configuration, session state, measurements, and reports.

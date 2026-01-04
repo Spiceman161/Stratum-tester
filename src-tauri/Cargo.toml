@@ -1,17 +1,17 @@
 [package]
-name = "stratum-test"
+name = "stratum-tester"
 version = "1.0.0"
 description = "Desktop diagnostic tool for mining pool connection quality testing"
-authors = ["StratumTest Team"]
+authors = ["StratumTester Team"]
 license = "PolyForm-Noncommercial-1.0.0"
 edition = "2021"
 
 [lib]
-name = "stratum_test_lib"
+name = "stratum_tester_lib"
 crate-type = ["staticlib", "cdylib", "lib"]
 
 [[bin]]
-name = "stratum-test"
+name = "stratum-tester"
 path = "src/main.rs"
 
 [dependencies]

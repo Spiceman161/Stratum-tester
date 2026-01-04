@@ -1,202 +1,222 @@
-# StratumTest
+# StratumTester
 
 <div align="center">
 
-**A desktop diagnostic tool for testing mining pool connection quality without GPU load**
+**Десктопное приложение для диагностики качества подключения к майнинг-пулам без нагрузки на GPU**
 
 [![License: PolyForm Noncommercial](https://img.shields.io/badge/License-PolyForm%20Noncommercial-blue.svg)](LICENSE)
 [![Tauri](https://img.shields.io/badge/Tauri-2.0-blue.svg)](https://tauri.app/)
 [![Rust](https://img.shields.io/badge/Rust-2021-orange.svg)](https://www.rust-lang.org/)
 
-[Features](#features) • [Installation](#installation) • [Usage](#usage) • [Documentation](#documentation) • [FAQ](#faq)
+[Возможности](#возможности) • [Установка](#установка) • [Использование](#использование) • [Документация](#документация) • [FAQ](#faq)
 
 </div>
 
 ---
 
-## Overview
+## Обзор
 
-**StratumTest** is a Windows desktop application designed to diagnose mining pool connection quality without placing load on your GPU. It emulates Stratum V1/V2 clients, measures network and application-level latency, and generates detailed color-coded reports to help you identify connectivity issues before they affect your mining operation.
+**StratumTester** — это десктопное приложение для Windows, предназначенное для диагностики качества подключения к майнинг-пулам без нагрузки на GPU. Программа эмулирует клиенты Stratum V1/V2, измеряет сетевую задержку и задержку на уровне приложения, а также генерирует подробные цветные отчёты, помогающие выявить проблемы с подключением до того, как они повлияют на вашу майнинг-ферму.
 
-### Why StratumTest?
+### Зачем нужен StratumTester?
 
-Miners often face problems with stale shares and lost profitability due to unstable pool connections. Traditional diagnostics are difficult because:
+Майнеры часто сталкиваются с проблемами устаревших шар и потери прибыльности из-за нестабильного подключения к пулу. Традиционная диагностика затруднена, потому что:
 
-- Standard ICMP ping doesn't reflect real Stratum protocol latency
-- Testing requires running an actual miner with hardware load
-- No simple tool exists for long-term connection stability monitoring
+- Стандартный ICMP ping не отражает реальную задержку протокола Stratum
+- Для тестирования требуется запуск настоящего майнера с нагрузкой на оборудование
+- Нет простого инструмента для долгосрочного мониторинга стабильности подключения
 
-**StratumTest solves these problems** by providing:
+**StratumTester решает эти проблемы**, предоставляя:
 
-- ✅ Stratum V1/V2 client emulation without computational load
-- ✅ Dual monitoring: network ping + application-level latency
-- ✅ Long-duration testing (up to 24 hours) with detailed logging
-- ✅ Visual reports with quality ratings and recommendations
-- ✅ Multi-pool comparison (test up to 10 pools simultaneously)
-
----
-
-## Features
-
-### 🔌 Core Features
-
-#### 1. **Stratum Client Emulation**
-- Full Stratum V1 protocol support (mining.subscribe, mining.authorize, mining.notify)
-- Stratum V2 protocol support with binary framing
-- Automatic keep-alive to maintain session
-- Intelligent auto-reconnect with exponential backoff
-- Comprehensive connection event logging
-
-#### 2. **Dual Latency Monitoring**
-- **ICMP Ping**: Network-level round-trip time (every 1 second)
-- **Stratum Latency**: Application-level response time measurement
-- Real-time calculation of min/avg/max/jitter for both metrics
-- Packet loss tracking
-- TCP ping fallback when ICMP is blocked (planned)
-
-#### 3. **Test Configuration**
-- Easy pool configuration (address, port, worker name, password)
-- Protocol selection (Stratum V1 / V2)
-- Flexible test duration (1 minute to 24 hours)
-- 8 preset durations + custom option
-- Input validation with clear error messages
-
-#### 4. **Real-time Dashboard**
-- Live connection status indicator
-- Current ICMP ping and Stratum latency display
-- Test timer (elapsed / remaining)
-- Job counter (tasks received from pool)
-- Disconnect counter with classification
-- Session uptime percentage
-- **Live latency graph** (Chart.js) with dual lines
-- Stop test button for early termination
-
-#### 5. **Intelligent Disconnection Classification** ⭐
-Distinguishes between different types of connection drops:
-- 🔴 **Network Errors** - Real connectivity problems (affects rating)
-- 🟡 **Pool Idle Timeouts** - Expected behavior when not submitting shares (neutral)
-- 🔵 **Pool Requested** - Planned reconnections initiated by pool (neutral)
-
-This ensures diagnostic accuracy - idle timeouts don't incorrectly penalize connection quality.
-
-#### 6. **Pool Server Assessment** ⭐
-- **Server Processing Time** calculation (Stratum response - ICMP RTT)
-- Protocol capability detection (mining extensions, vardiff, etc.)
-- Server software identification
-- Performance rating independent of your network quality
-
-#### 7. **Comprehensive Test Reports**
-- Color-coded quality ratings (Excellent/Good/Acceptable/Poor)
-- Overall connection score (0-100)
-- Detailed metrics breakdown:
-  - Network Quality (ICMP ping, packet loss, jitter)
-  - Server Performance (processing time, protocol capabilities)
-  - Connection Stability (uptime, classified disconnections)
-- Full-duration latency graph with disconnect markers
-- Detailed disconnection log with timestamps and classifications
-- Export formats: **PDF**, **PNG**, **HTML**
-
-#### 8. **Multi-Pool Testing** ⭐
-- Test up to 10 pools simultaneously
-- Real-time comparison table
-- Shared ICMP pinger (efficient resource usage)
-- UI update batching (500ms) for smooth performance
-- Adaptive memory management for 24-hour tests
-- **Comparative Report** with pool ranking and recommendations
+- ✅ Эмуляцию клиента Stratum V1/V2 без вычислительной нагрузки
+- ✅ Двойной мониторинг: сетевой ping + задержка на уровне приложения
+- ✅ Длительное тестирование (до 24 часов) с подробным логированием
+- ✅ Визуальные отчёты с оценкой качества и рекомендациями
+- ✅ Сравнение нескольких пулов (тестирование до 10 пулов одновременно)
 
 ---
 
-## Screenshots
+## Возможности
 
-### Dashboard
+### 🔌 Основные функции
+
+#### 1. **Эмуляция клиента Stratum**
+- Полная поддержка протокола Stratum V1 (mining.subscribe, mining.authorize, mining.notify)
+- Поддержка протокола Stratum V2 с бинарным фреймингом
+- Автоматический keep-alive для поддержания сессии
+- Интеллектуальное автопереподключение с экспоненциальной задержкой
+- Комплексное логирование событий подключения
+
+#### 2. **Двойной мониторинг задержки**
+- **ICMP Ping**: Сетевое время отклика (каждую 1 секунду)
+- **Задержка Stratum**: Измерение времени отклика на уровне приложения
+- Расчёт min/avg/max/jitter для обеих метрик в реальном времени
+- Отслеживание потери пакетов
+- TCP ping в качестве резерва при блокировке ICMP (планируется)
+
+#### 3. **Настройка теста**
+- Простая настройка пула (адрес, порт, имя воркера, пароль)
+- Выбор протокола (Stratum V1 / V2)
+- Гибкая длительность теста (от 1 минуты до 24 часов)
+- 8 предустановленных длительностей + пользовательский вариант
+- Валидация ввода с понятными сообщениями об ошибках
+
+#### 4. **Реалтайм дашборд**
+- Индикатор статуса подключения в реальном времени
+- Отображение текущего ICMP ping и задержки Stratum
+- Таймер теста (прошло / осталось)
+- Счётчик задач (полученных от пула)
+- Счётчик разрывов соединения с классификацией
+- Процент аптайма сессии
+- **Живой график задержки** (Chart.js) с двумя линиями
+- Кнопка остановки теста для досрочного завершения
+
+#### 5. **Интеллектуальная классификация разрывов соединения** ⭐
+Различает разные типы разрывов подключения:
+- 🔴 **Сетевые ошибки** - Реальные проблемы с подключением (влияют на рейтинг)
+- 🟡 **Таймаут простоя пула** - Ожидаемое поведение при отсутствии отправки шар (нейтрально)
+- 🔵 **Запрос пула** - Плановые переподключения, инициированные пулом (нейтрально)
+
+Это обеспечивает точность диагностики - таймауты простоя не снижают оценку качества подключения.
+
+#### 6. **Оценка сервера пула** ⭐
+- Расчёт **времени обработки сервером** (Stratum response - ICMP RTT)
+- Определение возможностей протокола (mining extensions, vardiff и т.д.)
+- Идентификация программного обеспечения сервера
+- Оценка производительности независимо от качества вашей сети
+
+#### 7. **Подробные отчёты о тестировании**
+- Цветные оценки качества (Отлично/Хорошо/Приемлемо/Плохо)
+- Общий балл подключения (0-100)
+- Детальная разбивка метрик:
+  - Качество сети (ICMP ping, потеря пакетов, jitter)
+  - Производительность сервера (время обработки, возможности протокола)
+  - Стабильность подключения (аптайм, классифицированные разрывы)
+- График задержки за весь период с маркерами разрывов
+- Подробный лог разрывов соединения с временными метками и классификацией
+- Форматы экспорта: **PDF**, **PNG**, **HTML**
+
+#### 8. **Мультипул-тестирование** ⭐
+- Тестирование до 10 пулов одновременно
+- Таблица сравнения в реальном времени
+- Общий ICMP пингер (эффективное использование ресурсов)
+- Батчинг обновлений UI (500мс) для плавной работы
+- Адаптивное управление памятью для 24-часовых тестов
+- **Сравнительный отчёт** с рейтингом пулов и рекомендациями
+
+---
+
+## Скриншоты
+
+### Дашборд
 ![Dashboard](docs/screenshots/dashboard.png)
-*Real-time metrics monitoring with dual-latency graph*
+*Мониторинг метрик в реальном времени с графиком двойной задержки*
 
-### Test Report
+### Отчёт о тестировании
 ![Report](docs/screenshots/report.png)
-*Comprehensive color-coded quality report*
+*Подробный цветной отчёт о качестве*
 
-### Multi-Pool Comparison
+### Сравнение пулов
 ![Multi-Pool](docs/screenshots/multi-pool.png)
-*Compare up to 10 pools side-by-side*
+*Сравнение до 10 пулов side-by-side*
 
 ---
 
-## Installation
+## Установка
 
-### System Requirements
+### Системные требования
 
-- **OS**: Windows 10/11 (64-bit)
-- **RAM**: 256 MB minimum, 512 MB recommended for multi-pool tests
-- **Disk**: 50 MB free space
-- **Network**: Active internet connection
-- **Privileges**: Administrator rights (required for ICMP ping)
+- **ОС**: Windows 10/11 (64-bit)
+- **RAM**: 256 МБ минимум, 512 МБ рекомендуется для мультипул-тестов
+- **Диск**: 50 МБ свободного места
+- **Сеть**: Активное интернет-подключение
+- **Привилегии**: Права администратора (требуются для ICMP ping)
 
-### Download
+### Скачивание
 
-1. Download the latest release from [Releases](https://github.com/Spiceman161/Stratum-tester/releases)
-2. Extract `StratumTest.exe` to any folder
-3. Run as Administrator (right-click → "Run as administrator")
+1. Скачайте последний релиз с [Releases](https://github.com/Spiceman161/Stratum-tester/releases)
+2. Извлеките `StratumTester.exe` в любую папку
+3. Запустите от имени администратора (ПКМ → "Запуск от имени администратора")
 
-### Building from Source
+### Пользователи macOS
 
-Requirements:
+⚠️ **Важно:** Данное приложение не имеет code signing для macOS. При первом запуске вам потребуется:
+
+1. Попробуйте открыть StratumTester.app → Вы увидите предупреждение безопасности
+2. Откройте `Системные настройки` → `Конфиденциальность и безопасность`
+3. Прокрутите вниз и нажмите кнопку "Всё равно открыть" (Open Anyway)
+4. Подтвердите паролем
+
+Это требуется **только один раз**. После этого приложение будет открываться нормально.
+
+**Альтернатива (Терминал):**
+```bash
+xattr -dr com.apple.quarantine /path/to/StratumTester.app
+```
+
+⚠️ **Внимание для macOS 15.1 Sequoia и новее:** В последних версиях macOS Apple значительно ужесточила безопасность. Кнопка "Всё равно открыть" может отсутствовать, что делает запуск неподписанных приложений невозможным без дополнительных действий. Рекомендуется использовать Windows-версию приложения.
+
+Подробнее: [Документация Apple Gatekeeper](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unidentified-developer-mh40616/)
+
+### Сборка из исходников
+
+Требования:
 - Rust 1.70+ ([rustup.rs](https://rustup.rs/))
-- Node.js 18+ (for frontend dependencies)
+- Node.js 18+ (для frontend зависимостей)
 - Tauri CLI
 
 ```bash
-# Clone repository
+# Клонировать репозиторий
 git clone https://github.com/Spiceman161/Stratum-tester.git
 cd Stratum-tester
 
-# Build Tauri app
+# Собрать Tauri приложение
 cd src-tauri
 cargo tauri build
 
-# Executable will be in: src-tauri/target/release/
+# Исполняемый файл будет в: src-tauri/target/release/
 ```
 
 ---
 
-## Usage
+## Использование
 
-### Quick Start
+### Быстрый старт
 
-1. **Launch Application**
-   - Run `StratumTest.exe` as Administrator
+1. **Запуск приложения**
+   - Запустите `StratumTester.exe` от имени администратора
 
-2. **Configure Test**
-   - **Pool Address**: Enter pool hostname or IP (e.g., `eu.stratum.slushpool.com`)
-   - **Port**: Pool port (default: 3333 for V1, 3336 for V2)
-   - **Worker**: Your worker name (format: `wallet.worker` or `username.worker`)
-   - **Password**: Usually "x" (optional, default provided)
-   - **Protocol**: Select Stratum V1 or V2
-   - **Duration**: Choose from 1 min to 24 hours
+2. **Настройка теста**
+   - **Адрес пула**: Введите hostname или IP пула (например, `eu.stratum.slushpool.com`)
+   - **Порт**: Порт пула (по умолчанию: 3333 для V1, 3336 для V2)
+   - **Воркер**: Имя вашего воркера (формат: `wallet.worker` или `username.worker`)
+   - **Пароль**: Обычно "x" (опционально, значение по умолчанию предоставлено)
+   - **Протокол**: Выберите Stratum V1 или V2
+   - **Длительность**: Выберите от 1 мин до 24 часов
 
-3. **Start Test**
-   - Click "Start Test"
-   - Monitor real-time metrics in dashboard
-   - Graph shows ICMP (blue) and Stratum (red) latency
-   - Disconnect events marked with vertical red lines
+3. **Запуск теста**
+   - Нажмите "Start Test"
+   - Следите за метриками в реальном времени на дашборде
+   - График показывает ICMP (синий) и Stratum (красный) задержку
+   - События разрыва отмечены красными вертикальными линиями
 
-4. **View Report**
-   - Test completes automatically or click "Stop Test"
-   - Review color-coded report with quality ratings
-   - Export to PDF/PNG/HTML for sharing
+4. **Просмотр отчёта**
+   - Тест завершается автоматически или нажмите "Stop Test"
+   - Изучите цветной отчёт с оценками качества
+   - Экспортируйте в PDF/PNG/HTML для отправки
 
-### Multi-Pool Testing
+### Мультипул-тестирование
 
-1. Switch to "Multi-Pool" tab
-2. Add up to 10 pool configurations
-3. Click "Start All" to test simultaneously
-4. Compare results in real-time table
-5. Generate Comparative Report with pool ranking
+1. Переключитесь на вкладку "Multi-Pool"
+2. Добавьте до 10 конфигураций пулов
+3. Нажмите "Start All" для одновременного тестирования
+4. Сравните результаты в таблице реального времени
+5. Сгенерируйте сравнительный отчёт с рейтингом пулов
 
-### Recommended Pools for Testing
+### Рекомендуемые пулы для тестирования
 
-| Pool | Stratum V1 | Stratum V2 |
-|------|-----------|-----------|
+| Пул | Stratum V1 | Stratum V2 |
+|------|-----------|-----------| 
 | Braiins Pool | `stratum+tcp://stratum.braiins.com:3333` | `stratum+tcp://stratum.braiins.com:3336` |
 | ViaBTC | `stratum+tcp://btc.viabtc.com:3333` | N/A |
 | F2Pool | `stratum+tcp://btc.f2pool.com:3333` | N/A |
@@ -204,188 +224,188 @@ cargo tauri build
 
 ---
 
-## Understanding Results
+## Интерпретация результатов
 
-### Latency Ratings
+### Оценки задержки
 
-| Metric | Excellent | Good | Acceptable | Poor |
+| Метрика | Отлично | Хорошо | Приемлемо | Плохо |
 |--------|-----------|------|------------|------|
-| **Latency** | < 50ms | 50-100ms | 100-200ms | > 200ms |
-| **Packet Loss** | 0% | < 0.5% | 0.5-1% | > 1% |
-| **Jitter** | < 10ms | 10-20ms | 20-50ms | > 50ms |
-| **Uptime** | > 99.9% | 99-99.9% | 95-99% | < 95% |
+| **Задержка** | < 50мс | 50-100мс | 100-200мс | > 200мс |
+| **Потеря пакетов** | 0% | < 0.5% | 0.5-1% | > 1% |
+| **Jitter** | < 10мс | 10-20мс | 20-50мс | > 50мс |
+| **Аптайм** | > 99.9% | 99-99.9% | 95-99% | < 95% |
 
-### Server Processing Time
+### Время обработки сервером
 
-This metric shows how fast the pool server responds, independent of your network quality:
+Эта метрика показывает, насколько быстро отвечает сервер пула, независимо от качества вашей сети:
 
-- **< 20ms** (Excellent): Fast server, low load
-- **20-50ms** (Good): Normal operation
-- **50-100ms** (Acceptable): Server under load
-- **> 100ms** (Poor): Overloaded or slow server
+- **< 20мс** (Отлично): Быстрый сервер, низкая нагрузка
+- **20-50мс** (Хорошо): Нормальная работа
+- **50-100мс** (Приемлемо): Сервер под нагрузкой
+- **> 100мс** (Плохо): Перегруженный или медленный сервер
 
-### Disconnection Types
+### Типы разрывов соединения
 
-- 🔴 **Network Error**: Real connectivity problem - investigate your internet/ISP
-- 🟡 **Pool Idle Timeout**: Expected - pool disconnects miners not submitting shares
-- 🔵 **Pool Requested**: Planned reconnection - pool maintenance or load balancing
+- 🔴 **Сетевая ошибка**: Реальная проблема с подключением - проверьте ваш интернет/провайдера
+- 🟡 **Таймаут простоя пула**: Ожидаемо - пул отключает майнеров, не отправляющих шары
+- 🔵 **Запрос пула**: Плановое переподключение - обслуживание пула или балансировка нагрузки
 
-**Note**: Only Network Errors affect your stability rating.
+**Примечание**: Только сетевые ошибки влияют на оценку стабильности.
 
 ---
 
-## Documentation
+## Документация
 
-Comprehensive documentation is available in the `docs/` directory:
+Подробная документация доступна в директории `docs/`:
 
-- **[PRD.md](docs/PRD.md)** - Complete product requirements
-- **[WORKFLOW.md](docs/WORKFLOW.md)** - Development workflow
-- **[TESTING-GUIDE.md](docs/TESTING-GUIDE.md)** - Test coverage and results
-- **[API-INDEX.md](docs/API-INDEX.md)** - Module documentation index
-- **[modules/](docs/modules/)** - Detailed module documentation
+- **[PRD.md](docs/PRD.md)** - Полные требования к продукту
+- **[WORKFLOW.md](docs/WORKFLOW.md)** - Рабочий процесс разработки
+- **[TESTING-GUIDE.md](docs/TESTING-GUIDE.md)** - Покрытие тестами и результаты
+- **[API-INDEX.md](docs/API-INDEX.md)** - Индекс документации модулей
+- **[modules/](docs/modules/)** - Детальная документация модулей
 
-### Architecture Highlights
+### Особенности архитектуры
 
 - **Frontend**: HTML5 + Vanilla JavaScript + Chart.js 4.4.0
-- **Backend**: Rust with Tokio async runtime
-- **Framework**: Tauri 2.0 (secure, lightweight desktop apps)
-- **Protocols**: Stratum V1 (JSON-RPC), Stratum V2 (binary + Noise encryption)
-- **Testing**: 658+ unit and integration tests (92%+ coverage)
+- **Backend**: Rust с асинхронным runtime Tokio
+- **Фреймворк**: Tauri 2.0 (безопасные, легковесные десктопные приложения)
+- **Протоколы**: Stratum V1 (JSON-RPC), Stratum V2 (бинарный + Noise шифрование)
+- **Тестирование**: 658+ юнит и интеграционных тестов (92%+ покрытие)
 
 ---
 
 ## FAQ
 
-### Q: Why does the pool disconnect after ~10 minutes?
+### В: Почему пул отключается примерно через ~10 минут?
 
-**A:** This is expected behavior. Since StratumTest doesn't submit shares (results of mining calculations), most pools disconnect idle workers after ~600 seconds (10 minutes) to save resources. These are classified as **Pool Idle Timeouts** (🟡 yellow) and do NOT affect your connection quality rating.
+**О:** Это ожидаемое поведение. Так как StratumTester не отправляет шары (результаты майнинговых вычислений), большинство пулов отключают простаивающих воркеров примерно через ~600 секунд (10 минут) для экономии ресурсов. Это классифицируется как **таймаут простоя пула** (🟡 жёлтый) и НЕ влияет на оценку качества вашего подключения.
 
-### Q: Do I need to enter a real wallet address?
+### В: Нужно ли вводить настоящий адрес кошелька?
 
-**A:** No. You can use any valid worker name format (e.g., `test.worker1`). StratumTest doesn't submit shares, so the wallet address doesn't matter for diagnostics.
+**О:** Нет. Вы можете использовать любое валидное имя воркера (например, `test.worker1`). StratumTester не отправляет шары, поэтому адрес кошелька не важен для диагностики.
 
-### Q: Why run as Administrator?
+### В: Зачем запускать от имени администратора?
 
-**A:** Administrator privileges are required to create raw ICMP sockets for ping functionality. Without admin rights, ICMP ping will fail (graceful degradation - Stratum latency monitoring still works).
+**О:** Права администратора требуются для создания raw ICMP сокетов для функциональности ping. Без прав администратора ICMP ping не будет работать (graceful degradation - мониторинг задержки Stratum всё равно работает).
 
-### Q: Can I test multiple pools at once?
+### В: Могу ли я тестировать несколько пулов одновременно?
 
-**A:** Yes! Use the Multi-Pool tab to test up to 10 pools simultaneously. The app uses shared resources efficiently (single ICMP socket, batched UI updates) to keep CPU and memory usage low.
+**О:** Да! Используйте вкладку Multi-Pool для одновременного тестирования до 10 пулов. Приложение эффективно использует общие ресурсы (единый ICMP сокет, батчинг обновлений UI) для низкого потребления CPU и памяти.
 
-### Q: Is my password safe?
+### В: Безопасен ли мой пароль?
 
-**A:** Yes. Passwords are:
-- Only stored in memory during the test session
-- Never written to disk
-- Redacted in log output (shown as `[REDACTED]`)
-- Only transmitted to the pool you configure
+**О:** Да. Пароли:
+- Хранятся только в памяти во время тестовой сессии
+- Никогда не записываются на диск
+- Скрыты в логах (показываются как `[REDACTED]`)
+- Передаются только на пул, который вы настроили
 
-### Q: What's the difference between ICMP ping and Stratum latency?
+### В: В чём разница между ICMP ping и задержкой Stratum?
 
-**A:**
-- **ICMP Ping**: Network-level round-trip time (layer 3)
-- **Stratum Latency**: Application-level response time including pool server processing
+**О:**
+- **ICMP Ping**: Сетевое время отклика (layer 3)
+- **Задержка Stratum**: Время отклика на уровне приложения, включая обработку сервером пула
 
-The difference between them reveals **Server Processing Time**.
+Разница между ними показывает **время обработки сервером**.
 
-### Q: Does this work with ASIC miners or GPUs?
+### В: Работает ли это с ASIC майнерами или GPU?
 
-**A:** StratumTest is a **diagnostic tool only**. It doesn't perform actual mining or control hardware. Use it to test pool quality before configuring your miners.
-
----
-
-## Troubleshooting
-
-### Issue: "ICMP ping failed"
-
-**Causes**:
-1. Not running as Administrator
-2. ICMP blocked by firewall or pool
-
-**Solutions**:
-- Run as Administrator
-- Check Windows Firewall settings
-- If pool blocks ICMP, Stratum latency monitoring still works
-
-### Issue: "Connection timeout"
-
-**Causes**:
-1. Incorrect pool address/port
-2. Pool is down or unreachable
-3. Firewall blocking outbound connections
-
-**Solutions**:
-- Verify pool address and port are correct
-- Test pool is online (check pool website)
-- Temporarily disable firewall to test
-
-### Issue: "Authorization failed"
-
-**Causes**:
-1. Invalid worker name format
-2. Pool requires specific worker format
-
-**Solutions**:
-- Check pool documentation for worker name format
-- Try format: `username.worker` or `wallet.worker`
-- Ensure password is correct (usually "x")
-
-### Issue: High memory usage during 24-hour tests
-
-**Expected Behavior**: StratumTest uses adaptive downsampling:
-- 0-1 hour: 1-second intervals
-- 1-6 hours: 10-second intervals
-- 6-24 hours: 60-second intervals
-
-Memory limit: 512 MB total. If exceeded, you'll see a warning.
+**О:** StratumTester - это **только инструмент диагностики**. Он не выполняет настоящий майнинг и не управляет оборудованием. Используйте его для тестирования качества пула перед настройкой ваших майнеров.
 
 ---
 
-## Known Limitations
+## Устранение неполадок
 
-1. **Stratum V2 Noise Encryption**: Currently stubbed (plaintext mode). Full Noise Protocol encryption planned for future release.
-2. **TCP Ping Fallback**: Not yet implemented. If ICMP is blocked, only Stratum latency is measured.
-3. **Pool Presets**: Manual entry required. Built-in pool list planned for v1.1.
-4. **Platform**: Windows only (Linux/macOS support planned for v2.0+).
+### Проблема: "ICMP ping failed"
+
+**Причины**:
+1. Не запущено от имени администратора
+2. ICMP заблокирован файрволом или пулом
+
+**Решения**:
+- Запустите от имени администратора
+- Проверьте настройки Windows Firewall
+- Если пул блокирует ICMP, мониторинг задержки Stratum всё равно работает
+
+### Проблема: "Connection timeout"
+
+**Причины**:
+1. Неправильный адрес пула/порт
+2. Пул недоступен или не работает
+3. Файрвол блокирует исходящие соединения
+
+**Решения**:
+- Проверьте правильность адреса пула и порта
+- Убедитесь что пул онлайн (проверьте сайт пула)
+- Временно отключите файрвол для теста
+
+### Проблема: "Authorization failed"
+
+**Причины**:
+1. Неправильный формат имени воркера
+2. Пул требует специфический формат воркера
+
+**Решения**:
+- Проверьте документацию пула для формата имени воркера
+- Попробуйте формат: `username.worker` или `wallet.worker`
+- Убедитесь что пароль правильный (обычно "x")
+
+### Проблема: Высокое потребление памяти во время 24-часовых тестов
+
+**Ожидаемое поведение**: StratumTester использует адаптивное прореживание:
+- 0-1 час: интервалы 1 секунда
+- 1-6 часов: интервалы 10 секунд
+- 6-24 часа: интервалы 60 секунд
+
+Лимит памяти: 512 МБ всего. При превышении вы увидите предупреждение.
 
 ---
 
-## Contributing
+## Известные ограничения
 
-Contributions are welcome! Please:
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add amazing feature'`)
-4. Push to branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
-See [WORKFLOW.md](docs/WORKFLOW.md) for development guidelines.
+1. **Шифрование Stratum V2 Noise**: В настоящее время заглушено (режим plaintext). Полное шифрование Noise Protocol запланировано на будущий релиз.
+2. **TCP Ping Fallback**: Пока не реализовано. Если ICMP заблокирован, измеряется только задержка Stratum.
+3. **Пресеты пулов**: Требуется ручной ввод. Встроенный список пулов запланирован на v1.1.
+4. **Платформа**: Только Windows (поддержка Linux/macOS запланирована на v2.0+).
 
 ---
 
-## Related Projects
+## Участие в разработке
+
+Вклад приветствуется! Пожалуйста:
+
+1. Форкните репозиторий
+2. Создайте feature-ветку (`git checkout -b feature/amazing-feature`)
+3. Закоммитьте ваши изменения (`git commit -m 'Add amazing feature'`)
+4. Запушьте в ветку (`git push origin feature/amazing-feature`)
+5. Откройте Pull Request
+
+См. [WORKFLOW.md](docs/WORKFLOW.md) для руководства по разработке.
+
+---
+
+## Связанные проекты
 
 ### 🤖 Whatsminer Manager Bot
 
-**Manage your Whatsminer ASICs remotely via Telegram**
+**Управляйте вашими ASIC Whatsminer удалённо через Telegram**
 
-The bot that inspired this project! Get pool diagnostics, hashrate monitoring, and remote control of your miners through a simple Telegram interface.
+Бот, который вдохновил этот проект! Получайте диагностику пулов, мониторинг хешрейта и удалённое управление вашими майнерами через простой интерфейс Telegram.
 
 👉 **[t.me/whatsminer_manager_bot](https://t.me/whatsminer_manager_bot)**
 
-Features:
-- Real-time hashrate monitoring
-- Pool failover management
-- Temperature and error alerts
-- Remote reboot and configuration
-- Multi-miner dashboard
+Возможности:
+- Мониторинг хешрейта в реальном времени
+- Управление резервными пулами
+- Оповещения о температуре и ошибках
+- Удалённая перезагрузка и настройка
+- Дашборд нескольких майнеров
 
 ---
 
-## License
+## Лицензия
 
-This project is licensed under the **PolyForm Noncommercial 1.0.0** license.
+Этот проект распространяется под лицензией **PolyForm Noncommercial 1.0.0**.
 
 ### Что это означает простыми словами?
 
@@ -409,30 +429,30 @@ This project is licensed under the **PolyForm Noncommercial 1.0.0** license.
 
 ---
 
-## Credits
+## Благодарности
 
-**StratumTest** is developed and maintained by the StratumTest Team.
+**StratumTester** разработан и поддерживается командой StratumTester.
 
-- **Architecture & Design**: Based on Bitcoin Stratum V1/V2 specifications
-- **Inspired by**: [2miners/stratum-ping](https://github.com/2miners/stratum-ping)
-- **Built with**: [Tauri](https://tauri.app/), [Rust](https://www.rust-lang.org/), [Chart.js](https://www.chartjs.org/)
+- **Архитектура и дизайн**: На основе спецификаций Bitcoin Stratum V1/V2
+- **Вдохновлено**: [2miners/stratum-ping](https://github.com/2miners/stratum-ping)
+- **Создано с помощью**: [Tauri](https://tauri.app/), [Rust](https://www.rust-lang.org/), [Chart.js](https://www.chartjs.org/)
 
-Special thanks to the mining community for feedback and testing.
+Особая благодарность майнинг-сообществу за отзывы и тестирование.
 
 ---
 
-## Support
+## Поддержка
 
-- **Issues**: [GitHub Issues](https://github.com/Spiceman161/Stratum-tester/issues)
-- **Documentation**: [docs/](docs/)
-- **Community**: Join mining forums and share your experience
+- **Проблемы**: [GitHub Issues](https://github.com/Spiceman161/Stratum-tester/issues)
+- **Документация**: [docs/](docs/)
+- **Сообщество**: Присоединяйтесь к майнинговым форумам и делитесь опытом
 
 ---
 
 <div align="center">
 
-**Made with ❤️ for the Bitcoin mining community**
+**Сделано с ❤️ для Bitcoin майнинг-сообщества**
 
-Star ⭐ this repo if StratumTest helped you optimize your mining setup!
+Поставьте ⭐ этому репозиторию, если StratumTester помог вам оптимизировать вашу майнинг-ферму!
 
 </div>

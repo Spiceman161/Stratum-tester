@@ -361,7 +361,7 @@ fn main() {
 
     // Log application start and log file location
     let log_dir = logging::get_log_dir();
-    info!("Starting StratumTest v1.0");
+    info!("Starting StratumTester v1.0");
     info!("Logs directory: {:?}", log_dir);
 
     tauri::Builder::default()
@@ -515,7 +515,7 @@ mod tests {
     #[test]
     fn test_save_png_file_valid() {
         // Create a temporary directory for testing
-        let temp_dir = std::env::temp_dir().join("stratumtest_tests");
+        let temp_dir = std::env::temp_dir().join("StratumTester_tests");
         let _ = fs::create_dir_all(&temp_dir);
 
         let test_path = temp_dir.join("test_image.png");
@@ -539,7 +539,7 @@ mod tests {
 
     #[test]
     fn test_save_png_file_invalid_base64() {
-        let temp_dir = std::env::temp_dir().join("stratumtest_tests");
+        let temp_dir = std::env::temp_dir().join("StratumTester_tests");
         let _ = fs::create_dir_all(&temp_dir);
 
         let test_path = temp_dir.join("test_invalid.png");
@@ -557,7 +557,7 @@ mod tests {
 
     #[test]
     fn test_save_png_file_empty_base64() {
-        let temp_dir = std::env::temp_dir().join("stratumtest_tests");
+        let temp_dir = std::env::temp_dir().join("StratumTester_tests");
         let _ = fs::create_dir_all(&temp_dir);
 
         let test_path = temp_dir.join("test_empty.png");

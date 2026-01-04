@@ -16,7 +16,7 @@
 
 ## Overview
 
-The Real-time Dashboard is the **Testing State** (State 2) of the StratumTest application, displaying live metrics as the connection quality test runs. It implements PRD Section 3.4 requirements for real-time monitoring with:
+The Real-time Dashboard is the **Testing State** (State 2) of the StratumTester application, displaying live metrics as the connection quality test runs. It implements PRD Section 3.4 requirements for real-time monitoring with:
 
 - **Live latency graph** showing ICMP ping and Stratum latency over time
 - **Metrics cards** with color-coded ratings (Excellent/Good/Acceptable/Poor)
@@ -103,7 +103,7 @@ latencyChart.clear();
 
 ### Method: `init()`
 
-**Purpose:** Initializes Chart.js instance with StratumTest-specific configuration
+**Purpose:** Initializes Chart.js instance with StratumTester-specific configuration
 
 **Called by:** Constructor (automatic initialization)
 

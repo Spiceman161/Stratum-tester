@@ -10,7 +10,7 @@ use std::io::BufWriter;
 pub fn export_pdf(report: &TestReport, path: &str) -> Result<(), String> {
     // Create PDF document (A4 size)
     let (doc, page1, layer1) = PdfDocument::new(
-        "StratumTest Report",
+        "StratumTester Report",
         Mm(210.0), // A4 width
         Mm(297.0), // A4 height
         "Layer 1",
@@ -46,7 +46,7 @@ pub fn export_pdf(report: &TestReport, path: &str) -> Result<(), String> {
     y_pos = add_line(
         &current_layer,
         &font,
-        "STRATUMTEST REPORT",
+        "StratumTester REPORT",
         16.0,
         y_pos,
         left_margin,

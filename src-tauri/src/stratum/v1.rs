@@ -273,7 +273,7 @@ impl StratumClient for StratumV1Client {
         // Standard format: just user agent, optionally session_id
         // Some pools don't accept extra parameters (pool_address, port)
         let subscribe_result = self
-            .send_request("mining.subscribe", json!(["StratumTest/1.0"]))
+            .send_request("mining.subscribe", json!(["StratumTester/1.0"]))
             .await?;
 
         tracing::debug!("Subscribe result: {:?}", subscribe_result);
@@ -311,7 +311,7 @@ impl StratumClient for StratumV1Client {
         let start = Instant::now();
 
         let _result = self
-            .send_request("mining.subscribe", json!(["StratumTest/1.0"]))
+            .send_request("mining.subscribe", json!(["StratumTester/1.0"]))
             .await?;
 
         let elapsed = start.elapsed();

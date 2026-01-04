@@ -1,7 +1,7 @@
 # Core Data Models
 
 **File:** `src-tauri/src/models/`
-**Purpose:** Define all core data structures for StratumTest application including configuration, session state, measurements, events, ratings, and reports.
+**Purpose:** Define all core data structures for StratumTester application including configuration, session state, measurements, events, ratings, and reports.
 **Dependencies:**
 - `chrono` - DateTime operations
 - `serde` - Serialization for Tauri IPC
@@ -10,7 +10,7 @@
 
 ## Overview
 
-The data models module establishes the foundational data structures for StratumTest. All models are designed to be serializable for Tauri IPC communication between the Rust backend and JavaScript frontend. The module implements:
+The data models module establishes the foundational data structures for StratumTester. All models are designed to be serializable for Tauri IPC communication between the Rust backend and JavaScript frontend. The module implements:
 
 1. **Configuration Management** - Validates user-provided pool connection parameters
 2. **Session Lifecycle** - Tracks test state from creation through completion
@@ -350,7 +350,7 @@ DisconnectType::PoolIdleTimeout {
 }
 // Pool disconnected after ~10 minutes of no shares.
 // DOES NOT AFFECT RATING (expected behavior).
-// This is why StratumTest doesn't submit shares.
+// This is why StratumTester doesn't submit shares.
 
 DisconnectType::PoolRequested {
     new_host: Option<String>,        // Reconnect to different host
@@ -460,7 +460,7 @@ impl DisconnectType {
 ```
 
 **Critical Notes:**
-- **Pool Idle Timeout is NOT a network quality issue** - StratumTest never submits shares, so ~10 minute timeouts are expected
+- **Pool Idle Timeout is NOT a network quality issue** - StratumTester never submits shares, so ~10 minute timeouts are expected
 - **Rating should only penalize Network Errors** - This prevents false negatives in pool quality assessment
 - **Unknown defaults to error** - Conservative approach for unknown scenarios
 

@@ -13,7 +13,7 @@
 
 The Stratum V1 Client (`StratumV1Client`) implements the complete Stratum V1 protocol as a JSON-RPC over TCP solution. It handles connection lifecycle, authentication, and latency measurement for mining pool compatibility testing. The implementation uses async/await with Tokio for non-blocking network I/O, enabling concurrent message handling and responsive latency measurements.
 
-This module is critical to PRD Section 3.1 requirements, providing the protocol-level communication with mining pools. Unlike production mining clients, StratumTest's V1 implementation focuses on connection quality assessment rather than share submission, allowing clean disconnection and idle timeout classification as specified in PRD Section 3.6.
+This module is critical to PRD Section 3.1 requirements, providing the protocol-level communication with mining pools. Unlike production mining clients, StratumTester's V1 implementation focuses on connection quality assessment rather than share submission, allowing clean disconnection and idle timeout classification as specified in PRD Section 3.6.
 
 The client maintains a split read/write TCP connection using `Arc<Mutex<>>` for safe concurrent access within Tokio's async context, implements JSON-RPC request/response semantics with automatic ID generation, and provides latency measurement through timed request/response cycles.
 
@@ -218,7 +218,7 @@ use serde_json::json;
 // Send mining.subscribe request
 let result = client.send_request(
     "mining.subscribe",
-    json!(["StratumTest/1.0", null, "pool.example.com", 3333])
+    json!(["StratumTester/1.0", null, "pool.example.com", 3333])
 ).await?;
 println!("Subscribe response: {:?}", result);
 ```
@@ -281,7 +281,7 @@ The implementation follows JSON-RPC 2.0 spec with Stratum V1 conventions:
 {
   "id": 1,
   "method": "mining.subscribe",
-  "params": ["StratumTest/1.0", null, "pool.example.com", 3333]
+  "params": ["StratumTester/1.0", null, "pool.example.com", 3333]
 }
 ```
 
@@ -355,7 +355,7 @@ The implementation follows JSON-RPC 2.0 spec with Stratum V1 conventions:
 ### Concurrency Model
 
 **Mutex Strategy:** The TCP connection is wrapped in `Arc<Mutex<>>` to allow safe sharing across async tasks within a single async context. This is appropriate because:
-- Only one task uses the client in StratumTest (measurement loop in TestSession)
+- Only one task uses the client in StratumTester (measurement loop in TestSession)
 - Tokio's Mutex is async-safe (doesn't block the runtime)
 - Atomically incremented request_id prevents duplicate IDs
 

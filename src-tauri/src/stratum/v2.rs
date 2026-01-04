@@ -175,10 +175,10 @@ impl SetupConnection {
             flags: 0,
             endpoint_host: config.pool_address.clone(),
             endpoint_port: config.port,
-            vendor: "StratumTest".to_string(),
+            vendor: "StratumTester".to_string(),
             hardware_version: "1.0".to_string(),
             firmware: "1.0".to_string(),
-            device_id: "stratumtest-client".to_string(),
+            device_id: "StratumTester-client".to_string(),
         }
     }
 
@@ -1104,10 +1104,10 @@ mod tests {
         };
 
         let setup = SetupConnection::new(&config);
-        assert_eq!(setup.vendor, "StratumTest");
+        assert_eq!(setup.vendor, "StratumTester");
         assert_eq!(setup.hardware_version, "1.0");
         assert_eq!(setup.firmware, "1.0");
-        assert_eq!(setup.device_id, "stratumtest-client");
+        assert_eq!(setup.device_id, "StratumTester-client");
     }
 
     #[test]

@@ -272,7 +272,7 @@ pub fn export_html(report: &TestReport, path: &str) -> Result<(), String>
 
 **Output HTML Structure:**
 ```
-STRATUMTEST REPORT
+StratumTester REPORT
 ├─ Test Info (date, pool, worker, duration)
 ├─ Overall Score (centered, color-coded)
 ├─ Network Quality Section
@@ -377,7 +377,7 @@ pub fn export_pdf(report: &TestReport, path: &str) -> Result<(), String>
 - **Line Height**: 5mm between text elements
 
 **Content Sections:**
-1. **Title**: "STRATUMTEST REPORT" (16pt)
+1. **Title**: "StratumTester REPORT" (16pt)
 2. **Test Info**: Date range, pool, worker, protocol, duration (10pt)
 3. **Overall Score**: Large display with rating (12pt)
 4. **Network Quality**: ICMP stats, Stratum latency, jitter, packet loss
@@ -408,7 +408,7 @@ y_pos = add_line(&layer, &font, "Some text", 10.0, y_pos, 15.0);
 
 **Sample PDF Output:**
 ```
-STRATUMTEST REPORT
+StratumTester REPORT
 
 Test Date: 2025-12-12 10:30:00 - 2025-12-12 10:40:30
 Pool: stratum+tcp://stratum.example.com:3333
@@ -820,7 +820,7 @@ async function exportReportAsImage() {
 
     // Send to backend
     const filePath = await window.__TAURI__.dialog.save({
-        defaultPath: `StratumTest_Report_${new Date().toISOString().split('T')[0]}.png`,
+        defaultPath: `StratumTester_Report_${new Date().toISOString().split('T')[0]}.png`,
         filters: [{ name: 'PNG Image', extensions: ['png'] }]
     });
 
@@ -862,7 +862,7 @@ Based on PRD and architecture, potential improvements:
 2. **Graphical Charts** - Include latency graphs in PDF/HTML
 3. **CSV/JSON Export** - Machine-readable formats for analysis
 4. **Email Reports** - Direct sending to email with attachment
-5. **Cloud Upload** - Send reports to StratumTest dashboard
+5. **Cloud Upload** - Send reports to StratumTester dashboard
 6. **Report Templates** - Custom styling per pool/region
 7. **Automated Archival** - Store in database with full-text search
 

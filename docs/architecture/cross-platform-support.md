@@ -7,7 +7,7 @@
 
 ## Overview
 
-StratumTest now supports automatic fallback from ICMP to TCP connection timing, enabling network latency measurement on macOS and Linux without requiring root privileges. This architecture ensures consistent functionality across all platforms while providing the most accurate measurement method available.
+StratumTester now supports automatic fallback from ICMP to TCP connection timing, enabling network latency measurement on macOS and Linux without requiring root privileges. This architecture ensures consistent functionality across all platforms while providing the most accurate measurement method available.
 
 The design follows a **fail-fast, fallback-graceful** pattern:
 1. Always try ICMP first (best accuracy, network layer)
@@ -271,8 +271,8 @@ Without sudo:
 sudo cargo tauri dev
 
 # Linux (with capability - best accuracy, no sudo needed)
-sudo setcap cap_net_raw+ep target/debug/stratum-test
-./target/debug/stratum-test
+sudo setcap cap_net_raw+ep target/debug/stratum-tester
+./target/debug/stratum-tester
 
 # Linux (without privileges - works fine, TCP fallback)
 cargo tauri dev  # Automatically uses TCP, logs helpful hint
@@ -420,7 +420,7 @@ sudo cargo tauri dev
 **Best Accuracy (Option 2 - Persistent):**
 ```bash
 # One-time setup (requires sudo)
-sudo setcap cap_net_raw+ep target/debug/stratum-test
+sudo setcap cap_net_raw+ep target/debug/stratum-tester
 
 # Then run without sudo
 cargo tauri dev

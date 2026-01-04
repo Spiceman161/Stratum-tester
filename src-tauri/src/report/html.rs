@@ -21,7 +21,7 @@ fn generate_html(report: &TestReport) -> String {
 <html>
 <head>
     <meta charset="UTF-8">
-    <title>StratumTest Report - {}</title>
+    <title>StratumTester Report - {}</title>
     <style>
         body {{ font-family: monospace; background: #0f172a; color: #f8fafc; padding: 20px; }}
         .report {{ max-width: 900px; margin: 0 auto; background: #1e293b; padding: 30px; border-radius: 10px; }}
@@ -48,7 +48,7 @@ fn generate_html(report: &TestReport) -> String {
 </head>
 <body>
     <div class="report">
-        <h1>STRATUMTEST REPORT</h1>
+        <h1>StratumTester REPORT</h1>
 
         <div class="section">
             <p><strong>Test Date:</strong> {} - {}</p>

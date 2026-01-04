@@ -339,7 +339,7 @@ export async function exportPng() {
     const canvas = await html2canvas(reportElement);
     const link = document.createElement('a');
     link.href = canvas.toDataURL('image/png');
-    link.download = `stratum-test-report-${Date.now()}.png`;
+    link.download = `stratum-tester-report-${Date.now()}.png`;
     link.click();
 }
 ```

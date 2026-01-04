@@ -1,5 +1,5 @@
 /**
- * StratumTest Frontend Application
+ * StratumTester Frontend Application
  * Integrates with Tauri backend via IPC commands
  */
 
@@ -353,7 +353,7 @@ function renderReport(report) {
     // Simple text-based report for now (will be enhanced in Iteration 6)
     const reportText = `
 ═══════════════════════════════════════════════════════════
-                    STRATUMTEST REPORT
+                    StratumTester REPORT
            Connection Quality Analysis
 ═══════════════════════════════════════════════════════════
 Test Date: ${new Date(report.startTime).toLocaleString()} - ${new Date(report.endTime).toLocaleString()}
@@ -427,7 +427,7 @@ document.getElementById('export-pdf-btn').addEventListener('click', async () => 
     try {
         const timestamp = new Date().toISOString().replace(/[:.]/g, '-').substring(0, 19);
         const path = await saveFile(
-            `stratumtest-report-${timestamp}.pdf`,
+            `StratumTester-report-${timestamp}.pdf`,
             [{ name: 'PDF Document', extensions: ['pdf'] }]
         );
 
@@ -448,7 +448,7 @@ document.getElementById('export-png-btn').addEventListener('click', async () => 
     try {
         const timestamp = new Date().toISOString().replace(/[:.]/g, '-').substring(0, 19);
         const path = await saveFile(
-            `stratumtest-report-${timestamp}.png`,
+            `StratumTester-report-${timestamp}.png`,
             [{ name: 'PNG Image', extensions: ['png'] }]
         );
 
@@ -492,7 +492,7 @@ document.getElementById('export-html-btn').addEventListener('click', async () =>
     try {
         const timestamp = new Date().toISOString().replace(/[:.]/g, '-').substring(0, 19);
         const path = await saveFile(
-            `stratumtest-report-${timestamp}.html`,
+            `StratumTester-report-${timestamp}.html`,
             [{ name: 'HTML Document', extensions: ['html'] }]
         );
 
@@ -570,4 +570,4 @@ function detectConnectionStateChange(metrics) {
 }
 
 // === Initialize ===
-console.log('StratumTest frontend initialized');
+console.log('StratumTester frontend initialized');

@@ -9,8 +9,8 @@
 
 ## Overview
 
-The Logging System provides comprehensive event tracking for StratumTest with dual output:
-1. **File Logging:** Daily rotating log files in `%APPDATA%/StratumTest/logs/`
+The Logging System provides comprehensive event tracking for StratumTester with dual output:
+1. **File Logging:** Daily rotating log files in `%APPDATA%/StratumTester/logs/`
 2. **UI Logging:** Real-time event emission to frontend via Tauri events
 
 All events are formatted with **Russian mining jargon** for user-friendly messages with emoji icons.
@@ -38,9 +38,9 @@ All events are formatted with **Russian mining jargon** for user-friendly messag
 │          │           │              │                    │
 │          ▼           │              ▼                    │
 │  %APPDATA%/         │         Frontend                  │
-│  StratumTest/       │         EventLogger.js            │
+│  StratumTester/       │         EventLogger.js            │
 │  logs/              │         Log Panel UI              │
-│  stratum-test.      │                                   │
+│  stratum-tester.      │                                   │
 │  YYYY-MM-DD.log     │                                   │
 └─────────────────────┴───────────────────────────────────┘
                 │
@@ -62,7 +62,7 @@ All events are formatted with **Russian mining jargon** for user-friendly messag
 
 ### file_logger.rs
 
-**Purpose:** Daily rotating file logs to %APPDATA%/StratumTest/logs/
+**Purpose:** Daily rotating file logs to %APPDATA%/StratumTester/logs/
 
 ```rust
 /// Get the log directory path
@@ -72,14 +72,14 @@ pub fn get_log_dir() -> PathBuf
 pub fn create_file_appender() -> RollingFileAppender
 ```
 
-**Log File Naming:** `stratum-test.YYYY-MM-DD.log` (e.g., `stratum-test.2025-12-18.log`)
+**Log File Naming:** `stratum-tester.YYYY-MM-DD.log` (e.g., `stratum-tester.2025-12-18.log`)
 
 **Directory Structure:**
 ```
-%APPDATA%/StratumTest/logs/
-├── stratum-test.2025-12-18.log
-├── stratum-test.2025-12-17.log
-└── stratum-test.2025-12-16.log
+%APPDATA%/StratumTester/logs/
+├── stratum-tester.2025-12-18.log
+├── stratum-tester.2025-12-17.log
+└── stratum-tester.2025-12-16.log
 ```
 
 **Example Usage:**
@@ -411,7 +411,7 @@ document.getElementById('download-logs-btn').addEventListener('click', async () 
 
 #### file_logger.rs (8 tests)
 - Log directory path generation
-- Directory structure validation (`%APPDATA%/StratumTest/logs/`)
+- Directory structure validation (`%APPDATA%/StratumTester/logs/`)
 - Path consistency across calls
 - Fallback behavior
 
@@ -452,8 +452,8 @@ document.getElementById('download-logs-btn').addEventListener('click', async () 
 
 ### Console Log (file)
 ```
-2025-12-18 14:32:01 INFO Starting StratumTest v1.0
-2025-12-18 14:32:01 INFO Logs directory: "C:\Users\User\AppData\Roaming\StratumTest\logs"
+2025-12-18 14:32:01 INFO Starting StratumTester v1.0
+2025-12-18 14:32:01 INFO Logs directory: "C:\Users\User\AppData\Roaming\StratumTester\logs"
 2025-12-18 14:32:05 INFO ✅ Ворки залогинились на пул, готовы к работе
 2025-12-18 14:33:05 INFO 📊 Минута работы, собрали 60 замеров
 2025-12-18 14:37:05 INFO 📊 5 минут теста, собрали 300 замеров
@@ -529,7 +529,7 @@ Prevents memory bloat in long-running tests while keeping recent history visible
 Provides periodic progress feedback during long tests (15min+) without spamming logs.
 
 ### 6. **Why Pool Idle Timeout is "норма для тестера"?**
-StratumTest doesn't submit shares, so 8-10 minute idle disconnects are expected behavior, not errors.
+StratumTester doesn't submit shares, so 8-10 minute idle disconnects are expected behavior, not errors.
 
 ---
 

@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "StratumTest",
+  "productName": "StratumTester",
   "version": "1.0.0",
-  "identifier": "com.stratumtest.desktop",
+  "identifier": "com.stratumtester.desktop",
   "build": {
     "beforeDevCommand": "",
     "beforeBuildCommand": "",
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "StratumTest v1.0",
+        "title": "StratumTester v1.0",
         "width": 800,
         "height": 600,
         "minWidth": 640,
@@ -28,7 +28,9 @@
         {
           "identifier": "main-capability",
           "description": "Main application capabilities",
-          "windows": ["main"],
+          "windows": [
+            "main"
+          ],
           "permissions": [
             "core:default",
             "core:event:allow-listen",

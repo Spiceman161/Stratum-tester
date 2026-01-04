@@ -1,5 +1,5 @@
 /**
- * StratumTest Latency Chart Module
+ * StratumTester Latency Chart Module
  * Real-time visualization of ICMP ping and Stratum latency
  * PRD Section 3.4 (F4.7) - Live graph implementation
  */

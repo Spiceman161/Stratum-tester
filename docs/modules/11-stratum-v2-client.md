@@ -13,7 +13,7 @@
 
 The Stratum V2 Client (`StratumV2Client`) implements the complete Stratum V2 binary protocol as specified in the official Stratum Mining Protocol documentation. Unlike Stratum V1's JSON-RPC over text, V2 uses a binary framing protocol with 6-byte headers, little-endian encoding, and supports the Noise Protocol Framework for encryption. This implementation focuses on the Mining sub-protocol (protocol=0) for mining pool connection quality testing.
 
-This module fulfills PRD Section 3.1 (F1.3 - Stratum V2 protocol support) and Phase 3 development requirements. The implementation uses async/await with Tokio for non-blocking network I/O, enabling concurrent frame handling and precise latency measurements. Like the V1 client, StratumTest's V2 implementation prioritizes connection diagnostics over share submission, providing auto-reconnect capabilities and disconnection tracking as specified in PRD Section 3.6.
+This module fulfills PRD Section 3.1 (F1.3 - Stratum V2 protocol support) and Phase 3 development requirements. The implementation uses async/await with Tokio for non-blocking network I/O, enabling concurrent frame handling and precise latency measurements. Like the V1 client, StratumTester's V2 implementation prioritizes connection diagnostics over share submission, providing auto-reconnect capabilities and disconnection tracking as specified in PRD Section 3.6.
 
 The client maintains a split read/write TCP connection using `Arc<Mutex<>>` for safe concurrent access, implements binary frame serialization/deserialization with proper U24 (3-byte) length encoding, and provides latency measurement through SetupConnection round-trip timing. The Noise Protocol encryption framework is stubbed for future implementation, with the current version operating in plaintext mode for initial MVP testing.
 
@@ -129,10 +129,10 @@ let mut client = StratumV2Client::new(config);
 - `flags: u32` - Feature flags for capability negotiation (0 for basic client)
 - `endpoint_host: String` - Pool address (from ConnectionConfig)
 - `endpoint_port: u16` - Pool port (from ConnectionConfig)
-- `vendor: String` - Client software identifier ("StratumTest")
+- `vendor: String` - Client software identifier ("StratumTester")
 - `hardware_version: String` - Hardware version ("1.0")
 - `firmware: String` - Firmware version ("1.0")
-- `device_id: String` - Unique device identifier ("stratumtest-client")
+- `device_id: String` - Unique device identifier ("StratumTester-client")
 
 **Binary Serialization Format:**
 ```
@@ -151,11 +151,11 @@ device_id:        STR0_255
 **STR0_255 Type:**
 String encoded as 1-byte length prefix (0-255) followed by UTF-8 data:
 ```rust
-// Encoding "StratumTest" as STR0_255
-let vendor = "StratumTest";
+// Encoding "StratumTester" as STR0_255
+let vendor = "StratumTester";
 let vendor_bytes = vendor.as_bytes();  // 11 bytes
 bytes.push(vendor_bytes.len() as u8);  // 0x0B
-bytes.extend_from_slice(vendor_bytes); // "StratumTest"
+bytes.extend_from_slice(vendor_bytes); // "StratumTester"
 ```
 
 **Example:**
@@ -166,7 +166,7 @@ let setup = SetupConnection::new(&config);
 // - min_version = 2, max_version = 2
 // - endpoint_host = "stratum.braiins.com"
 // - endpoint_port = 3336
-// - vendor = "StratumTest"
+// - vendor = "StratumTester"
 ```
 
 **Related PRD:** Section 3.1 (F1.3), Phase 3 - Protocol negotiation
@@ -237,7 +237,7 @@ let frame = Frame::new(
 ```
 
 **Diagnostic Tool Configuration:**
-Since StratumTest does not perform actual mining:
+Since StratumTester does not perform actual mining:
 - `nominal_hash_rate` = 0.0 (no hash power)
 - `max_target` = all 0xFF (accept any difficulty)
 
@@ -316,7 +316,7 @@ if frame.header.msg_type == message_types::NEW_MINING_JOB {
 ```
 
 **Idle Timeout Detection (PRD Section 3.6):**
-If no `NewMiningJob` received for ≥ 8 minutes, disconnection classified as "Pool Idle Timeout" (expected behavior since StratumTest doesn't submit shares).
+If no `NewMiningJob` received for ≥ 8 minutes, disconnection classified as "Pool Idle Timeout" (expected behavior since StratumTester doesn't submit shares).
 
 ### Struct: `NoiseState`
 
@@ -364,7 +364,7 @@ impl NoiseState {
 
 **Security Note:**
 Current plaintext mode is acceptable for MVP testing since:
-- StratumTest doesn't submit shares (no economic value at risk)
+- StratumTester doesn't submit shares (no economic value at risk)
 - Worker authentication still validates pool compatibility
 - Focus is on connection quality, not data security
 
