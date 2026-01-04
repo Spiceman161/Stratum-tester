@@ -216,7 +216,7 @@ sudo setcap cap_net_raw+ep /path/to/stratum-tester
 
 ```bash
 sudo apt-get update
-sudo apt-get install -y libwebkit2gtk-4.0-dev \
+sudo apt-get install -y libwebkit2gtk-4.1-dev \
     build-essential \
     curl \
     wget \
