@@ -339,7 +339,7 @@ fn test_same_event_produces_consistent_formatting() {
 
 #[test]
 fn test_different_events_produce_different_formatting() {
-    let events = vec![
+    let events = [
         format_event(&EventType::Connected),
         format_event(&EventType::AuthSuccess),
         format_event(&EventType::Reconnecting),

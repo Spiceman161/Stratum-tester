@@ -409,8 +409,8 @@ mod tests {
 
         // Verify formula: delay = 1 * 2^attempt, capped at 60
         for attempt in 0..10u32 {
-            client.reconnect_attempts = attempt as usize;
-            let expected = (1u64 * 2u64.pow(attempt)).min(60);
+            client.reconnect_attempts = attempt;
+            let expected = 2u64.pow(attempt).min(60);
             let delay = client.get_reconnect_delay();
             assert_eq!(
                 delay.as_secs(),

@@ -965,7 +965,7 @@ mod current_metrics_tests {
         assert_eq!(metrics.status, SessionStatus::Running);
         assert_eq!(metrics.icmp_current_ms, None);
         assert_eq!(metrics.stratum_current_ms, None);
-        assert_eq!(metrics.connection_active, false);
+        assert!(!metrics.connection_active);
     }
 
     #[test]
@@ -978,7 +978,7 @@ mod current_metrics_tests {
 
         assert_eq!(metrics.icmp_current_ms, Some(50.0));
         assert_eq!(metrics.stratum_current_ms, Some(60.0));
-        assert_eq!(metrics.connection_active, true);
+        assert!(metrics.connection_active);
     }
 
     #[test]

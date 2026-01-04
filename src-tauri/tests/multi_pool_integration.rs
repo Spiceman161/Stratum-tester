@@ -58,43 +58,55 @@ fn test_limits_default_values() {
 
 #[test]
 fn test_limits_can_add_test_when_below_max() {
-    let mut limits = TestLimits::default();
-    limits.current_tests = 5;
+    let limits = TestLimits {
+        current_tests: 5,
+        ..Default::default()
+    };
     assert!(limits.can_add_test());
 }
 
 #[test]
 fn test_limits_cannot_add_test_when_at_max() {
-    let mut limits = TestLimits::default();
-    limits.current_tests = 10;
+    let limits = TestLimits {
+        current_tests: 10,
+        ..Default::default()
+    };
     assert!(!limits.can_add_test());
 }
 
 #[test]
 fn test_limits_can_add_test_at_max_minus_one() {
-    let mut limits = TestLimits::default();
-    limits.current_tests = 9;
+    let limits = TestLimits {
+        current_tests: 9,
+        ..Default::default()
+    };
     assert!(limits.can_add_test());
 }
 
 #[test]
 fn test_limits_memory_warning_threshold() {
-    let mut limits = TestLimits::default();
-    limits.memory_used_mb = 461; // 90.04% of 512 - above 90% threshold
+    let limits = TestLimits {
+        memory_used_mb: 461, // 90.04% of 512 - above 90% threshold
+        ..Default::default()
+    };
     assert!(limits.is_memory_warning());
 }
 
 #[test]
 fn test_limits_memory_no_warning_just_below_threshold() {
-    let mut limits = TestLimits::default();
-    limits.memory_used_mb = 460; // 89.8% - below 90%
+    let limits = TestLimits {
+        memory_used_mb: 460, // 89.8% - below 90%
+        ..Default::default()
+    };
     assert!(!limits.is_memory_warning());
 }
 
 #[test]
 fn test_limits_memory_warning_at_exact_90_percent() {
-    let mut limits = TestLimits::default();
-    limits.memory_used_mb = 460; // Exactly 90%
+    let mut limits = TestLimits {
+        memory_used_mb: 460, // Exactly 90%
+        ..Default::default()
+    };
     assert!(!limits.is_memory_warning());
 
     limits.memory_used_mb = 461; // Just above 90%
@@ -109,8 +121,10 @@ fn test_limits_zero_memory_no_warning() {
 
 #[test]
 fn test_limits_at_100_percent_memory() {
-    let mut limits = TestLimits::default();
-    limits.memory_used_mb = 512;
+    let limits = TestLimits {
+        memory_used_mb: 512,
+        ..Default::default()
+    };
     assert!(limits.is_memory_warning());
 }
 
@@ -312,8 +326,7 @@ fn test_comparative_report_from_single_report() {
 
     let _report = ComparativeReport::from_reports(pool_reports, test_date, duration);
 
-    // Basic structure test
-    assert!(true);
+    // Basic structure test - ensure report is created successfully
 }
 
 #[test]
@@ -429,7 +442,7 @@ fn test_downsample_policy_ring_buffer_creation() {
 fn test_downsample_policy_adaptive_variant() {
     let policy = DownsamplePolicy::Adaptive;
     match policy {
-        DownsamplePolicy::Adaptive => assert!(true),
+        DownsamplePolicy::Adaptive => { /* Correct variant matched */ }
         _ => panic!("Expected Adaptive policy"),
     }
 }

@@ -110,7 +110,7 @@ mod tcp_ping_integration_tests {
         match result {
             Ok(rtt) => {
                 // If it surprisingly succeeds, at least verify it's reasonable latency
-                assert!(rtt >= 0.0 && rtt < 10000.0, "Latency should be reasonable");
+                assert!((0.0..10000.0).contains(&rtt), "Latency should be reasonable");
                 eprintln!("Non-routable IP ping unexpectedly succeeded: {}ms", rtt);
             }
             Err(e) => {
@@ -156,7 +156,7 @@ mod tcp_ping_integration_tests {
             match pinger.ping().await {
                 Ok(rtt) => {
                     assert!(
-                        rtt >= 0.0 && rtt < 5000.0,
+                        (0.0..5000.0).contains(&rtt),
                         "RTT should be reasonable for {} ({})",
                         description,
                         port
@@ -330,7 +330,7 @@ mod tcp_ping_integration_tests {
 
             let pinger = result.unwrap();
             assert_eq!(
-                pinger.get_pinger_type().len() > 0,
+                !pinger.get_pinger_type().is_empty(),
                 true,
                 "Pinger type should be set for {}",
                 description
@@ -361,7 +361,7 @@ mod tcp_ping_integration_tests {
             let ping_result: Result<f64, String> = pinger.ping().await;
             match ping_result {
                 Ok(rtt) => {
-                    assert!(rtt >= 0.0 && rtt < 5000.0);
+                    assert!((0.0..5000.0).contains(&rtt));
                     println!(
                         "Successfully pinged {}:{} - RTT: {}ms",
                         pool_addr, port, rtt
