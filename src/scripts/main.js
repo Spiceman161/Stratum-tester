@@ -397,9 +397,9 @@ Stability Rating: ${report.stabilityRating.toUpperCase()}
 
 ═══════════════════════════════════════════════════════════
 
-🤖 Whatsminer Manager Bot
+🤖 WhatsminerManager
 Удобное управление майнерами через Telegram
-→ t.me/whatsminer_manager_bot
+→ t.me/WhatsminerManagerBot
 
 ═══════════════════════════════════════════════════════════
     `;

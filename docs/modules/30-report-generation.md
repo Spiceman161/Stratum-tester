@@ -384,7 +384,7 @@ pub fn export_pdf(report: &TestReport, path: &str) -> Result<(), String>
 5. **Server Assessment** (if available): Processing time, protocol, software
 6. **Connection Stability**: Uptime, jobs, disconnection counts
 7. **Disconnection Log**: First 10 events (9pt) with "...and X more" note
-8. **Footer**: Whatsminer Manager Bot banner
+8. **Footer**: WhatsminerManager banner
 
 **Example Usage:**
 ```rust

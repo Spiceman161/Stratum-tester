@@ -339,12 +339,12 @@ pub fn export_pdf(report: &TestReport, path: &str) -> Result<(), String> {
         y_pos -= line_height;
     }
 
-    // Whatsminer Manager Bot Banner
+    // WhatsminerManager Banner
     y_pos -= line_height;
     add_line(
         &current_layer,
         &font,
-        "Whatsminer Manager Bot - t.me/whatsminer_manager_bot",
+        "WhatsminerManager - t.me/WhatsminerManagerBot",
         10.0,
         y_pos,
         left_margin,

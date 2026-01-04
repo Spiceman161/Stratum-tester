@@ -111,9 +111,9 @@ fn generate_html(report: &TestReport) -> String {
         {}
 
         <div class="banner">
-            <p>🤖 <strong>Whatsminer Manager Bot</strong></p>
+            <p>🤖 <strong>WhatsminerManager</strong></p>
             <p>Управляйте майнерами через Telegram</p>
-            <p><a href="https://t.me/whatsminer_manager_bot" style="color: #3b82f6;">t.me/whatsminer_manager_bot</a></p>
+            <p><a href="https://t.me/WhatsminerManagerBot" style="color: #3b82f6;">t.me/WhatsminerManagerBot</a></p>
         </div>
     </div>
 </body>
