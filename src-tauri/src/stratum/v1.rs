@@ -4,40 +4,67 @@
 use super::*;
 use chrono::{DateTime, Utc};
 use serde_json::{json, Value};
+use std::collections::HashMap;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpStream;
-use tokio::sync::Mutex;
+use tokio::sync::{mpsc, oneshot, Mutex};
 use tokio::time::{Duration, Instant};
 
 /// Stratum V1 client with full JSON-RPC implementation
+#[derive(Clone)]
 pub struct StratumV1Client {
     config: ConnectionConfig,
-    connection: Option<Arc<Mutex<Connection>>>,
-    request_id: std::sync::atomic::AtomicU64,
+    
+    // Split socket: writer is shared, reader runs in background task
+    writer: Option<Arc<Mutex<tokio::net::tcp::OwnedWriteHalf>>>,
+    
+    // Request tracking map: ID -> Oneshot Sender
+    pending_requests: Arc<Mutex<HashMap<u64, oneshot::Sender<Result<Value, String>>>>>,
+    
+    // Channel to receive asynchronous notifications (mining.notify)
+    // We store the sender to pass to the background task
+    // We don't store the receiver in the struct directly to avoid ownership issues on clone
+    // Instead, we'll return a receiver when connecting or have a method to subscribe?
+    // Simplified: connect() returns the notification receiver? No, connect is standard trait.
+    // Let's use a shared Mutex<Option<UnboundedReceiver>>? No, receiver cannot be cloned.
+    // Solution: Broadcast channel? No, we need a queue.
+    // Solution: connect() spawns task that feeds an internal channel. 
+    // We expose a method subscribe_notifications() that creates a new channel? 
+    // Or simpler: we have a single notification channel. The Client struct holds the Sender.
+    // The consumer (Runner) needs to receive them.
+    // Ideally, `connect` should spawn the reader loop.
+    // We will add a method `get_notification_receiver` that returns the implementation specific receiver?
+    
+    // Let's stick to: Client holds Sender internally. Reader task uses it.
+    // BUT how does Runner get the messages?
+    // We can add a crossbeam or tokio broadcast channel?
+    // Let's use `Arc<Mutex<Option<mpsc::UnboundedReceiver<Value>>>>` and let the caller take it!
+    notify_receiver_slot: Arc<Mutex<Option<mpsc::UnboundedReceiver<Value>>>>,
+    
+    request_id: Arc<AtomicU64>,
 
     // Auto-reconnect tracking (PRD Section 3.6)
-    last_disconnect_time: Option<DateTime<Utc>>,
-    reconnect_attempts: u32,
-    should_reconnect: bool,
-}
-
-struct Connection {
-    reader: BufReader<tokio::net::tcp::OwnedReadHalf>,
-    writer: tokio::net::tcp::OwnedWriteHalf,
+    last_disconnect_time: Arc<Mutex<Option<DateTime<Utc>>>>,
+    reconnect_attempts: Arc<AtomicU32>,
+    should_reconnect: Arc<AtomicBool>,
 }
 
 impl StratumV1Client {
     pub fn new(config: ConnectionConfig) -> Self {
         Self {
             config,
-            connection: None,
-            request_id: std::sync::atomic::AtomicU64::new(1),
-            last_disconnect_time: None,
-            reconnect_attempts: 0,
-            should_reconnect: true,
+            writer: None,
+            pending_requests: Arc::new(Mutex::new(HashMap::new())),
+            notify_receiver_slot: Arc::new(Mutex::new(None)),
+            request_id: Arc::new(AtomicU64::new(1)),
+            last_disconnect_time: Arc::new(Mutex::new(None)),
+            reconnect_attempts: Arc::new(AtomicU32::new(0)),
+            should_reconnect: Arc::new(AtomicBool::new(true)),
         }
     }
+
 
     /// Calculate exponential backoff delay for reconnection
     /// PRD Section 3.6: 1s → 2s → 4s → 8s → 16s → max 60s
@@ -45,7 +72,8 @@ impl StratumV1Client {
         let base_delay_secs = 1u64;
         let max_delay_secs = 60u64;
 
-        let delay = base_delay_secs * (2u64.pow(self.reconnect_attempts));
+        let attempts = self.reconnect_attempts.load(Ordering::Relaxed) as u64;
+        let delay = base_delay_secs * (2u64.pow(attempts.min(31) as u32)); // Cap exponenet
         let capped_delay = delay.min(max_delay_secs);
 
         Duration::from_secs(capped_delay)
@@ -54,13 +82,14 @@ impl StratumV1Client {
     /// Auto-reconnect with exponential backoff
     /// PRD Section 3.6: Auto-reconnect logic
     pub async fn auto_reconnect(&mut self) -> Result<(), String> {
-        while self.should_reconnect {
+        while self.should_reconnect.load(Ordering::Relaxed) {
             let delay = self.get_reconnect_delay();
+            let attempts = self.reconnect_attempts.load(Ordering::Relaxed);
 
             tracing::info!(
                 "Reconnecting in {} seconds (attempt {})",
                 delay.as_secs(),
-                self.reconnect_attempts + 1
+                attempts + 1
             );
 
             tokio::time::sleep(delay).await;
@@ -68,31 +97,32 @@ impl StratumV1Client {
             match self.connect().await {
                 Ok(()) => {
                     tracing::info!("Reconnection successful");
-                    self.reconnect_attempts = 0;
+                    self.reconnect_attempts.store(0, Ordering::Relaxed);
 
-                    // Calculate duration offline if last disconnect time is known
-                    if let Some(disconnect_time) = self.last_disconnect_time {
+                    // Calculate duration offline
+                    let mut last_disconnect = self.last_disconnect_time.lock().await;
+                    if let Some(disconnect_time) = *last_disconnect {
                         let duration_offline = Utc::now() - disconnect_time;
                         tracing::info!(
                             "Was offline for {:.1} seconds",
                             duration_offline.num_milliseconds() as f64 / 1000.0
                         );
                     }
-
-                    self.last_disconnect_time = None;
+                    *last_disconnect = None;
+                    
                     return Ok(());
                 }
                 Err(e) => {
+                    let attempts = self.reconnect_attempts.fetch_add(1, Ordering::Relaxed) + 1;
                     tracing::warn!(
                         "Reconnection attempt {} failed: {}",
-                        self.reconnect_attempts + 1,
+                        attempts,
                         e
                     );
-                    self.reconnect_attempts += 1;
 
-                    // Cap at reasonable limit to prevent overflow
-                    if self.reconnect_attempts > 10 {
-                        self.reconnect_attempts = 10;
+                    // Cap at reasonable limit
+                    if attempts > 10 {
+                        self.reconnect_attempts.store(10, Ordering::Relaxed);
                     }
                 }
             }
@@ -104,7 +134,7 @@ impl StratumV1Client {
     /// Stop auto-reconnect loop
     #[allow(dead_code)]
     pub fn stop_reconnect(&mut self) {
-        self.should_reconnect = false;
+        self.should_reconnect.store(false, Ordering::Relaxed);
     }
 
     /// Handle client.reconnect command from pool (PRD Section 3.6)
@@ -151,14 +181,14 @@ impl StratumV1Client {
 
     /// Get next request ID
     fn next_id(&self) -> u64 {
-        self.request_id
-            .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        self.request_id.fetch_add(1, Ordering::Relaxed)
     }
 
     /// Send JSON-RPC request and return raw response
+    /// Send JSON-RPC request and return response via async channel
     async fn send_request(&mut self, method: &str, params: Value) -> Result<Value, String> {
-        let conn = self.connection.as_ref().ok_or("Not connected")?.clone();
-
+        let writer_arc = self.writer.as_ref().ok_or("Not connected")?.clone();
+        
         let request_id = self.next_id();
         let request = json!({
             "id": request_id,
@@ -169,84 +199,54 @@ impl StratumV1Client {
         let request_str = serde_json::to_string(&request)
             .map_err(|e| format!("Failed to serialize request: {}", e))?;
 
-        // Log the exact request being sent
+        // Register pending request
+        let (tx, rx) = oneshot::channel();
+        {
+            let mut pending = self.pending_requests.lock().await;
+            pending.insert(request_id, tx);
+        }
+
         tracing::debug!("Sending Stratum request: {}", request_str);
 
         // Send request
-        let mut conn_guard = conn.lock().await;
-        conn_guard
-            .writer
-            .write_all(format!("{}\n", request_str).as_bytes())
-            .await
-            .map_err(|e| format!("Failed to send request: {}", e))?;
+        {
+            let mut writer = writer_arc.lock().await;
+            writer
+                .write_all(format!("{}\n", request_str).as_bytes())
+                .await
+                .map_err(|e| format!("Failed to send request: {}", e))?;
 
-        conn_guard
-            .writer
-            .flush()
-            .await
-            .map_err(|e| format!("Failed to flush: {}", e))?;
-
-        // Read response
-        let mut response_line = String::new();
-        let bytes_read = conn_guard
-            .reader
-            .read_line(&mut response_line)
-            .await
-            .map_err(|e| format!("Failed to read response: {}", e))?;
-
-        drop(conn_guard); // Release lock
-
-        // Log the raw response received
-        tracing::debug!("Received {} bytes: {:?}", bytes_read, response_line.trim());
-
-        // Check if response is empty
-        if response_line.trim().is_empty() {
-            return Err("Server sent empty response".to_string());
+            writer
+                .flush()
+                .await
+                .map_err(|e| format!("Failed to flush: {}", e))?;
         }
 
-        // Parse response
-        let response: Value = serde_json::from_str(&response_line)
-            .map_err(|e| format!("Failed to parse response: {}", e))?;
-
-        // Check for error
-        if let Some(error) = response.get("error") {
-            if !error.is_null() {
-                return Err(format!("RPC error: {}", error));
+        // Wait for response via channel (with timeout)
+        match tokio::time::timeout(Duration::from_secs(10), rx).await {
+            Ok(Ok(response_result)) => response_result,
+            Ok(Err(_)) => {
+                let mut pending = self.pending_requests.lock().await;
+                pending.remove(&request_id);
+                Err("Connection closed before response".to_string())
+            }
+            Err(_) => {
+                let mut pending = self.pending_requests.lock().await;
+                pending.remove(&request_id);
+                Err("Request timed out".to_string())
             }
         }
-
-        // Return result
-        response
-            .get("result")
-            .cloned()
-            .ok_or_else(|| "No result in response".to_string())
     }
 
-    /// Receive mining.notify message (async)
-    #[allow(dead_code)]
-    pub async fn receive_notify(&mut self) -> Result<Value, String> {
-        let conn = self.connection.as_ref().ok_or("Not connected")?.clone();
-
-        let mut conn_guard = conn.lock().await;
-
-        let mut line = String::new();
-        conn_guard
-            .reader
-            .read_line(&mut line)
-            .await
-            .map_err(|e| format!("Failed to read notify: {}", e))?;
-
-        drop(conn_guard);
-
-        let message: Value =
-            serde_json::from_str(&line).map_err(|e| format!("Failed to parse notify: {}", e))?;
-
-        // Check if it's a notification (method without id response)
-        if message.get("method").is_some() && message.get("id").is_none() {
-            Ok(message)
-        } else {
-            Err("Not a notification message".to_string())
-        }
+    /// Get receiver for asynchronous notifications (mining.notify)
+    pub async fn get_notification_receiver(&self) -> Option<mpsc::UnboundedReceiver<Value>> {
+        let mut slot = self.notify_receiver_slot.lock().await;
+        slot.take()
+    }
+    
+    /// Send arbitrary RPC request (used for capabilities detection)
+    pub async fn send_rpc(&mut self, method: &str, params: Value) -> Result<Value, String> {
+        self.send_request(method, params).await
     }
 }
 
@@ -262,38 +262,94 @@ impl StratumClient for StratumV1Client {
 
         // Split stream for concurrent read/write
         let (read_half, write_half) = stream.into_split();
-        let reader = BufReader::new(read_half);
+        let mut reader = BufReader::new(read_half);
 
-        self.connection = Some(Arc::new(Mutex::new(Connection {
-            reader,
-            writer: write_half,
-        })));
+        self.writer = Some(Arc::new(Mutex::new(write_half)));
 
-        // Perform mining.subscribe
-        // Standard format: just user agent, optionally session_id
-        // Some pools don't accept extra parameters (pool_address, port)
-        let subscribe_result = self
+        // Setup notification channel for this connection
+        let (notify_tx, notify_rx) = mpsc::unbounded_channel();
+        {
+            let mut slot = self.notify_receiver_slot.lock().await;
+            *slot = Some(notify_rx);
+        }
+
+        // Shared state for reader task
+        let pending_requests = self.pending_requests.clone();
+
+        // Spawn Reader Task
+        tokio::spawn(async move {
+            let mut line = String::new();
+            loop {
+                line.clear();
+                match reader.read_line(&mut line).await {
+                    Ok(0) => break, // EOF (Connection closed)
+                    Ok(_) => {
+                        let msg_str = line.trim();
+                        if msg_str.is_empty() {
+                            continue;
+                        }
+                        
+                        // Parse JSON
+                        if let Ok(val) = serde_json::from_str::<Value>(msg_str) {
+                            // 1. Check for Response (has "id")
+                            if let Some(id_val) = val.get("id").and_then(|v| v.as_u64()) {
+                                let mut map = pending_requests.lock().await;
+                                if let Some(sender) = map.remove(&id_val) {
+                                    // Parse result/error
+                                    let result = if let Some(err) = val.get("error").filter(|e| !e.is_null()) {
+                                        Err(err.to_string())
+                                    } else if let Some(res) = val.get("result") {
+                                        Ok(res.clone())
+                                    } else {
+                                        // Fallback if result is missing/null but no error
+                                        Ok(Value::Null)
+                                    };
+                                    let _ = sender.send(result);
+                                }
+                            } 
+                            // 2. Check for Notification (has "method", no "id" usually)
+                            else if let Some(_) = val.get("method") {
+                                // Is it mining.notify or others?
+                                // Send everything to the listener
+                                let _ = notify_tx.send(val);
+                            }
+                        }
+                    }
+                    Err(_) => break, // IOError
+                }
+            }
+            // tracing::debug!("Reader task finished");
+        });
+
+        // Perform Stratum handshake
+        // 1. mining.subscribe
+        let _subscribe_result = self
             .send_request("mining.subscribe", json!(["StratumTester/1.0"]))
             .await?;
 
-        tracing::debug!("Subscribe result: {:?}", subscribe_result);
-
-        // Perform mining.authorize
+        // 2. mining.authorize
         let worker = self.config.worker.clone();
         let password = self.config.password.clone();
         let authorized = self.authorize(&worker, &password).await?;
 
         if !authorized {
-            return Err("Authorization failed".to_string());
+            return Err("Authorization failed: Access denied".to_string());
         }
 
         Ok(())
     }
 
     async fn disconnect(&mut self) -> Result<(), String> {
-        // Track disconnect time for duration_offline calculation (PRD Section 3.6)
-        self.last_disconnect_time = Some(Utc::now());
-        self.connection = None;
+        let mut last_disconnect = self.last_disconnect_time.lock().await;
+        *last_disconnect = Some(Utc::now());
+        
+        self.writer = None;
+        // Reader task will die naturally when OS closes socket or read fails
+        
+        // Clear pending requests to avoid leaks
+        let mut pending = self.pending_requests.lock().await;
+        pending.clear();
+        
         Ok(())
     }
 
@@ -306,22 +362,29 @@ impl StratumClient for StratumV1Client {
     }
 
     async fn measure_latency(&mut self) -> Result<f64, String> {
-        // Measure latency by sending a simple request and timing the response
-        // Use mining.subscribe as a lightweight ping
+        // Measure Full RTT: Send Request -> Wait for processing -> Wait for response
         let start = Instant::now();
 
+        // We use mining.subscribe with a unique parameter to avoid aggressive caching
+        // and ensure we trip to the server.
+        let timestamp = Utc::now().timestamp_millis();
         let _result = self
-            .send_request("mining.subscribe", json!(["StratumTester/1.0"]))
+            .send_request("mining.subscribe", json!([format!("latency_check_{}", timestamp)]))
             .await?;
 
         let elapsed = start.elapsed();
         let latency_ms = elapsed.as_secs_f64() * 1000.0;
+        
+        // Log if suspiciously fast (local optimization?)
+        if latency_ms < 0.5 {
+             tracing::warn!("Stratum latency {:.2}ms is extremely low (likely local). Check network.", latency_ms);
+        }
 
         Ok(latency_ms)
     }
 
     fn is_connected(&self) -> bool {
-        self.connection.is_some()
+        self.writer.is_some()
     }
 }
 

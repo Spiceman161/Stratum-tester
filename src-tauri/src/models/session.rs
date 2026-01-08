@@ -210,6 +210,13 @@ impl TestSession {
         let packet_loss = self.calculate_packet_loss();
         let uptime = self.calculate_uptime();
 
+        let duration_mins = (self.end_time.unwrap_or_else(Utc::now) - self.start_time).num_seconds() as f64 / 60.0;
+        let jobs_per_minute = if duration_mins > 0.0 {
+            self.jobs_received as f64 / duration_mins
+        } else {
+            0.0
+        };
+
         // Analyze disconnections
         let disconnect_stats = self.analyze_disconnects();
 
@@ -232,6 +239,21 @@ impl TestSession {
             server_assessment.as_ref(),
         );
 
+        // Generate graph data
+        let latency_history: Vec<GraphDataPoint> = self
+            .measurements
+            .iter()
+            .map(|m| {
+                let duration = m.timestamp - self.start_time;
+                let offset = duration.num_seconds().max(0) as u64;
+                GraphDataPoint {
+                    time_offset_sec: offset,
+                    icmp_ms: m.icmp_ping_ms,
+                    stratum_ms: m.stratum_latency_ms,
+                }
+            })
+            .collect();
+
         Ok(TestReport {
             session_id: self.id,
             config: self.config.clone(),
@@ -247,6 +269,7 @@ impl TestSession {
             packet_loss_percent: packet_loss,
             uptime_percent: uptime,
             total_jobs_received: self.jobs_received,
+            jobs_per_minute,
             disconnect_stats,
             disconnect_log,
             server_assessment,
@@ -254,6 +277,7 @@ impl TestSession {
             stability_rating,
             overall_rating: Rating::from_score(overall_score),
             overall_score,
+            latency_history,
         })
     }
 

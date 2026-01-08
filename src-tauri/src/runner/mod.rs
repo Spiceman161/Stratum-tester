@@ -22,16 +22,91 @@ use crate::logging;
 use crate::metrics::IcmpPinger;
 use crate::models::{
     ConnectionConfig, ConnectionEvent, EventType, LatencyMeasurement, SessionStatus, TestSession,
+    ProtocolCapabilities,
 };
 use crate::stratum::{v1::StratumV1Client, StratumClient};
 use chrono::Utc;
 use std::collections::HashMap;
 use std::sync::Arc;
 use tauri::AppHandle;
-use tokio::sync::Mutex;
+use tokio::sync::{mpsc, Mutex};
 use tokio::task::JoinHandle;
 use tokio::time::Duration;
 use uuid::Uuid;
+use serde_json::{json, Value};
+
+/// Spawn a background task to listen for Stratum notifications (jobs)
+fn spawn_jobs_listener(
+    mut rx: mpsc::UnboundedReceiver<Value>,
+    session_id: Uuid,
+    sessions: Arc<Mutex<HashMap<Uuid, TestSession>>>,
+) {
+    tokio::spawn(async move {
+        while let Some(msg) = rx.recv().await {
+            if let Some(method) = msg.get("method").and_then(|m| m.as_str()) {
+                let mut guard = sessions.lock().await;
+                if let Some(session) = guard.get_mut(&session_id) {
+                    // Update capabilities (passive detection)
+                    session.observe_stratum_message(method);
+
+                    if method == "mining.notify" {
+                        session.jobs_received += 1;
+                        session.last_job_time = Some(Utc::now());
+                        
+                         // Optional: trace log every 10 jobs
+                         if session.jobs_received % 10 == 0 {
+                            tracing::debug!("Total jobs received: {}", session.jobs_received);
+                        }
+                    }
+                }
+            }
+        }
+    });
+}
+
+async fn perform_capabilities_detection(
+    client: &mut StratumV1Client,
+    session_id: Uuid,
+    sessions: &Arc<Mutex<HashMap<Uuid, TestSession>>>,
+) {
+    tracing::info!("Starting active capabilities detection");
+    
+    // 1. client.get_version
+    if let Ok(res) = client.send_rpc("client.get_version", json!([])).await {
+         let mut guard = sessions.lock().await;
+         if let Some(session) = guard.get_mut(&session_id) {
+              if let ProtocolCapabilities::V1(ref mut caps) = session.capabilities {
+                  caps.client_get_version = true;
+              }
+              if let Some(ver) = res.as_str() {
+                  session.set_server_software(ver.to_string());
+                  tracing::info!("Detected server software: {}", ver);
+              }
+         }
+    }
+    
+    // 2. mining.suggest_difficulty (dummy call)
+    if let Ok(_) = client.send_rpc("mining.suggest_difficulty", json!([1.0])).await {
+         let mut guard = sessions.lock().await;
+         if let Some(session) = guard.get_mut(&session_id) {
+              if let ProtocolCapabilities::V1(ref mut caps) = session.capabilities {
+                  caps.mining_suggest_difficulty = true;
+              }
+         }
+    }
+
+    // 3. mining.extranonce.subscribe
+    if let Ok(_) = client.send_rpc("mining.extranonce.subscribe", json!([])).await {
+         let mut guard = sessions.lock().await;
+         if let Some(session) = guard.get_mut(&session_id) {
+              if let ProtocolCapabilities::V1(ref mut caps) = session.capabilities {
+                  caps.mining_set_extranonce = true;
+              }
+         }
+    }
+    
+    tracing::info!("Capabilities detection completed");
+}
 
 /// Run a single-pool test in a background tokio task
 ///
@@ -103,6 +178,14 @@ pub async fn run_single_test(
         match client.connect().await {
             Ok(()) => {
                 tracing::info!("Successfully connected to pool");
+
+                // Start jobs listener
+                if let Some(rx) = client.get_notification_receiver().await {
+                    spawn_jobs_listener(rx, session_id, sessions.clone());
+                }
+
+                // Run active capability detection
+                perform_capabilities_detection(&mut client, session_id, &sessions).await;
 
                 // Record Connected event
                 let mut sessions_guard = sessions.lock().await;
@@ -290,6 +373,11 @@ pub async fn run_single_test(
                     Ok(()) => {
                         tracing::info!("Reconnection successful");
 
+                        // Start jobs listener
+                        if let Some(rx) = client.get_notification_receiver().await {
+                            spawn_jobs_listener(rx, session_id, sessions.clone());
+                        }
+
                         // Record Connected event
                         let mut sessions_guard = sessions.lock().await;
                         if let Some(session) = sessions_guard.get_mut(&session_id) {
@@ -341,6 +429,11 @@ pub async fn run_single_test(
                 match client.connect().await {
                     Ok(()) => {
                         tracing::info!("Reconnection successful");
+
+                        // Start jobs listener
+                        if let Some(rx) = client.get_notification_receiver().await {
+                            spawn_jobs_listener(rx, session_id, sessions.clone());
+                        }
 
                         // Record Connected event
                         let mut sessions_guard = sessions.lock().await;

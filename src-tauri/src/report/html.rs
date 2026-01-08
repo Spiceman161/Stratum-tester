@@ -15,6 +15,7 @@ pub fn export_html(report: &TestReport, path: &str) -> Result<(), String> {
 fn generate_html(report: &TestReport) -> String {
     let server_section = generate_server_assessment_section(report);
     let disconnect_log_section = generate_disconnect_log_section(report);
+    let latency_graph = generate_latency_graph_svg(report);
 
     format!(
         r#"<!DOCTYPE html>
@@ -65,12 +66,12 @@ fn generate_html(report: &TestReport) -> String {
         <h2>NETWORK QUALITY</h2>
         <div class="section">
             <div class="metric">
-                <span>ICMP Ping (avg):</span>
-                <span class="{}">{:.1}ms [{}]</span>
+                <span>ICMP Ping (min/avg/max):</span>
+                <span class="{}">{:.1} / {:.1} / {:.1} ms [{}]</span>
             </div>
             <div class="metric">
-                <span>Stratum Latency (avg):</span>
-                <span class="{}">{:.1}ms [{}]</span>
+                <span>Stratum Latency (min/avg/max):</span>
+                <span class="{}">{:.1} / {:.1} / {:.1} ms [{}]</span>
             </div>
             <div class="metric">
                 <span>Jitter:</span>
@@ -78,10 +79,11 @@ fn generate_html(report: &TestReport) -> String {
             </div>
             <div class="metric">
                 <span>Packet Loss:</span>
-                <span>{:.2}%</span>
+                <span class="{}">{:.2}%</span>
             </div>
         </div>
 
+        {}
         {}
 
         <h2>CONNECTION STABILITY</h2>
@@ -92,7 +94,7 @@ fn generate_html(report: &TestReport) -> String {
             </div>
             <div class="metric">
                 <span>Jobs Received:</span>
-                <span>{}</span>
+                <span>{} ({:.1} / min)</span>
             </div>
             <div class="metric">
                 <span>Network Errors:</span>
@@ -129,18 +131,21 @@ fn generate_html(report: &TestReport) -> String {
         report.overall_rating.css_class(),
         report.overall_rating,
         report.network_rating.css_class(),
-        report.icmp_avg_ms,
+        report.icmp_min_ms, report.icmp_avg_ms, report.icmp_max_ms,
         report.network_rating,
         report.network_rating.css_class(),
-        report.stratum_avg_ms,
+        report.stratum_min_ms, report.stratum_avg_ms, report.stratum_max_ms,
         report.network_rating,
         report.jitter_ms,
+        Rating::from_packet_loss(report.packet_loss_percent).css_class(),
         report.packet_loss_percent,
+        latency_graph,
         server_section,
         report.stability_rating.css_class(),
         report.uptime_percent,
         report.stability_rating,
         report.total_jobs_received,
+        report.jobs_per_minute,
         report.disconnect_stats.network_errors,
         report.disconnect_stats.pool_idle_timeouts,
         report.disconnect_stats.pool_requested,
@@ -168,8 +173,8 @@ fn generate_server_assessment_section(report: &TestReport) -> String {
                 <span>{:.1}ms</span>
             </div>
             <div class="metric">
-                <span>Server Processing Time (avg):</span>
-                <span class="{}">{:.1}ms [{}]</span>
+                <span>Server Processing Time (min/avg/max):</span>
+                <span class="{}">{:.1} / {:.1} / {:.1} ms [{}]</span>
             </div>
             <div class="metric">
                 <span>Processing Time Jitter:</span>
@@ -197,7 +202,7 @@ fn generate_server_assessment_section(report: &TestReport) -> String {
             report.icmp_avg_ms,
             report.stratum_avg_ms,
             assessment.server_processing_rating.css_class(),
-            assessment.server_processing_avg_ms,
+            assessment.server_processing_min_ms, assessment.server_processing_avg_ms, assessment.server_processing_max_ms,
             assessment.server_processing_rating,
             assessment.server_processing_jitter_ms,
             assessment.protocol_version,
@@ -350,4 +355,97 @@ fn generate_disconnect_log_section(report: &TestReport) -> String {
         report.disconnect_stats.pool_requested,
         log_html
     )
+}
+
+/// Generate Latency Graph SVG
+fn generate_latency_graph_svg(report: &TestReport) -> String {
+    let data = &report.latency_history;
+    if data.is_empty() {
+        return String::new();
+    }
+
+    let width = 800.0;
+    let height = 250.0;
+    let padding = 40.0;
+    
+    // Find limits
+    let max_time = data.last().map(|p| p.time_offset_sec).unwrap_or(1).max(1) as f64;
+    let max_icmp = data.iter().filter_map(|p| p.icmp_ms).fold(0.0, f64::max);
+    let max_stratum = data.iter().filter_map(|p| p.stratum_ms).fold(0.0, f64::max);
+    let max_latency = f64::max(max_icmp, max_stratum).max(10.0) * 1.1; // +10% padding
+
+    // Scales
+    let scale_x = |t: u64| -> f64 {
+        padding + (t as f64 / max_time) * (width - 2.0 * padding)
+    };
+    
+    let scale_y = |lat: f64| -> f64 {
+        height - padding - (lat / max_latency) * (height - 2.0 * padding)
+    };
+
+    // Generate paths
+    let mut icmp_path = String::new();
+    let mut stratum_path = String::new();
+
+    for p in data {
+        let x = scale_x(p.time_offset_sec);
+        
+        if let Some(val) = p.icmp_ms {
+            let y = scale_y(val);
+            if icmp_path.is_empty() {
+                icmp_path.push_str(&format!("M {:.1},{:.1}", x, y));
+            } else {
+                icmp_path.push_str(&format!(" L {:.1},{:.1}", x, y));
+            }
+        }
+        
+        if let Some(val) = p.stratum_ms {
+             let y = scale_y(val);
+             if stratum_path.is_empty() {
+                 stratum_path.push_str(&format!("M {:.1},{:.1}", x, y));
+             } else {
+                 stratum_path.push_str(&format!(" L {:.1},{:.1}", x, y));
+             }
+        }
+    }
+    
+    let mut svg = String::with_capacity(4096);
+    svg.push_str("\n        <h2>LATENCY HISTORY</h2>\n        <div class=\"section\" style=\"background: #1e293b; text-align: center; overflow: hidden;\">\n");
+    
+    svg.push_str(&format!("            <svg viewBox=\"0 0 {} {}\" style=\"background: #0f172a; border-radius: 5px; max-width: 100%; height: auto;\">\n", width, height));
+    
+    // Grid Lines
+    svg.push_str("                <!-- Grid Lines & Axis -->\n");
+    svg.push_str(&format!("                <line x1=\"{}\" y1=\"{}\" x2=\"{}\" y2=\"{}\" stroke=\"#334155\" stroke-dasharray=\"4\" />\n", 
+        padding, height - padding, width - padding, height - padding));
+    svg.push_str(&format!("                <line x1=\"{}\" y1=\"{}\" x2=\"{}\" y2=\"{}\" stroke=\"#334155\" stroke-dasharray=\"4\" />\n", 
+        padding, padding, padding, height - padding));
+    
+    // Axis Labels
+    svg.push_str("                <!-- Axis Labels -->\n");
+    svg.push_str(&format!("                <text x=\"{}\" y=\"{}\" fill=\"#94a3b8\" font-size=\"12\" text-anchor=\"end\">0ms</text>\n",
+        padding - 5.0, height - padding));
+    svg.push_str(&format!("                <text x=\"{}\" y=\"{}\" fill=\"#94a3b8\" font-size=\"12\" text-anchor=\"end\">{:.0}ms</text>\n",
+        padding - 5.0, padding + 10.0, max_latency));
+    svg.push_str(&format!("                <text x=\"{}\" y=\"{}\" fill=\"#94a3b8\" text-anchor=\"middle\" font-size=\"12\">Time ({})</text>\n",
+        width / 2.0, height - 10.0, report.formatted_duration()));
+        
+    // Paths
+    svg.push_str("                <!-- Paths -->\n");
+    svg.push_str(&format!("                <path d=\"{}\" stroke=\"#3b82f6\" stroke-width=\"2\" fill=\"none\" opacity=\"0.6\" />\n", icmp_path));
+    svg.push_str(&format!("                <path d=\"{}\" stroke=\"#8b5cf6\" stroke-width=\"2\" fill=\"none\" />\n", stratum_path));
+    
+    // Legend
+    svg.push_str("                <!-- Legend -->\n");
+    let legend_icmp_x = width - 220.0;
+    let legend_stratum_x = width - 120.0;
+    svg.push_str(&format!("                <rect x=\"{}\" y=\"10\" width=\"10\" height=\"10\" fill=\"#3b82f6\" opacity=\"0.6\" />\n", legend_icmp_x));
+    svg.push_str(&format!("                <text x=\"{}\" y=\"19\" fill=\"#94a3b8\" font-size=\"12\">ICMP Ping</text>\n", legend_icmp_x + 15.0));
+    
+    svg.push_str(&format!("                <rect x=\"{}\" y=\"10\" width=\"10\" height=\"10\" fill=\"#8b5cf6\" />\n", legend_stratum_x));
+    svg.push_str(&format!("                <text x=\"{}\" y=\"19\" fill=\"#94a3b8\" font-size=\"12\">Stratum Latency</text>\n", legend_stratum_x + 15.0));
+    
+    svg.push_str("            </svg>\n        </div>\n");
+    
+    svg
 }

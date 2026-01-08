@@ -3,6 +3,15 @@
 /// Based on PRD Section 3.5 and 5.1
 use super::*;
 
+/// Graph data point for visualization
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphDataPoint {
+    pub time_offset_sec: u64,
+    pub icmp_ms: Option<f64>,
+    pub stratum_ms: Option<f64>,
+}
+
 /// Complete test report
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -34,6 +43,7 @@ pub struct TestReport {
     pub packet_loss_percent: f64,
     pub uptime_percent: f64,
     pub total_jobs_received: u32,
+    pub jobs_per_minute: f64,
 
     // Disconnection analysis (PRD Section 3.6)
     pub disconnect_stats: DisconnectStats,
@@ -49,6 +59,9 @@ pub struct TestReport {
     pub stability_rating: Rating,
     pub overall_rating: Rating,
     pub overall_score: u8,
+
+    // Latency history for graph functionality (PRD F5.4)
+    pub latency_history: Vec<GraphDataPoint>,
 }
 
 impl TestReport {

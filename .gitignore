@@ -6,10 +6,10 @@
 CLAUDE.md
 
 # AI-related documentation
-docs/WORKFLOW.md
-docs/PRD.md
-docs/optimization-principles.md
-docs/FIXES-ITERATION-*.md
+#docs/WORKFLOW.md
+#docs/PRD.md
+#docs/optimization-principles.md
+#docs/FIXES-ITERATION-*.md
 
 # ===========================
 # Tauri / Rust
@@ -93,3 +93,6 @@ logs/
 *.pem
 *.key
 credentials.json
+
+#/reports
+
