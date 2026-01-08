@@ -2178,6 +2178,8 @@ mod test_report_tests {
             stability_rating: Rating::Good,
             overall_rating: Rating::Good,
             overall_score: 78,
+            jobs_per_minute: 0.0,
+            latency_history: vec![],
         }
     }
 

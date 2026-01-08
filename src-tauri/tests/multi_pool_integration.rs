@@ -16,7 +16,7 @@
 
 use std::sync::Arc;
 use std::thread;
-use stratum_test_lib::models::{
+use stratum_tester_lib::models::{
     AggregatedStats, ComparativeReport, ComparisonTableRow, ConnectionConfig, DownsamplePolicy,
     ProtocolVersion, Rating, SessionStatus, TestLimits, TestSession,
 };

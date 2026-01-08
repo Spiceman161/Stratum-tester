@@ -434,7 +434,7 @@ mod tests {
         let expected_delays = vec![1, 2, 4, 8, 16, 32, 60, 60, 60];
 
         for (index, &expected_secs) in expected_delays.iter().enumerate() {
-            client.reconnect_attempts = index as u32;
+            client.reconnect_attempts.store(index as u32, std::sync::atomic::Ordering::SeqCst);
             let delay = client.get_reconnect_delay();
             assert_eq!(
                 delay.as_secs(),
@@ -454,7 +454,7 @@ mod tests {
 
         // Test that delays are capped at 60 seconds for all high attempts
         for attempt in 6..20 {
-            client.reconnect_attempts = attempt;
+            client.reconnect_attempts.store(attempt, std::sync::atomic::Ordering::SeqCst);
             let delay = client.get_reconnect_delay();
             assert_eq!(
                 delay.as_secs(),
@@ -472,7 +472,7 @@ mod tests {
 
         // Verify formula: delay = 1 * 2^attempt, capped at 60
         for attempt in 0..10u32 {
-            client.reconnect_attempts = attempt;
+            client.reconnect_attempts.store(attempt, std::sync::atomic::Ordering::SeqCst);
             let expected = 2u64.pow(attempt).min(60);
             let delay = client.get_reconnect_delay();
             assert_eq!(
@@ -494,14 +494,14 @@ mod tests {
         // Test exact boundaries where cap transitions occur
         // Attempt 5: 32s (2^5)
         // Attempt 6: 64s but capped to 60s
-        client.reconnect_attempts = 5;
+        client.reconnect_attempts.store(5, std::sync::atomic::Ordering::SeqCst);
         assert_eq!(client.get_reconnect_delay().as_secs(), 32);
 
-        client.reconnect_attempts = 6;
+        client.reconnect_attempts.store(6, std::sync::atomic::Ordering::SeqCst);
         assert_eq!(client.get_reconnect_delay().as_secs(), 60);
 
         // All attempts >= 6 should return 60
-        client.reconnect_attempts = 7;
+        client.reconnect_attempts.store(7, std::sync::atomic::Ordering::SeqCst);
         assert_eq!(client.get_reconnect_delay().as_secs(), 60);
     }
 
@@ -514,7 +514,7 @@ mod tests {
         let config = create_test_config();
         let client = StratumV1Client::new(config);
         assert_eq!(
-            client.reconnect_attempts, 0,
+            client.reconnect_attempts.load(std::sync::atomic::Ordering::SeqCst), 0,
             "New client should start at 0 attempts"
         );
     }
@@ -525,9 +525,9 @@ mod tests {
         let mut client = StratumV1Client::new(config);
 
         for i in 0..5 {
-            client.reconnect_attempts = i as u32;
+            client.reconnect_attempts.store(i as u32, std::sync::atomic::Ordering::SeqCst);
             assert_eq!(
-                client.reconnect_attempts, i as u32,
+                client.reconnect_attempts.load(std::sync::atomic::Ordering::SeqCst), i as u32,
                 "Attempts should increment correctly"
             );
         }
@@ -539,9 +539,9 @@ mod tests {
         let mut client = StratumV1Client::new(config);
 
         // Set very high and verify cap is enforced
-        client.reconnect_attempts = 50;
+        client.reconnect_attempts.store(50, std::sync::atomic::Ordering::SeqCst);
         assert_eq!(
-            client.reconnect_attempts, 50,
+            client.reconnect_attempts.load(std::sync::atomic::Ordering::SeqCst), 50,
             "Can set high values in client"
         );
         // In real auto_reconnect flow, this would be capped at 10
@@ -558,14 +558,14 @@ mod tests {
 
         // Initially should be true
         assert!(
-            client.should_reconnect,
+            client.should_reconnect.load(std::sync::atomic::Ordering::SeqCst),
             "New client should have should_reconnect=true"
         );
 
         // After stop
         client.stop_reconnect();
         assert!(
-            !client.should_reconnect,
+            !client.should_reconnect.load(std::sync::atomic::Ordering::SeqCst),
             "After stop_reconnect, should be false"
         );
     }
@@ -577,7 +577,7 @@ mod tests {
 
         client.stop_reconnect();
         assert!(
-            !client.should_reconnect,
+            !client.should_reconnect.load(std::sync::atomic::Ordering::SeqCst),
             "Reconnection should be disabled after stop_reconnect"
         );
     }
@@ -869,12 +869,12 @@ mod tests {
     // Last Disconnect Time Tracking Tests (PRD Section 3.6)
     // ========================================================================
 
-    #[test]
-    fn test_last_disconnect_time_initially_none() {
+    #[tokio::test]
+    async fn test_last_disconnect_time_initially_none() {
         let config = create_test_config();
         let client = StratumV1Client::new(config);
         assert!(
-            client.last_disconnect_time.is_none(),
+            client.last_disconnect_time.lock().await.is_none(),
             "New client should have no disconnect time"
         );
     }
@@ -884,12 +884,12 @@ mod tests {
         let config = create_test_config();
         let mut client = StratumV1Client::new(config);
 
-        assert!(client.last_disconnect_time.is_none());
+        assert!(client.last_disconnect_time.lock().await.is_none());
 
         let _result = client.disconnect().await;
 
         assert!(
-            client.last_disconnect_time.is_some(),
+            client.last_disconnect_time.lock().await.is_some(),
             "Disconnect should record timestamp"
         );
     }
@@ -900,13 +900,13 @@ mod tests {
         let mut client = StratumV1Client::new(config);
 
         let _first = client.disconnect().await;
-        let first_time = client.last_disconnect_time;
+        let first_time = *client.last_disconnect_time.lock().await;
 
         // Small delay to ensure time difference
         tokio::time::sleep(tokio::time::Duration::from_millis(10)).await;
 
         let _second = client.disconnect().await;
-        let second_time = client.last_disconnect_time;
+        let second_time = *client.last_disconnect_time.lock().await;
 
         assert!(first_time.is_some());
         assert!(second_time.is_some());

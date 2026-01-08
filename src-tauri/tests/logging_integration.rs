@@ -9,8 +9,8 @@
 //! - Milestone tracking and formatting
 //! - Integration between file logging and UI event emission
 
-use stratum_test_lib::logging::{format_event, format_milestone, get_log_dir};
-use stratum_test_lib::models::{DisconnectType, EventType};
+use stratum_tester_lib::logging::{format_event, format_milestone, get_log_dir};
+use stratum_tester_lib::models::{DisconnectType, EventType};
 
 // ========== File Logger Integration Tests ==========
 

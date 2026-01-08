@@ -11,7 +11,7 @@
 #[allow(clippy::bool_comparison)]
 #[allow(clippy::bool_assert_comparison)]
 mod tcp_ping_integration_tests {
-    use stratum_test_lib::metrics::IcmpPinger;
+    use stratum_tester_lib::metrics::IcmpPinger;
 
     // ============================================================================
     // Pinger Creation and Configuration Tests

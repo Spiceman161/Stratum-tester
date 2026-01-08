@@ -8,7 +8,7 @@
 /// - export_report (format-specific export)
 ///
 /// These tests verify the integration between frontend commands and backend state management.
-use stratum_test_lib::models::*;
+use stratum_tester_lib::models::*;
 
 // Note: These are unit-level integration tests that test the command logic
 // without running the actual Tauri application. For full E2E testing with

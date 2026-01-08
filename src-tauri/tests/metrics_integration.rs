@@ -7,8 +7,8 @@
 #[allow(clippy::nonminimal_bool)]
 #[allow(clippy::assertions_on_constants)]
 mod metrics_integration {
-    use stratum_test_lib::metrics::LatencyTracker;
-    use stratum_test_lib::models::LatencyMeasurement;
+    use stratum_tester_lib::metrics::LatencyTracker;
+    use stratum_tester_lib::models::LatencyMeasurement;
 
     // ============================================================================
     // Measurement Creation Tests

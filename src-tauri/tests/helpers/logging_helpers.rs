@@ -2,8 +2,8 @@
 //!
 //! Provides utilities for creating test fixtures and validating logging behavior
 
-use stratum_test_lib::logging::LogEvent;
-use stratum_test_lib::models::{DisconnectType, EventType};
+use stratum_tester_lib::logging::LogEvent;
+use stratum_tester_lib::models::{DisconnectType, EventType};
 
 /// Helper to create test LogEvent with standard structure
 pub fn create_test_log_event(level: &str, message: &str) -> LogEvent {
@@ -216,7 +216,7 @@ pub fn assert_has_russian_text(message: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use stratum_test_lib::logging::{format_event, format_milestone};
+    use stratum_tester_lib::logging::{format_event, format_milestone};
 
     #[test]
     fn test_helper_create_log_events() {
