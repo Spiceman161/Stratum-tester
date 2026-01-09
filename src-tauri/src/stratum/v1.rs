@@ -291,6 +291,9 @@ impl StratumClient for StratumV1Client {
                         
                         // Parse JSON
                         if let Ok(val) = serde_json::from_str::<Value>(msg_str) {
+                            // Log all incoming Stratum messages
+                            tracing::debug!("Received Stratum message: {}", msg_str);
+                            
                             // 1. Check for Response (has "id")
                             if let Some(id_val) = val.get("id").and_then(|v| v.as_u64()) {
                                 let mut map = pending_requests.lock().await;
@@ -308,9 +311,11 @@ impl StratumClient for StratumV1Client {
                                 }
                             } 
                             // 2. Check for Notification (has "method", no "id" usually)
-                            else if let Some(_) = val.get("method") {
-                                // Is it mining.notify or others?
-                                // Send everything to the listener
+                            else if let Some(method) = val.get("method").and_then(|m| m.as_str()) {
+                                // Log notification type
+                                tracing::debug!("Received Stratum notification: method={}", method);
+                                
+                                // Send to the listener
                                 let _ = notify_tx.send(val);
                             }
                         }

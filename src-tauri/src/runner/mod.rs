@@ -34,6 +34,7 @@ use tokio::task::JoinHandle;
 use tokio::time::Duration;
 use uuid::Uuid;
 use serde_json::{json, Value};
+use std::sync::atomic::{AtomicU32, Ordering};
 
 /// Spawn a background task to listen for Stratum notifications (jobs)
 fn spawn_jobs_listener(
@@ -52,6 +53,9 @@ fn spawn_jobs_listener(
                     if method == "mining.notify" {
                         session.jobs_received += 1;
                         session.last_job_time = Some(Utc::now());
+                        
+                        // Log job reception
+                        tracing::debug!("Job #{} received from pool", session.jobs_received);
                         
                          // Optional: trace log every 10 jobs
                          if session.jobs_received % 10 == 0 {
@@ -173,6 +177,9 @@ pub async fn run_single_test(
                 None
             }
         };
+
+        // Initialize consecutive failure counter for network disruption detection
+        let consecutive_failures = Arc::new(AtomicU32::new(0));
 
         // Attempt initial connection
         match client.connect().await {
@@ -300,12 +307,19 @@ pub async fn run_single_test(
                 None
             };
 
+            // Determine real connection state based on metrics
+            // Connection is active only if TCP is connected AND at least one metric succeeds
+            let has_icmp_success = icmp_ping_ms.is_some();
+            let has_stratum_success = stratum_latency_ms.is_some();
+            let tcp_connected = client.is_connected();
+            let connection_active = tcp_connected && (has_icmp_success || has_stratum_success);
+
             // Create measurement
             let measurement = LatencyMeasurement {
                 timestamp: Utc::now(),
                 icmp_ping_ms,
                 stratum_latency_ms,
-                connection_active: client.is_connected(),
+                connection_active,
             };
 
             // Update session with measurement
@@ -321,6 +335,26 @@ pub async fn run_single_test(
                 }
             }
             drop(sessions_guard);
+
+            // Detect network disruption based on consecutive metric failures
+            // Track consecutive failures where BOTH metrics fail
+            if !has_icmp_success && !has_stratum_success {
+                let failures = consecutive_failures.fetch_add(1, Ordering::Relaxed) + 1;
+                
+                // If 3+ consecutive failures of both metrics, force disconnect
+                if failures >= 3 && was_connected && client.is_connected() {
+                    tracing::warn!(
+                        "Network disruption detected: {} consecutive measurement failures. Forcing disconnect.",
+                        failures
+                    );
+                    
+                    // Force disconnect to trigger reconnection logic
+                    let _ = client.disconnect().await;
+                }
+            } else {
+                // Reset counter when at least one metric succeeds
+                consecutive_failures.store(0, Ordering::Relaxed);
+            }
 
             // Handle disconnection
             if was_connected && !client.is_connected() {
