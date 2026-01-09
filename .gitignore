@@ -94,5 +94,5 @@ logs/
 *.key
 credentials.json
 
-#/reports
+/reports
 

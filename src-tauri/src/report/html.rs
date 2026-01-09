@@ -434,9 +434,27 @@ fn generate_latency_graph_svg(report: &TestReport) -> String {
     svg.push_str("                <!-- Paths -->\n");
     svg.push_str(&format!("                <path d=\"{}\" stroke=\"#3b82f6\" stroke-width=\"2\" fill=\"none\" opacity=\"0.6\" />\n", icmp_path));
     svg.push_str(&format!("                <path d=\"{}\" stroke=\"#8b5cf6\" stroke-width=\"2\" fill=\"none\" />\n", stratum_path));
+
+    // Disconnects
+    svg.push_str("                <!-- Disconnects -->\n");
+    for disconnect in &report.disconnect_log {
+        let offset = (disconnect.timestamp - report.start_time).num_seconds();
+        if offset >= 0 {
+             let x = scale_x(offset as u64);
+             if x >= padding && x <= width - padding {
+                 svg.push_str(&format!("                <line x1=\"{:.1}\" y1=\"{}\" x2=\"{:.1}\" y2=\"{}\" stroke=\"#ef4444\" stroke-width=\"1.5\" stroke-dasharray=\"4\" opacity=\"0.8\" />\n", 
+                    x, padding, x, height - padding));
+             }
+        }
+    }
     
     // Legend
     svg.push_str("                <!-- Legend -->\n");
+    
+    let legend_disconnect_x = width - 340.0;
+    svg.push_str(&format!("                <line x1=\"{}\" y1=\"15\" x2=\"{}\" y2=\"15\" stroke=\"#ef4444\" stroke-width=\"1.5\" stroke-dasharray=\"4\" />\n", legend_disconnect_x, legend_disconnect_x + 10.0));
+    svg.push_str(&format!("                <text x=\"{}\" y=\"19\" fill=\"#94a3b8\" font-size=\"12\">Disconnect</text>\n", legend_disconnect_x + 15.0));
+
     let legend_icmp_x = width - 220.0;
     let legend_stratum_x = width - 120.0;
     svg.push_str(&format!("                <rect x=\"{}\" y=\"10\" width=\"10\" height=\"10\" fill=\"#3b82f6\" opacity=\"0.6\" />\n", legend_icmp_x));
