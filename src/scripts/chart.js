@@ -33,8 +33,8 @@ export class LatencyChart {
                     {
                         label: 'ICMP Пинг',
                         data: [],
-                        borderColor: '#00ff88', // Neon green
-                        backgroundColor: 'rgba(0, 255, 136, 0.1)',
+                        borderColor: '#eab308', // Yellow (matches HTML report)
+                        backgroundColor: 'rgba(234, 179, 8, 0.1)',
                         borderWidth: 2,
                         tension: 0.3,
                         pointRadius: 0, // no points for performance
@@ -43,8 +43,8 @@ export class LatencyChart {
                     {
                         label: 'Stratum Задержка',
                         data: [],
-                        borderColor: '#00ffff', // Neon cyan
-                        backgroundColor: 'rgba(0, 255, 255, 0.1)',
+                        borderColor: '#8b5cf6', // Purple (matches HTML report)
+                        backgroundColor: 'rgba(139, 92, 246, 0.1)',
                         borderWidth: 2,
                         tension: 0.3,
                         pointRadius: 0,
@@ -341,6 +341,48 @@ export class LatencyChart {
     }
 
     /**
+     * Mark reconnection event on graph
+     * Green vertical line indicating successful reconnection
+     *
+     * @param {number} elapsedSecs - When reconnection occurred
+     */
+    markReconnection(elapsedSecs) {
+        if (!this.chart) return;
+
+        const minutes = Math.floor(elapsedSecs / 60);
+        const seconds = elapsedSecs % 60;
+        const timeLabel = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+
+        const annotationId = `reconnect_${elapsedSecs}`;
+
+        // Add green vertical line for reconnection
+        this.chart.options.plugins.annotation.annotations[annotationId] = {
+            type: 'line',
+            xMin: timeLabel,
+            xMax: timeLabel,
+            borderColor: 'rgba(34, 197, 94, 0.8)', // Green (#22c55e)
+            borderWidth: 2,
+            borderDash: [5, 5],
+            label: {
+                display: true,
+                content: '🟢 Переподключено',
+                position: 'start',
+                backgroundColor: 'rgba(34, 197, 94, 0.8)',
+                color: '#f8fafc',
+                font: {
+                    size: 10,
+                    weight: 'bold',
+                },
+                padding: 4,
+                rotation: -90,
+            }
+        };
+
+        // Update chart to show the new annotation
+        this.chart.update('none');
+    }
+
+    /**
      * Clear all chart data
      * Used when starting a new test
      */
@@ -352,10 +394,10 @@ export class LatencyChart {
         this.chart.data.datasets[1].data = [];
         this.disconnectAnnotations = [];
 
-        // Clear only disconnect markers, preserve threshold lines
+        // Clear disconnect and reconnect markers, preserve threshold lines
         const annotations = this.chart.options.plugins.annotation.annotations;
         Object.keys(annotations).forEach(key => {
-            if (key.startsWith('disconnect_')) {
+            if (key.startsWith('disconnect_') || key.startsWith('reconnect_')) {
                 delete annotations[key];
             }
         });

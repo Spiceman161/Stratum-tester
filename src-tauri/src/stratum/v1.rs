@@ -433,7 +433,7 @@ mod tests {
     #[test]
     fn test_get_reconnect_delay_exponential_progression() {
         let config = create_test_config();
-        let mut client = StratumV1Client::new(config);
+        let client = StratumV1Client::new(config);
 
         // Test exponential progression: 1s, 2s, 4s, 8s, 16s, 32s, 60s
         let expected_delays = vec![1, 2, 4, 8, 16, 32, 60, 60, 60];
@@ -455,7 +455,7 @@ mod tests {
     #[test]
     fn test_get_reconnect_delay_caps_at_60_seconds() {
         let config = create_test_config();
-        let mut client = StratumV1Client::new(config);
+        let client = StratumV1Client::new(config);
 
         // Test that delays are capped at 60 seconds for all high attempts
         for attempt in 6..20 {
@@ -473,7 +473,7 @@ mod tests {
     #[test]
     fn test_get_reconnect_delay_formula_correctness() {
         let config = create_test_config();
-        let mut client = StratumV1Client::new(config);
+        let client = StratumV1Client::new(config);
 
         // Verify formula: delay = 1 * 2^attempt, capped at 60
         for attempt in 0..10u32 {
@@ -494,7 +494,7 @@ mod tests {
     #[test]
     fn test_get_reconnect_delay_boundary_transitions() {
         let config = create_test_config();
-        let mut client = StratumV1Client::new(config);
+        let client = StratumV1Client::new(config);
 
         // Test exact boundaries where cap transitions occur
         // Attempt 5: 32s (2^5)
@@ -527,7 +527,7 @@ mod tests {
     #[test]
     fn test_reconnect_attempts_increment() {
         let config = create_test_config();
-        let mut client = StratumV1Client::new(config);
+        let client = StratumV1Client::new(config);
 
         for i in 0..5 {
             client.reconnect_attempts.store(i as u32, std::sync::atomic::Ordering::SeqCst);
@@ -541,7 +541,7 @@ mod tests {
     #[test]
     fn test_reconnect_attempts_capped_at_10() {
         let config = create_test_config();
-        let mut client = StratumV1Client::new(config);
+        let client = StratumV1Client::new(config);
 
         // Set very high and verify cap is enforced
         client.reconnect_attempts.store(50, std::sync::atomic::Ordering::SeqCst);

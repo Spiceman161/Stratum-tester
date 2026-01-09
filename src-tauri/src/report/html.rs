@@ -393,22 +393,57 @@ fn generate_latency_graph_svg(report: &TestReport) -> String {
         height - padding - (lat / max_latency) * (height - 2.0 * padding)
     };
 
-    // Generate paths
-    let mut icmp_path = String::new();
+    // Build disconnect periods for red highlighting
+    let mut disconnect_periods: Vec<(i64, i64)> = Vec::new();
+    for disconnect in &report.disconnect_log {
+        let start = (disconnect.timestamp - report.start_time).num_seconds();
+        let end = start + (disconnect.duration_offline_ms / 1000) as i64;
+        disconnect_periods.push((start, end));
+    }
+
+    // Check if a time point is during disconnect
+    let is_disconnected = |time_sec: u64| -> bool {
+        let time = time_sec as i64;
+        disconnect_periods.iter().any(|(start, end)| time >= *start && time <= *end)
+    };
+
+    // Generate paths with color segments for ICMP (red during disconnect, yellow otherwise)
+    let mut icmp_segments: Vec<(String, bool)> = Vec::new(); // (path, is_red)
+    let mut current_icmp_path = String::new();
+    let mut current_is_red = false;
+    let mut first_icmp_point = true;
+
     let mut stratum_path = String::new();
 
     for p in data {
         let x = scale_x(p.time_offset_sec);
-        
+        let point_is_disconnected = is_disconnected(p.time_offset_sec);
+
         if let Some(val) = p.icmp_ms {
             let y = scale_y(val);
-            if icmp_path.is_empty() {
-                icmp_path.push_str(&format!("M {:.1},{:.1}", x, y));
+
+            // Start new segment if color changes
+            if !first_icmp_point && current_is_red != point_is_disconnected {
+                // Save current segment
+                if !current_icmp_path.is_empty() {
+                    icmp_segments.push((current_icmp_path.clone(), current_is_red));
+                    current_icmp_path.clear();
+                }
+                // Start new segment with current point as start
+                current_icmp_path.push_str(&format!("M {:.1},{:.1}", x, y));
+                current_is_red = point_is_disconnected;
             } else {
-                icmp_path.push_str(&format!(" L {:.1},{:.1}", x, y));
+                // Continue current segment
+                if current_icmp_path.is_empty() {
+                    current_icmp_path.push_str(&format!("M {:.1},{:.1}", x, y));
+                    current_is_red = point_is_disconnected;
+                } else {
+                    current_icmp_path.push_str(&format!(" L {:.1},{:.1}", x, y));
+                }
             }
+            first_icmp_point = false;
         }
-        
+
         if let Some(val) = p.stratum_ms {
              let y = scale_y(val);
              if stratum_path.is_empty() {
@@ -417,6 +452,11 @@ fn generate_latency_graph_svg(report: &TestReport) -> String {
                  stratum_path.push_str(&format!(" L {:.1},{:.1}", x, y));
              }
         }
+    }
+
+    // Save last ICMP segment
+    if !current_icmp_path.is_empty() {
+        icmp_segments.push((current_icmp_path, current_is_red));
     }
     
     let mut svg = String::with_capacity(4096);
@@ -463,8 +503,14 @@ fn generate_latency_graph_svg(report: &TestReport) -> String {
         
     // Paths
     svg.push_str("                <!-- Paths -->\n");
-    // ICMP ping - yellow color for better visibility
-    svg.push_str(&format!("                <path d=\"{}\" stroke=\"#eab308\" stroke-width=\"2\" fill=\"none\" />\n", icmp_path));
+
+    // ICMP ping - draw segments with appropriate colors (yellow=normal, red=disconnected)
+    for (path, is_red) in &icmp_segments {
+        let color = if *is_red { "#ef4444" } else { "#eab308" };
+        svg.push_str(&format!("                <path d=\"{}\" stroke=\"{}\" stroke-width=\"2\" fill=\"none\" />\n", path, color));
+    }
+
+    // Stratum latency - always purple
     svg.push_str(&format!("                <path d=\"{}\" stroke=\"#8b5cf6\" stroke-width=\"2\" fill=\"none\" />\n", stratum_path));
 
     // Disconnects (red) and Reconnects (green)
@@ -483,11 +529,7 @@ fn generate_latency_graph_svg(report: &TestReport) -> String {
     
     // Reconnects (green lines)
     svg.push_str("                <!-- Reconnects -->\n");
-    for event in &report.config.test_duration_secs { // We need to iterate through events
-        // This needs access to events - will need to pass events to this function
-        // For now, let's add a marker after each disconnect based on duration_offline_ms
-    }
-    
+
     // Draw green reconnect lines based on disconnect log
     for disconnect in &report.disconnect_log {
         if disconnect.duration_offline_ms > 0 {
@@ -504,26 +546,27 @@ fn generate_latency_graph_svg(report: &TestReport) -> String {
         }
     }
     
-    // Legend
+    // Legend - arranged in two rows to prevent overlap
     svg.push_str("                <!-- Legend -->\n");
-    
-    let legend_disconnect_x = width - 340.0;
-    svg.push_str(&format!("                <line x1=\"{}\" y1=\"15\" x2=\"{}\" y2=\"15\" stroke=\"#ef4444\" stroke-width=\"1.5\" stroke-dasharray=\"4\" />\n", legend_disconnect_x, legend_disconnect_x + 10.0));
-    svg.push_str(&format!("                <text x=\"{}\" y=\"19\" fill=\"#94a3b8\" font-size=\"12\">Disconnect</text>\n", legend_disconnect_x + 15.0));
 
-    // Reconnect legend
-    let legend_reconnect_x = legend_disconnect_x + 120.0;
-    svg.push_str(&format!("                <line x1=\"{}\" y1=\"15\" x2=\"{}\" y2=\"15\" stroke=\"#22c55e\" stroke-width=\"1.5\" stroke-dasharray=\"4\" />\n", legend_reconnect_x, legend_reconnect_x + 10.0));
-    svg.push_str(&format!("                <text x=\"{}\" y=\"19\" fill=\"#94a3b8\" font-size=\"12\">Reconnect</text>\n", legend_reconnect_x + 15.0));
-
-    let legend_icmp_x = width - 220.0;
-    let legend_stratum_x = width - 120.0;
+    // Row 1: ICMP and Stratum
+    let legend_icmp_x = width - 280.0;
+    let legend_stratum_x = width - 140.0;
     // ICMP ping - yellow color
     svg.push_str(&format!("                <rect x=\"{}\" y=\"10\" width=\"10\" height=\"10\" fill=\"#eab308\" />\n", legend_icmp_x));
     svg.push_str(&format!("                <text x=\"{}\" y=\"19\" fill=\"#94a3b8\" font-size=\"12\">ICMP Ping</text>\n", legend_icmp_x + 15.0));
-    
+
     svg.push_str(&format!("                <rect x=\"{}\" y=\"10\" width=\"10\" height=\"10\" fill=\"#8b5cf6\" />\n", legend_stratum_x));
     svg.push_str(&format!("                <text x=\"{}\" y=\"19\" fill=\"#94a3b8\" font-size=\"12\">Stratum Latency</text>\n", legend_stratum_x + 15.0));
+
+    // Row 2: Disconnect and Reconnect events
+    let legend_disconnect_x = width - 280.0;
+    let legend_reconnect_x = width - 140.0;
+    svg.push_str(&format!("                <line x1=\"{}\" y1=\"30\" x2=\"{}\" y2=\"30\" stroke=\"#ef4444\" stroke-width=\"1.5\" stroke-dasharray=\"4\" />\n", legend_disconnect_x, legend_disconnect_x + 10.0));
+    svg.push_str(&format!("                <text x=\"{}\" y=\"34\" fill=\"#94a3b8\" font-size=\"12\">Disconnect</text>\n", legend_disconnect_x + 15.0));
+
+    svg.push_str(&format!("                <line x1=\"{}\" y1=\"30\" x2=\"{}\" y2=\"30\" stroke=\"#22c55e\" stroke-width=\"1.5\" stroke-dasharray=\"4\" />\n", legend_reconnect_x, legend_reconnect_x + 10.0));
+    svg.push_str(&format!("                <text x=\"{}\" y=\"34\" fill=\"#94a3b8\" font-size=\"12\">Reconnect</text>\n", legend_reconnect_x + 15.0));
     
     svg.push_str("            </svg>\n        </div>\n");
     

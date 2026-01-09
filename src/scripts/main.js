@@ -566,6 +566,14 @@ function detectConnectionStateChange(metrics) {
         }
     }
 
+    // Reconnection detected
+    if (previousConnectionState === false && metrics.connectionActive === true) {
+        if (latencyChart) {
+            // Mark reconnection on graph with green line
+            latencyChart.markReconnection(metrics.elapsedSecs);
+        }
+    }
+
     previousConnectionState = metrics.connectionActive;
 }
 

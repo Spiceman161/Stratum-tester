@@ -294,13 +294,14 @@ impl TestSession {
                     0
                 };
 
-                // Calculate duration offline by finding next Connected or Reconnecting event
+                // Calculate duration offline by finding next Connected event (NOT Reconnecting)
+                // Reconnecting is added immediately after disconnect, we need actual Connected
                 let duration_offline_ms = self
                     .events
                     .iter()
                     .skip(index + 1)
                     .find(|e| {
-                        matches!(e.event_type, EventType::Connected | EventType::Reconnecting)
+                        matches!(e.event_type, EventType::Connected)
                     })
                     .map(|reconnect_event| {
                         (reconnect_event.timestamp - event.timestamp).num_milliseconds() as u64
