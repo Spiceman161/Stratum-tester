@@ -209,6 +209,8 @@ pub async fn run_single_test(
                 let msg = logging::format_event(&EventType::Connected);
                 tracing::info!("{}", msg);
                 logging::emit_log(&app_handle, "info", msg);
+                
+                // Note: is_first_connection remains true for initial connection
             }
             Err(e) => {
                 tracing::error!("Initial connection failed: {}", e);
@@ -236,6 +238,8 @@ pub async fn run_single_test(
         // Main measurement loop (1-second interval)
         let mut interval = tokio::time::interval(Duration::from_secs(1));
         let mut measurement_count: u32 = 0;
+        // Track if this is the first connection (for milestone logging)
+        let mut is_first_connection = true;
 
         loop {
             interval.tick().await;
@@ -329,9 +333,12 @@ pub async fn run_single_test(
                 measurement_count += 1;
 
                 // Log milestones (60s, 5min, 10min, 15min, 30min, 1h)
-                if let Some(milestone_msg) = logging::format_milestone(measurement_count) {
-                    tracing::info!("{}", milestone_msg);
-                    logging::emit_log(&app_handle, "info", milestone_msg);
+                // Skip milestones after reconnection to avoid confusing "Minute of work" messages
+                if is_first_connection {
+                    if let Some(milestone_msg) = logging::format_milestone(measurement_count) {
+                        tracing::info!("{}", milestone_msg);
+                        logging::emit_log(&app_handle, "info", milestone_msg);
+                    }
                 }
             }
             drop(sessions_guard);
@@ -423,10 +430,17 @@ pub async fn run_single_test(
                         }
                         drop(sessions_guard);
 
-                        // Log successful reconnection
-                        let msg = logging::format_event(&EventType::Connected);
+                        // Log successful reconnection with different message
+                        let msg = if is_first_connection {
+                            logging::format_event(&EventType::Connected)
+                        } else {
+                            "🔄 Переподключились к пулу, продолжаем тест".to_string()
+                        };
                         tracing::info!("{}", msg);
                         logging::emit_log(&app_handle, "info", msg);
+                        
+                        // Mark as no longer first connection
+                        is_first_connection = false;
                     }
                     Err(e) => {
                         tracing::error!("Auto-reconnect failed: {}", e);
@@ -480,10 +494,17 @@ pub async fn run_single_test(
                         }
                         drop(sessions_guard);
 
-                        // Log successful reconnection
-                        let msg = logging::format_event(&EventType::Connected);
+                        // Log successful reconnection with different message
+                        let msg = if is_first_connection {
+                            logging::format_event(&EventType::Connected)
+                        } else {
+                            "🔄 Переподключились к пулу, продолжаем тест".to_string()
+                        };
                         tracing::info!("{}", msg);
                         logging::emit_log(&app_handle, "info", msg);
+                        
+                        // Mark as no longer first connection
+                        is_first_connection = false;
                     }
                     Err(e) => {
                         tracing::debug!("Reconnection attempt failed: {}", e);

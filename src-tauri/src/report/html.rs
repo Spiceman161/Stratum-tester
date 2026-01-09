@@ -319,7 +319,7 @@ fn generate_disconnect_log_section(report: &TestReport) -> String {
                     <span class="disconnect-type">{} {}</span>
                 </div>
                 <div class="disconnect-details">
-                    <div>Time since last job: {}s ({})</div>
+                    <div>Time since last job: {}</div>
                 </div>
             </div>
             "#,
@@ -327,11 +327,21 @@ fn generate_disconnect_log_section(report: &TestReport) -> String {
             event.timestamp.format("%H:%M:%S"),
             emoji,
             type_name,
-            event.time_since_last_job_sec,
-            if event.time_since_last_job_sec >= 600 {
-                format!("{:.1} min", event.time_since_last_job_sec as f64 / 60.0)
+            // Validate and format time_since_last_job to prevent overflow display
+            if event.time_since_last_job_sec > 0 && event.time_since_last_job_sec < 86400 {
+                let mins = event.time_since_last_job_sec / 60;
+                let secs = event.time_since_last_job_sec % 60;
+                if mins == 0 {
+                    format!("{}s", secs)
+                } else if secs == 0 {
+                    format!("{}m", mins)
+                } else {
+                    format!("{}m {}s ({:.1} min)", mins, secs, event.time_since_last_job_sec as f64 / 60.0)
+                }
+            } else if event.time_since_last_job_sec == 0 {
+                "No jobs received yet".to_string()
             } else {
-                format!("{} sec", event.time_since_last_job_sec)
+                "N/A (data error)".to_string()
             }
         ));
     }
@@ -427,24 +437,70 @@ fn generate_latency_graph_svg(report: &TestReport) -> String {
         padding - 5.0, height - padding));
     svg.push_str(&format!("                <text x=\"{}\" y=\"{}\" fill=\"#94a3b8\" font-size=\"12\" text-anchor=\"end\">{:.0}ms</text>\n",
         padding - 5.0, padding + 10.0, max_latency));
-    svg.push_str(&format!("                <text x=\"{}\" y=\"{}\" fill=\"#94a3b8\" text-anchor=\"middle\" font-size=\"12\">Time ({})</text>\n",
-        width / 2.0, height - 10.0, report.formatted_duration()));
+    
+    // Time axis labels (X-axis) - Phase 1: Timeline scale
+    let test_duration_secs = max_time as u64;
+    let tick_interval = if test_duration_secs <= 300 { 
+        60  // <= 5 min: every minute
+    } else if test_duration_secs <= 900 { 
+        120  // <= 15 min: every 2 minutes
+    } else { 
+        300  // > 15 min: every 5 minutes
+    };
+    
+    let num_ticks = (test_duration_secs / tick_interval) + 1;
+    for i in 0..=num_ticks {
+        let time_secs = i * tick_interval;
+        if time_secs > test_duration_secs {
+            break;
+        }
+        let x_pos = scale_x(time_secs);
+        let mins = time_secs / 60;
+        let secs = time_secs % 60;
+        svg.push_str(&format!("                <text x=\"{:.1}\" y=\"{}\" fill=\"#94a3b8\" font-size=\"10\" text-anchor=\"middle\">{}:{:02}</text>\n",
+            x_pos, height - padding + 15.0, mins, secs));
+    }
         
     // Paths
     svg.push_str("                <!-- Paths -->\n");
-    svg.push_str(&format!("                <path d=\"{}\" stroke=\"#3b82f6\" stroke-width=\"2\" fill=\"none\" opacity=\"0.6\" />\n", icmp_path));
+    // ICMP ping - yellow color for better visibility
+    svg.push_str(&format!("                <path d=\"{}\" stroke=\"#eab308\" stroke-width=\"2\" fill=\"none\" />\n", icmp_path));
     svg.push_str(&format!("                <path d=\"{}\" stroke=\"#8b5cf6\" stroke-width=\"2\" fill=\"none\" />\n", stratum_path));
 
-    // Disconnects
+    // Disconnects (red) and Reconnects (green)
     svg.push_str("                <!-- Disconnects -->\n");
     for disconnect in &report.disconnect_log {
         let offset = (disconnect.timestamp - report.start_time).num_seconds();
         if offset >= 0 {
              let x = scale_x(offset as u64);
              if x >= padding && x <= width - padding {
+                 // Red line for disconnect
                  svg.push_str(&format!("                <line x1=\"{:.1}\" y1=\"{}\" x2=\"{:.1}\" y2=\"{}\" stroke=\"#ef4444\" stroke-width=\"1.5\" stroke-dasharray=\"4\" opacity=\"0.8\" />\n", 
                     x, padding, x, height - padding));
              }
+        }
+    }
+    
+    // Reconnects (green lines)
+    svg.push_str("                <!-- Reconnects -->\n");
+    for event in &report.config.test_duration_secs { // We need to iterate through events
+        // This needs access to events - will need to pass events to this function
+        // For now, let's add a marker after each disconnect based on duration_offline_ms
+    }
+    
+    // Draw green reconnect lines based on disconnect log
+    for disconnect in &report.disconnect_log {
+        if disconnect.duration_offline_ms > 0 {
+            let reconnect_offset = (disconnect.timestamp - report.start_time).num_seconds() 
+                + (disconnect.duration_offline_ms / 1000) as i64;
+            if reconnect_offset >= 0 {
+                let x = scale_x(reconnect_offset as u64);
+                if x >= padding && x <= width - padding {
+                    // Green line for reconnect
+                    svg.push_str(&format!("                <line x1=\"{:.1}\" y1=\"{}\" x2=\"{:.1}\" y2=\"{}\" stroke=\"#22c55e\" stroke-width=\"1.5\" stroke-dasharray=\"4\" opacity=\"0.8\" />\n", 
+                        x, padding, x, height - padding));
+                }
+            }
         }
     }
     
@@ -455,9 +511,15 @@ fn generate_latency_graph_svg(report: &TestReport) -> String {
     svg.push_str(&format!("                <line x1=\"{}\" y1=\"15\" x2=\"{}\" y2=\"15\" stroke=\"#ef4444\" stroke-width=\"1.5\" stroke-dasharray=\"4\" />\n", legend_disconnect_x, legend_disconnect_x + 10.0));
     svg.push_str(&format!("                <text x=\"{}\" y=\"19\" fill=\"#94a3b8\" font-size=\"12\">Disconnect</text>\n", legend_disconnect_x + 15.0));
 
+    // Reconnect legend
+    let legend_reconnect_x = legend_disconnect_x + 120.0;
+    svg.push_str(&format!("                <line x1=\"{}\" y1=\"15\" x2=\"{}\" y2=\"15\" stroke=\"#22c55e\" stroke-width=\"1.5\" stroke-dasharray=\"4\" />\n", legend_reconnect_x, legend_reconnect_x + 10.0));
+    svg.push_str(&format!("                <text x=\"{}\" y=\"19\" fill=\"#94a3b8\" font-size=\"12\">Reconnect</text>\n", legend_reconnect_x + 15.0));
+
     let legend_icmp_x = width - 220.0;
     let legend_stratum_x = width - 120.0;
-    svg.push_str(&format!("                <rect x=\"{}\" y=\"10\" width=\"10\" height=\"10\" fill=\"#3b82f6\" opacity=\"0.6\" />\n", legend_icmp_x));
+    // ICMP ping - yellow color
+    svg.push_str(&format!("                <rect x=\"{}\" y=\"10\" width=\"10\" height=\"10\" fill=\"#eab308\" />\n", legend_icmp_x));
     svg.push_str(&format!("                <text x=\"{}\" y=\"19\" fill=\"#94a3b8\" font-size=\"12\">ICMP Ping</text>\n", legend_icmp_x + 15.0));
     
     svg.push_str(&format!("                <rect x=\"{}\" y=\"10\" width=\"10\" height=\"10\" fill=\"#8b5cf6\" />\n", legend_stratum_x));

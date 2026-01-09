@@ -370,6 +370,13 @@ impl TestSession {
         (lost as f64 / total as f64) * 100.0
     }
 
+    /// Calculate uptime percentage based on connection events
+    ///
+    /// Uses disconnect/connect events to accurately measure downtime,
+    /// rather than counting measurements which can be misleading.
+    ///
+    /// # Returns
+    /// Percentage of time the connection was active (0.0-100.0)
     fn calculate_uptime(&self) -> f64 {
         let total_duration =
             (self.end_time.unwrap_or_else(Utc::now) - self.start_time).num_seconds() as f64;
@@ -378,19 +385,67 @@ impl TestSession {
             return 100.0;
         }
 
-        let connected_measurements = self
-            .measurements
-            .iter()
-            .filter(|m| m.connection_active)
-            .count() as f64;
+        // If no events recorded, fall back to measurement-based calculation
+        if self.events.is_empty() {
+            let connected_measurements = self
+                .measurements
+                .iter()
+                .filter(|m| m.connection_active)
+                .count() as f64;
 
-        let total_measurements = self.measurements.len() as f64;
+            let total_measurements = self.measurements.len() as f64;
 
-        if total_measurements == 0.0 {
+            if total_measurements == 0.0 {
+                return 0.0;
+            }
+
+            return (connected_measurements / total_measurements) * 100.0;
+        }
+
+        // Calculate downtime from disconnect events
+        let mut total_downtime = 0.0;
+        let mut disconnect_time: Option<DateTime<Utc>> = None;
+
+        for event in &self.events {
+            match &event.event_type {
+                EventType::Disconnected { .. } => {
+                    // Mark start of downtime
+                    disconnect_time = Some(event.timestamp);
+                }
+                EventType::Connected if disconnect_time.is_some() => {
+                    // End of downtime - calculate duration
+                    if let Some(disc_time) = disconnect_time {
+                        let downtime = (event.timestamp - disc_time).num_seconds() as f64;
+                        total_downtime += downtime;
+                        disconnect_time = None;
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        // If still disconnected at end of test, count remaining time as downtime
+        if let Some(disc_time) = disconnect_time {
+            let end_time = self.end_time.unwrap_or_else(Utc::now);
+            let downtime = (end_time - disc_time).num_seconds() as f64;
+            total_downtime += downtime;
+        }
+
+        // Validate that downtime doesn't exceed total duration
+        if total_downtime > total_duration {
+            tracing::warn!(
+                "Downtime ({:.1}s) exceeds total duration ({:.1}s), capping to 0% uptime",
+                total_downtime,
+                total_duration
+            );
             return 0.0;
         }
 
-        (connected_measurements / total_measurements) * 100.0
+        let uptime_duration = total_duration - total_downtime;
+        let uptime_percent = (uptime_duration / total_duration) * 100.0;
+
+        // Clamp to [0, 100] range
+        uptime_percent.max(0.0).min(100.0)
     }
 
     fn analyze_disconnects(&self) -> DisconnectStats {
