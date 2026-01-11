@@ -350,61 +350,52 @@ async function showReport() {
 function renderReport(report) {
     const reportContainer = document.getElementById('report-content');
 
-    // Simple text-based report for now (will be enhanced in Iteration 6)
-    const reportText = `
-═══════════════════════════════════════════════════════════
-                    StratumTester REPORT
-           Connection Quality Analysis
-═══════════════════════════════════════════════════════════
-Test Date: ${new Date(report.startTime).toLocaleString()} - ${new Date(report.endTime).toLocaleString()}
-Pool: stratum+tcp://${report.config.poolAddress}:${report.config.port}
-Worker: ${report.config.worker}
-Protocol: ${report.config.protocol}
-Duration: ${formatDuration(report.endTime - report.startTime)}
-═══════════════════════════════════════════════════════════
+    // Calculate duration correctly (parse dates first)
+    const startDate = new Date(report.startTime);
+    const endDate = new Date(report.endTime);
+    const durationMs = endDate - startDate;
+    const duration = formatDuration(durationMs);
 
-                    OVERALL SCORE: ${report.overallRating.toUpperCase()} (${report.overallScore}/100)
+    // Translate rating to Russian
+    const ratingTranslations = {
+        'excellent': 'Отлично',
+        'good': 'Хорошо',
+        'acceptable': 'Приемлемо',
+        'poor': 'Плохо'
+    };
 
-═══════════════════════════════════════════════════════════
-NETWORK QUALITY
-───────────────────────────────────────────────────────
+    const translateRating = (rating) => ratingTranslations[rating.toLowerCase()] || rating;
 
-ICMP Ping                        Stratum Latency
-● Min: ${report.icmpMinMs.toFixed(1)}ms                      ● Min: ${report.stratumMinMs.toFixed(1)}ms
-● Avg: ${report.icmpAvgMs.toFixed(1)}ms [${report.networkRating.toUpperCase()}]        ● Avg: ${report.stratumAvgMs.toFixed(1)}ms
-● Max: ${report.icmpMaxMs.toFixed(1)}ms                      ● Max: ${report.stratumMaxMs.toFixed(1)}ms
+    // Generate server assessment section if available
+    let serverSection = '';
+    if (report.serverAssessment) {
+        serverSection = `<div class="report-section"><h2 class="report-section-title">⚙️ ОЦЕНКА СЕРВЕРА ПУЛА</h2><div class="report-metrics"><div class="report-metric"><span class="metric-label">Сетевой RTT (ICMP):</span><span class="metric-value">${report.icmpAvgMs.toFixed(1)} мс</span></div><div class="report-metric"><span class="metric-label">Stratum отклик:</span><span class="metric-value">${report.stratumAvgMs.toFixed(1)} мс</span></div><div class="report-metric"><span class="metric-label">Время обработки сервера (мин/сред/макс):</span><span class="metric-value rating-${report.serverAssessment.serverProcessingRating.toLowerCase()}">${report.serverAssessment.serverProcessingMinMs.toFixed(1)} / ${report.serverAssessment.serverProcessingAvgMs.toFixed(1)} / ${report.serverAssessment.serverProcessingMaxMs.toFixed(1)} мс [${translateRating(report.serverAssessment.serverProcessingRating)}]</span></div><div class="report-metric"><span class="metric-label">Джиттер времени обработки:</span><span class="metric-value">${report.serverAssessment.serverProcessingJitterMs.toFixed(1)} мс</span></div></div></div>`;
+    }
 
-Jitter: ${report.jitterMs.toFixed(1)}ms                  Packet Loss: ${report.packetLossPercent.toFixed(2)}%
+    // Generate disconnection log if available
+    let disconnectSection = '';
+    if (report.disconnectLog && report.disconnectLog.length > 0) {
+        const disconnectEntries = report.disconnectLog.map((event, index) => {
+            const emoji = event.disconnectType.NetworkError ? '🔴' :
+                         event.disconnectType.PoolIdleTimeout ? '🟡' :
+                         event.disconnectType.PoolRequested ? '🔵' : '⚪';
 
-Network Rating: ${report.networkRating.toUpperCase()}
+            const typeName = event.disconnectType.NetworkError ?
+                `Сетевая ошибка: ${event.disconnectType.NetworkError.errorMessage}` :
+                event.disconnectType.PoolIdleTimeout ? 'Таймаут ожидания пула (ожидаемо)' :
+                event.disconnectType.PoolRequested ? 'Запрошено пулом' : 'Неизвестная причина';
 
-═══════════════════════════════════════════════════════════
-CONNECTION STABILITY
-───────────────────────────────────────────────────────
+            const time = new Date(event.timestamp).toLocaleTimeString('ru-RU');
 
-Uptime: ${report.uptimePercent.toFixed(1)}% [${report.stabilityRating.toUpperCase()}]
-Jobs Received: ${report.totalJobsReceived}
+            return `<div class="disconnect-entry"><span class="disconnect-number">#${index + 1}</span><span class="disconnect-time">${time}</span><span class="disconnect-type">${emoji} ${typeName}</span></div>`;
+        }).join('');
 
-Disconnections by Type:
-🔴 Network Errors:        ${report.disconnectStats.networkErrors}  (affects rating)
-🟡 Pool Idle Timeouts:    ${report.disconnectStats.poolIdleTimeouts}  (expected behavior)
-🔵 Pool Requested:        ${report.disconnectStats.poolRequested}  (planned reconnects)
-─────────────────────────────────────────────────────
-   Total Disconnections:  ${report.disconnectStats.total}
+        disconnectSection = `<div class="report-section"><h2 class="report-section-title">📋 ЖУРНАЛ ОТКЛЮЧЕНИЙ</h2><div class="disconnect-summary"><strong>Всего отключений:</strong> ${report.disconnectStats.total} (🔴 Сетевые: ${report.disconnectStats.networkErrors}, 🟡 Таймауты: ${report.disconnectStats.poolIdleTimeouts}, 🔵 Запросы: ${report.disconnectStats.poolRequested})</div><div class="disconnect-log">${disconnectEntries}</div><div class="legend"><strong>Легенда:</strong> 🔴 Сетевая ошибка (влияет на рейтинг) | 🟡 Таймаут ожидания пула (ожидаемо) | 🔵 Запрос пула (плановое)</div></div>`;
+    }
 
-Stability Rating: ${report.stabilityRating.toUpperCase()}
-(Based on network errors only; idle timeouts excluded)
+    const reportHTML = `<div class="report-header"><h1 class="cyber-title"><i class="fa-solid fa-bolt"></i> ОТЧЕТ STRATUMTESTER</h1></div><div class="report-section"><div class="report-info"><p><strong>Дата теста:</strong> ${startDate.toLocaleString('ru-RU')} - ${endDate.toLocaleString('ru-RU')}</p><p><strong>Пул:</strong> stratum+tcp://${report.config.poolAddress}:${report.config.port}</p><p><strong>Воркер:</strong> ${report.config.worker}</p><p><strong>Протокол:</strong> ${report.config.protocol}</p><p><strong>Длительность:</strong> ${duration}</p></div></div><div class="report-section score-section"><h2 class="score-title">ОБЩАЯ ОЦЕНКА: ${report.overallScore}/100 - <span class="rating-${report.overallRating.toLowerCase()}">${translateRating(report.overallRating)}</span></h2></div><div class="report-section"><h2 class="report-section-title">📡 КАЧЕСТВО СЕТИ</h2><div class="report-metrics"><div class="report-metric"><span class="metric-label">ICMP Пинг (мин/сред/макс):</span><span class="metric-value rating-${report.networkRating.toLowerCase()}">${report.icmpMinMs.toFixed(1)} / ${report.icmpAvgMs.toFixed(1)} / ${report.icmpMaxMs.toFixed(1)} мс [${translateRating(report.networkRating)}]</span></div><div class="report-metric"><span class="metric-label">Stratum Задержка (мин/сред/макс):</span><span class="metric-value rating-${report.networkRating.toLowerCase()}">${report.stratumMinMs.toFixed(1)} / ${report.stratumAvgMs.toFixed(1)} / ${report.stratumMaxMs.toFixed(1)} мс [${translateRating(report.networkRating)}]</span></div><div class="report-metric"><span class="metric-label">Джиттер:</span><span class="metric-value">${report.jitterMs.toFixed(1)} мс</span></div><div class="report-metric"><span class="metric-label">Потеря пакетов:</span><span class="metric-value">${report.packetLossPercent.toFixed(2)}%</span></div></div></div>${serverSection}<div class="report-section"><h2 class="report-section-title">🔗 СТАБИЛЬНОСТЬ ПОДКЛЮЧЕНИЯ</h2><div class="report-metrics"><div class="report-metric"><span class="metric-label">Аптайм:</span><span class="metric-value rating-${report.stabilityRating.toLowerCase()}">${report.uptimePercent.toFixed(2)}% [${translateRating(report.stabilityRating)}]</span></div><div class="report-metric"><span class="metric-label">Получено заданий:</span><span class="metric-value">${report.totalJobsReceived} (${report.jobsPerMinute.toFixed(1)} / мин)</span></div><div class="report-metric"><span class="metric-label">Сетевые ошибки:</span><span class="metric-value rating-poor">${report.disconnectStats.networkErrors}</span></div><div class="report-metric"><span class="metric-label">Таймауты ожидания пула:</span><span class="metric-value rating-acceptable">${report.disconnectStats.poolIdleTimeouts} (ожидаемо)</span></div><div class="report-metric"><span class="metric-label">Запрошено пулом:</span><span class="metric-value rating-good">${report.disconnectStats.poolRequested} (плановые)</span></div></div></div>${disconnectSection}<div class="report-banner"><p class="banner-icon">🤖</p><p><strong>WhatsminerManager</strong></p><p>Управляйте майнерами через Telegram</p><p><a href="https://t.me/WhatsminerManagerBot" target="_blank">t.me/WhatsminerManagerBot</a></p></div>`;
 
-═══════════════════════════════════════════════════════════
-
-🤖 WhatsminerManager
-Удобное управление майнерами через Telegram
-→ t.me/WhatsminerManagerBot
-
-═══════════════════════════════════════════════════════════
-    `;
-
-    reportContainer.textContent = reportText;
+    reportContainer.innerHTML = reportHTML;
 }
 
 function formatDuration(ms) {
@@ -414,11 +405,11 @@ function formatDuration(ms) {
     const secs = seconds % 60;
 
     if (hours > 0) {
-        return `${hours}h ${minutes}m ${secs}s`;
+        return `${hours}ч ${minutes}м ${secs}с`;
     } else if (minutes > 0) {
-        return `${minutes}m ${secs}s`;
+        return `${minutes}м ${secs}с`;
     } else {
-        return `${secs}s`;
+        return `${secs}с`;
     }
 }
 
@@ -456,35 +447,125 @@ document.getElementById('export-png-btn').addEventListener('click', async () => 
             // PNG export: Capture report container as image
             const reportElement = document.getElementById('report-content');
 
-            // Use html2canvas if available (should be loaded via CDN)
-            if (typeof html2canvas !== 'undefined') {
+            // Check if element exists and has content
+            if (!reportElement) {
+                alert('Отчет не найден. Пожалуйста, сначала завершите тест.');
+                return;
+            }
+
+            if (!reportElement.innerHTML || reportElement.innerHTML.trim().length === 0) {
+                alert('Отчет пуст. Пожалуйста, сначала завершите тест.');
+                return;
+            }
+
+            // Check if html2canvas is available
+            if (typeof html2canvas === 'undefined') {
+                alert('html2canvas library not loaded. PNG export unavailable.');
+                return;
+            }
+
+            // Find the container with max-height restriction
+            const container = reportElement.closest('.report-container');
+
+            // Save original styles
+            let originalMaxHeight = '';
+            let originalOverflowY = '';
+
+            try {
+                if (container) {
+                    originalMaxHeight = container.style.maxHeight;
+                    originalOverflowY = container.style.overflowY;
+
+                    // Remove height restrictions to capture full content
+                    container.style.maxHeight = 'none';
+                    container.style.overflowY = 'visible';
+                }
+
+                // Wait for fonts to load (Google Fonts can be slow)
+                try {
+                    await document.fonts.ready;
+                } catch (fontError) {
+                    console.warn('Font loading wait failed, continuing anyway:', fontError);
+                }
+
+                // Give DOM extra time to fully render with new height
+                await new Promise(resolve => setTimeout(resolve, 500));
+
+                // Capture the report with html2canvas
                 const canvas = await html2canvas(reportElement, {
-                    backgroundColor: '#0f172a',
-                    scale: 2
+                    backgroundColor: '#000000',
+                    scale: 2,
+                    logging: true,
+                    useCORS: true,
+                    allowTaint: true, // Allow cross-origin to avoid issues
+                    foreignObjectRendering: false, // Disable for better compatibility
+                    removeContainer: true,
+                    imageTimeout: 15000,
+                    onclone: (clonedDoc) => {
+                        // Remove backdrop-filter which html2canvas doesn't support well
+                        const clonedReport = clonedDoc.getElementById('report-content');
+                        if (clonedReport) {
+                            clonedReport.style.backdropFilter = 'none';
+                            clonedReport.style.webkitBackdropFilter = 'none';
+                        }
+                    }
                 });
 
-                // Convert canvas to blob
-                canvas.toBlob(async (blob) => {
-                    // Convert blob to base64
-                    const reader = new FileReader();
-                    reader.onloadend = async () => {
-                        const base64 = reader.result.split(',')[1];
+                if (!canvas || canvas.width === 0 || canvas.height === 0) {
+                    throw new Error('Canvas is empty or invalid');
+                }
 
-                        // Save via Tauri (need custom command for binary data)
-                        await invoke('save_png_file', {
-                            path: path,
-                            base64Data: base64
-                        });
-                        alert('PNG report exported successfully!');
+                // Convert canvas to blob and then to base64
+                const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+
+                if (!blob) {
+                    throw new Error('Failed to create image blob');
+                }
+
+                const base64 = await new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onloadend = () => {
+                        const dataUrl = reader.result;
+                        if (!dataUrl || typeof dataUrl !== 'string') {
+                            reject(new Error('Invalid data URL'));
+                            return;
+                        }
+                        const base64Part = dataUrl.split(',')[1];
+                        if (!base64Part) {
+                            reject(new Error('Failed to extract base64 data'));
+                            return;
+                        }
+                        // Remove all whitespace characters
+                        resolve(base64Part.replace(/\s/g, ''));
                     };
+                    reader.onerror = reject;
                     reader.readAsDataURL(blob);
-                }, 'image/png');
-            } else {
-                alert('html2canvas library not loaded. PNG export unavailable.');
+                });
+
+                // Save via Tauri backend
+                await invoke('save_png_file', {
+                    path: path,
+                    base64Data: base64
+                });
+
+                alert('PNG отчет успешно экспортирован!');
+            } catch (canvasError) {
+                console.error('html2canvas error:', canvasError);
+                const errorMsg = canvasError && canvasError.message
+                    ? canvasError.message
+                    : (canvasError ? String(canvasError) : 'Unknown error');
+                throw new Error('Failed to capture report: ' + errorMsg);
+            } finally {
+                // Always restore original styles
+                if (container) {
+                    container.style.maxHeight = originalMaxHeight;
+                    container.style.overflowY = originalOverflowY;
+                }
             }
         }
     } catch (error) {
-        alert('PNG export failed: ' + error);
+        console.error('PNG export error:', error);
+        alert('Ошибка экспорта PNG: ' + error.message);
     }
 });
 

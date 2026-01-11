@@ -19,94 +19,376 @@ fn generate_html(report: &TestReport) -> String {
 
     format!(
         r#"<!DOCTYPE html>
-<html>
+<html lang="ru">
 <head>
     <meta charset="UTF-8">
-    <title>StratumTester Report - {}</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Отчет StratumTester - {}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
-        body {{ font-family: monospace; background: #0f172a; color: #f8fafc; padding: 20px; }}
-        .report {{ max-width: 900px; margin: 0 auto; background: #1e293b; padding: 30px; border-radius: 10px; }}
-        h1 {{ text-align: center; color: #3b82f6; border-bottom: 2px solid #334155; padding-bottom: 10px; }}
-        h2 {{ color: #8b5cf6; margin-top: 30px; border-bottom: 1px solid #334155; padding-bottom: 5px; }}
-        .section {{ margin: 20px 0; padding: 15px; background: #334155; border-radius: 5px; }}
-        .metric {{ display: flex; justify-content: space-between; margin: 10px 0; }}
-        .rating-excellent {{ color: #22c55e; }}
-        .rating-good {{ color: #84cc16; }}
-        .rating-acceptable {{ color: #eab308; }}
-        .rating-poor {{ color: #ef4444; }}
-        .capability {{ margin: 5px 0; }}
-        .capability.supported {{ color: #22c55e; }}
-        .capability.unsupported {{ color: #64748b; }}
-        .disconnect-log {{ margin-top: 15px; }}
-        .disconnect-entry {{ margin: 10px 0; padding: 10px; background: #1e293b; border-left: 3px solid #334155; border-radius: 3px; }}
-        .disconnect-header {{ display: flex; gap: 10px; margin-bottom: 5px; font-weight: bold; }}
-        .disconnect-number {{ color: #64748b; }}
-        .disconnect-time {{ color: #3b82f6; }}
-        .disconnect-type {{ flex: 1; }}
-        .disconnect-details {{ font-size: 0.9em; color: #94a3b8; margin-left: 20px; }}
-        .banner {{ text-align: center; margin-top: 30px; padding: 15px; background: #334155; border-radius: 5px; }}
+        /* Cyberpunk CSS Variables */
+        :root {{
+            --neon-cyan: #00ffff;
+            --neon-magenta: #ff00ff;
+            --neon-purple: #9d00ff;
+            --bg-void: #000000;
+            --bg-dark: #0a0a0f;
+            --bg-darker: #050508;
+            --bg-card: rgba(20, 20, 30, 0.8);
+            --text-bright: #ffffff;
+            --text-neon: #00ffff;
+            --text-dim: #8892b0;
+            --text-muted: #495670;
+            --border-neon: 1px solid #00ffff;
+            --border-dim: 1px solid rgba(0, 255, 255, 0.3);
+            --status-excellent: #00ff00;
+            --status-good: #80ff00;
+            --status-acceptable: #ffff00;
+            --status-poor: #ff0000;
+            --font-display: 'Orbitron', sans-serif;
+            --font-body: 'Rajdhani', sans-serif;
+        }}
+
+        * {{
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }}
+
+        body {{
+            font-family: var(--font-body);
+            background: var(--bg-void);
+            color: var(--text-bright);
+            line-height: 1.6;
+            padding: 20px;
+            letter-spacing: 0.5px;
+            background-image:
+                linear-gradient(rgba(0, 255, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 255, 255, 0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
+        }}
+
+        .report {{
+            max-width: 900px;
+            margin: 0 auto;
+            background: var(--bg-card);
+            backdrop-filter: blur(10px);
+            padding: 40px;
+            border-radius: 10px;
+            border: var(--border-neon);
+            box-shadow:
+                0 0 30px rgba(0, 255, 255, 0.2),
+                inset 0 0 40px rgba(0, 0, 0, 0.6);
+        }}
+
+        h1 {{
+            font-family: var(--font-display);
+            font-size: 2.5rem;
+            font-weight: 900;
+            text-align: center;
+            color: var(--neon-cyan);
+            text-shadow:
+                0 0 10px var(--neon-cyan),
+                0 0 20px var(--neon-cyan),
+                0 0 30px var(--neon-cyan);
+            margin-bottom: 15px;
+            letter-spacing: 4px;
+            text-transform: uppercase;
+            border-bottom: 2px solid var(--neon-cyan);
+            padding-bottom: 15px;
+        }}
+
+        h1::before {{
+            content: "⚡ ";
+            filter: drop-shadow(0 0 10px var(--neon-cyan));
+        }}
+
+        h2 {{
+            font-family: var(--font-display);
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--neon-cyan);
+            text-shadow: 0 0 10px rgba(0, 255, 255, 0.6);
+            margin-top: 15px;
+            margin-bottom: 10px;
+            border-bottom: 1px solid var(--border-dim);
+            padding-bottom: 8px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }}
+
+        h3 {{
+            font-family: var(--font-display);
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--text-neon);
+            margin-top: 12px;
+            margin-bottom: 8px;
+            letter-spacing: 1px;
+        }}
+
+        .section {{
+            margin: 10px 0;
+            padding: 15px;
+            background: rgba(10, 10, 20, 0.6);
+            border-radius: 8px;
+            border: var(--border-dim);
+            box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.5);
+        }}
+
+        .section.score {{
+            text-align: center;
+            background: rgba(20, 20, 40, 0.8);
+            border: 2px solid var(--neon-cyan);
+            box-shadow:
+                0 0 20px rgba(0, 255, 255, 0.3),
+                inset 0 0 30px rgba(0, 0, 0, 0.7);
+        }}
+
+        .metric {{
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 8px 0;
+            padding: 4px 0;
+            font-size: 1rem;
+        }}
+
+        .metric-label {{
+            color: var(--text-dim);
+            font-weight: 500;
+        }}
+
+        .metric-value {{
+            color: var(--text-bright);
+            font-weight: 600;
+            font-family: var(--font-display);
+        }}
+
+        /* Rating Colors */
+        .rating-excellent {{
+            color: var(--status-excellent);
+            text-shadow: 0 0 10px var(--status-excellent);
+            font-weight: 700;
+        }}
+
+        .rating-good {{
+            color: var(--status-good);
+            text-shadow: 0 0 10px var(--status-good);
+            font-weight: 700;
+        }}
+
+        .rating-acceptable {{
+            color: var(--status-acceptable);
+            text-shadow: 0 0 10px var(--status-acceptable);
+            font-weight: 700;
+        }}
+
+        .rating-poor {{
+            color: var(--status-poor);
+            text-shadow: 0 0 10px var(--status-poor);
+            font-weight: 700;
+        }}
+
+        /* Capabilities */
+        .capability {{
+            margin: 8px 0;
+            padding: 6px 10px;
+            border-radius: 4px;
+            font-family: var(--font-body);
+        }}
+
+        .capability.supported {{
+            color: var(--status-excellent);
+            background: rgba(0, 255, 0, 0.05);
+            border-left: 3px solid var(--status-excellent);
+        }}
+
+        .capability.unsupported {{
+            color: var(--text-muted);
+            background: rgba(100, 116, 139, 0.05);
+            border-left: 3px solid var(--text-muted);
+        }}
+
+        /* Disconnect Log */
+        .disconnect-log {{
+            margin-top: 15px;
+        }}
+
+        .disconnect-entry {{
+            margin: 8px 0;
+            padding: 10px;
+            background: rgba(5, 5, 15, 0.8);
+            border-left: 3px solid var(--neon-cyan);
+            border-radius: 5px;
+            box-shadow: inset 0 0 15px rgba(0, 0, 0, 0.6);
+        }}
+
+        .disconnect-header {{
+            display: flex;
+            gap: 12px;
+            margin-bottom: 8px;
+            font-weight: 700;
+            font-family: var(--font-display);
+        }}
+
+        .disconnect-number {{
+            color: var(--text-muted);
+            min-width: 30px;
+        }}
+
+        .disconnect-time {{
+            color: var(--neon-cyan);
+            text-shadow: 0 0 5px rgba(0, 255, 255, 0.5);
+            min-width: 80px;
+        }}
+
+        .disconnect-type {{
+            flex: 1;
+            color: var(--text-bright);
+        }}
+
+        .disconnect-details {{
+            font-size: 0.9em;
+            color: var(--text-dim);
+            margin-left: 42px;
+            margin-top: 5px;
+        }}
+
+        /* Banner */
+        .banner {{
+            text-align: center;
+            margin-top: 20px;
+            padding: 15px;
+            background: linear-gradient(135deg, rgba(0, 255, 255, 0.1), rgba(255, 0, 255, 0.1));
+            border: var(--border-neon);
+            border-radius: 8px;
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.2);
+        }}
+
+        .banner strong {{
+            color: var(--neon-cyan);
+            font-family: var(--font-display);
+            font-size: 1.2rem;
+            text-shadow: 0 0 10px var(--neon-cyan);
+        }}
+
+        .banner a {{
+            color: var(--neon-cyan);
+            text-decoration: none;
+            font-weight: 600;
+            transition: all 0.3s;
+        }}
+
+        .banner a:hover {{
+            color: var(--neon-magenta);
+            text-shadow: 0 0 15px var(--neon-magenta);
+        }}
+
+        strong {{
+            color: var(--neon-cyan);
+            font-weight: 700;
+        }}
+
+        p {{
+            margin: 10px 0;
+        }}
+
+        /* Legend */
+        .legend {{
+            font-size: 0.9em;
+            color: var(--text-dim);
+            margin-top: 15px;
+            padding: 10px;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 5px;
+            border-left: 3px solid var(--neon-cyan);
+        }}
+
+        /* Responsive */
+        @media (max-width: 640px) {{
+            .report {{
+                padding: 20px;
+            }}
+
+            h1 {{
+                font-size: 1.8rem;
+            }}
+
+            h2 {{
+                font-size: 1.2rem;
+            }}
+
+            .metric {{
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 5px;
+            }}
+        }}
     </style>
 </head>
 <body>
     <div class="report">
-        <h1>StratumTester REPORT</h1>
+        <h1>ОТЧЕТ STRATUMTESTER</h1>
 
         <div class="section">
-            <p><strong>Test Date:</strong> {} - {}</p>
-            <p><strong>Pool:</strong> {}</p>
-            <p><strong>Worker:</strong> {}</p>
-            <p><strong>Protocol:</strong> {}</p>
-            <p><strong>Duration:</strong> {}</p>
+            <p><strong>Дата теста:</strong> {} - {}</p>
+            <p><strong>Пул:</strong> {}</p>
+            <p><strong>Воркер:</strong> {}</p>
+            <p><strong>Протокол:</strong> {}</p>
+            <p><strong>Длительность:</strong> {}</p>
         </div>
 
-        <div class="section" style="text-align: center;">
-            <h2>OVERALL SCORE: {}/100 - <span class="{}">{}</span></h2>
+        <div class="section score">
+            <h2>ОБЩАЯ ОЦЕНКА: {}/100 - <span class="{}">{}</span></h2>
         </div>
 
-        <h2>NETWORK QUALITY</h2>
+        <h2>📡 КАЧЕСТВО СЕТИ</h2>
         <div class="section">
             <div class="metric">
-                <span>ICMP Ping (min/avg/max):</span>
-                <span class="{}">{:.1} / {:.1} / {:.1} ms [{}]</span>
+                <span class="metric-label">ICMP Пинг (мин/сред/макс):</span>
+                <span class="metric-value rating-{}">{:.1} / {:.1} / {:.1} мс [{}]</span>
             </div>
             <div class="metric">
-                <span>Stratum Latency (min/avg/max):</span>
-                <span class="{}">{:.1} / {:.1} / {:.1} ms [{}]</span>
+                <span class="metric-label">Stratum Задержка (мин/сред/макс):</span>
+                <span class="metric-value rating-{}">{:.1} / {:.1} / {:.1} мс [{}]</span>
             </div>
             <div class="metric">
-                <span>Jitter:</span>
-                <span>{:.1}ms</span>
+                <span class="metric-label">Джиттер:</span>
+                <span class="metric-value">{:.1} мс</span>
             </div>
             <div class="metric">
-                <span>Packet Loss:</span>
-                <span class="{}">{:.2}%</span>
+                <span class="metric-label">Потеря пакетов:</span>
+                <span class="metric-value rating-{}">{:.2}%</span>
             </div>
         </div>
 
         {}
         {}
 
-        <h2>CONNECTION STABILITY</h2>
+        <h2>🔗 СТАБИЛЬНОСТЬ ПОДКЛЮЧЕНИЯ</h2>
         <div class="section">
             <div class="metric">
-                <span>Uptime:</span>
-                <span class="{}">{:.2}% [{}]</span>
+                <span class="metric-label">Аптайм:</span>
+                <span class="metric-value rating-{}">{:.2}% [{}]</span>
             </div>
             <div class="metric">
-                <span>Jobs Received:</span>
-                <span>{} ({:.1} / min)</span>
+                <span class="metric-label">Получено заданий:</span>
+                <span class="metric-value">{} ({:.1} / мин)</span>
             </div>
             <div class="metric">
-                <span>Network Errors:</span>
-                <span class="rating-poor">{}</span>
+                <span class="metric-label">Сетевые ошибки:</span>
+                <span class="metric-value rating-poor">{}</span>
             </div>
             <div class="metric">
-                <span>Pool Idle Timeouts:</span>
-                <span class="rating-acceptable">{} (expected)</span>
+                <span class="metric-label">Таймауты ожидания пула:</span>
+                <span class="metric-value rating-acceptable">{} (ожидаемо)</span>
             </div>
             <div class="metric">
-                <span>Pool Requested:</span>
-                <span class="rating-good">{} (planned)</span>
+                <span class="metric-label">Запрошено пулом:</span>
+                <span class="metric-value rating-good">{} (плановые)</span>
             </div>
         </div>
 
@@ -115,7 +397,7 @@ fn generate_html(report: &TestReport) -> String {
         <div class="banner">
             <p>🤖 <strong>WhatsminerManager</strong></p>
             <p>Управляйте майнерами через Telegram</p>
-            <p><a href="https://t.me/WhatsminerManagerBot" style="color: #3b82f6;">t.me/WhatsminerManagerBot</a></p>
+            <p><a href="https://t.me/WhatsminerManagerBot">t.me/WhatsminerManagerBot</a></p>
         </div>
     </div>
 </body>
@@ -129,21 +411,21 @@ fn generate_html(report: &TestReport) -> String {
         report.formatted_duration(),
         report.overall_score,
         report.overall_rating.css_class(),
-        report.overall_rating,
-        report.network_rating.css_class(),
+        translate_rating(&report.overall_rating),
+        report.network_rating.css_class().trim_start_matches("rating-"),
         report.icmp_min_ms, report.icmp_avg_ms, report.icmp_max_ms,
-        report.network_rating,
-        report.network_rating.css_class(),
+        translate_rating(&report.network_rating),
+        report.network_rating.css_class().trim_start_matches("rating-"),
         report.stratum_min_ms, report.stratum_avg_ms, report.stratum_max_ms,
-        report.network_rating,
+        translate_rating(&report.network_rating),
         report.jitter_ms,
-        Rating::from_packet_loss(report.packet_loss_percent).css_class(),
+        Rating::from_packet_loss(report.packet_loss_percent).css_class().trim_start_matches("rating-"),
         report.packet_loss_percent,
         latency_graph,
         server_section,
-        report.stability_rating.css_class(),
+        report.stability_rating.css_class().trim_start_matches("rating-"),
         report.uptime_percent,
-        report.stability_rating,
+        translate_rating(&report.stability_rating),
         report.total_jobs_received,
         report.jobs_per_minute,
         report.disconnect_stats.network_errors,
@@ -153,63 +435,69 @@ fn generate_html(report: &TestReport) -> String {
     )
 }
 
+/// Translate rating to Russian
+fn translate_rating(rating: &Rating) -> &'static str {
+    match rating {
+        Rating::Excellent => "Отлично",
+        Rating::Good => "Хорошо",
+        Rating::Acceptable => "Приемлемо",
+        Rating::Poor => "Плохо",
+    }
+}
+
 /// Generate Server Assessment HTML section
 fn generate_server_assessment_section(report: &TestReport) -> String {
     if let Some(assessment) = &report.server_assessment {
         let capabilities_html = generate_capabilities_html(&assessment.capabilities);
-        let software = assessment.server_software.as_deref().unwrap_or("Unknown");
+        let software = assessment.server_software.as_deref().unwrap_or("Неизвестно");
 
         format!(
-            r#"
-        <h2>POOL SERVER ASSESSMENT</h2>
-        <div class="section">
-            <h3>Server Response Analysis</h3>
-            <div class="metric">
-                <span>Network RTT (ICMP):</span>
-                <span>{:.1}ms</span>
-            </div>
-            <div class="metric">
-                <span>Stratum Response:</span>
-                <span>{:.1}ms</span>
-            </div>
-            <div class="metric">
-                <span>Server Processing Time (min/avg/max):</span>
-                <span class="{}">{:.1} / {:.1} / {:.1} ms [{}]</span>
-            </div>
-            <div class="metric">
-                <span>Processing Time Jitter:</span>
-                <span>{:.1}ms</span>
-            </div>
-
-            <h3 style="margin-top: 20px;">Protocol Information</h3>
-            <div class="metric">
-                <span>Protocol Version:</span>
-                <span>{}</span>
-            </div>
-            <div class="metric">
-                <span>Server Software:</span>
-                <span>{}</span>
-            </div>
-
-            <h3 style="margin-top: 20px;">Supported Capabilities</h3>
-            {}
-
-            <p style="margin-top: 20px; text-align: center;">
-                <strong>Server Rating: <span class="{}">{}</span></strong>
-            </p>
-        </div>
-        "#,
+            r#"<h2>⚙️ ОЦЕНКА СЕРВЕРА ПУЛА</h2>
+<div class="section">
+<h3>Анализ отклика сервера</h3>
+<div class="metric">
+<span class="metric-label">Сетевой RTT (ICMP):</span>
+<span class="metric-value">{:.1} мс</span>
+</div>
+<div class="metric">
+<span class="metric-label">Stratum отклик:</span>
+<span class="metric-value">{:.1} мс</span>
+</div>
+<div class="metric">
+<span class="metric-label">Время обработки сервера (мин/сред/макс):</span>
+<span class="metric-value rating-{}">{:.1} / {:.1} / {:.1} мс [{}]</span>
+</div>
+<div class="metric">
+<span class="metric-label">Джиттер времени обработки:</span>
+<span class="metric-value">{:.1} мс</span>
+</div>
+<h3>Информация о протоколе</h3>
+<div class="metric">
+<span class="metric-label">Версия протокола:</span>
+<span class="metric-value">{}</span>
+</div>
+<div class="metric">
+<span class="metric-label">ПО сервера:</span>
+<span class="metric-value">{}</span>
+</div>
+<h3>Поддерживаемые возможности</h3>
+{}
+<p style="margin-top: 10px; text-align: center;">
+<strong>Рейтинг сервера: <span class="rating-{}">{}</span></strong>
+</p>
+</div>
+"#,
             report.icmp_avg_ms,
             report.stratum_avg_ms,
-            assessment.server_processing_rating.css_class(),
+            assessment.server_processing_rating.css_class().trim_start_matches("rating-"),
             assessment.server_processing_min_ms, assessment.server_processing_avg_ms, assessment.server_processing_max_ms,
-            assessment.server_processing_rating,
+            translate_rating(&assessment.server_processing_rating),
             assessment.server_processing_jitter_ms,
             assessment.protocol_version,
             software,
             capabilities_html,
-            assessment.server_processing_rating.css_class(),
-            assessment.server_processing_rating,
+            assessment.server_processing_rating.css_class().trim_start_matches("rating-"),
+            translate_rating(&assessment.server_processing_rating),
         )
     } else {
         String::new()
@@ -293,36 +581,35 @@ fn generate_disconnect_log_section(report: &TestReport) -> String {
         let emoji = event.disconnect_type.emoji();
         let type_name = match &event.disconnect_type {
             crate::models::DisconnectType::NetworkError { error_message, .. } => {
-                format!("Network Error: {}", error_message)
+                format!("Сетевая ошибка: {}", error_message)
             }
             crate::models::DisconnectType::PoolIdleTimeout { .. } => {
-                "Pool Idle Timeout (Expected)".to_string()
+                "Таймаут ожидания пула (ожидаемо)".to_string()
             }
             crate::models::DisconnectType::PoolRequested {
                 new_host, new_port, ..
             } => {
                 if let (Some(host), Some(port)) = (new_host, new_port) {
-                    format!("Pool Requested: {}:{}", host, port)
+                    format!("Запрос пула: {}:{}", host, port)
                 } else {
-                    "Pool Requested".to_string()
+                    "Запрошено пулом".to_string()
                 }
             }
-            crate::models::DisconnectType::Unknown => "Unknown Reason".to_string(),
+            crate::models::DisconnectType::Unknown => "Неизвестная причина".to_string(),
         };
 
         log_html.push_str(&format!(
-            r#"
-            <div class="disconnect-entry">
-                <div class="disconnect-header">
-                    <span class="disconnect-number">#{}</span>
-                    <span class="disconnect-time">{}</span>
-                    <span class="disconnect-type">{} {}</span>
-                </div>
-                <div class="disconnect-details">
-                    <div>Time since last job: {}</div>
-                </div>
-            </div>
-            "#,
+            r#"<div class="disconnect-entry">
+<div class="disconnect-header">
+<span class="disconnect-number">#{}</span>
+<span class="disconnect-time">{}</span>
+<span class="disconnect-type">{} {}</span>
+</div>
+<div class="disconnect-details">
+<div>Время с последнего задания: {}</div>
+</div>
+</div>
+"#,
             index + 1,
             event.timestamp.format("%H:%M:%S"),
             emoji,
@@ -332,33 +619,32 @@ fn generate_disconnect_log_section(report: &TestReport) -> String {
                 let mins = event.time_since_last_job_sec / 60;
                 let secs = event.time_since_last_job_sec % 60;
                 if mins == 0 {
-                    format!("{}s", secs)
+                    format!("{}с", secs)
                 } else if secs == 0 {
-                    format!("{}m", mins)
+                    format!("{}м", mins)
                 } else {
-                    format!("{}m {}s ({:.1} min)", mins, secs, event.time_since_last_job_sec as f64 / 60.0)
+                    format!("{}м {}с ({:.1} мин)", mins, secs, event.time_since_last_job_sec as f64 / 60.0)
                 }
             } else if event.time_since_last_job_sec == 0 {
-                "No jobs received yet".to_string()
+                "Задания еще не получены".to_string()
             } else {
-                "N/A (data error)".to_string()
+                "Н/Д (ошибка данных)".to_string()
             }
         ));
     }
 
     format!(
-        r#"
-        <h2>DISCONNECTION LOG</h2>
-        <div class="section">
-            <p>Total disconnections: {} (🔴 Network: {}, 🟡 Idle: {}, 🔵 Requested: {})</p>
-            <div class="disconnect-log">
-                {}
-            </div>
-            <p style="margin-top: 15px; font-size: 0.9em; color: #94a3b8;">
-                Legend: 🔴 Network Error (affects rating) | 🟡 Pool Idle Timeout (expected) | 🔵 Pool Requested (planned)
-            </p>
-        </div>
-        "#,
+        r#"<h2>📋 ЖУРНАЛ ОТКЛЮЧЕНИЙ</h2>
+<div class="section">
+<p><strong>Всего отключений:</strong> {} (🔴 Сетевые: {}, 🟡 Таймауты: {}, 🔵 Запросы: {})</p>
+<div class="disconnect-log">
+{}
+</div>
+<div class="legend">
+<strong>Легенда:</strong> 🔴 Сетевая ошибка (влияет на рейтинг) | 🟡 Таймаут ожидания пула (ожидаемо) | 🔵 Запрос пула (плановое)
+</div>
+</div>
+"#,
         report.disconnect_stats.total,
         report.disconnect_stats.network_errors,
         report.disconnect_stats.pool_idle_timeouts,
@@ -460,22 +746,22 @@ fn generate_latency_graph_svg(report: &TestReport) -> String {
     }
     
     let mut svg = String::with_capacity(4096);
-    svg.push_str("\n        <h2>LATENCY HISTORY</h2>\n        <div class=\"section\" style=\"background: #1e293b; text-align: center; overflow: hidden;\">\n");
-    
-    svg.push_str(&format!("            <svg viewBox=\"0 0 {} {}\" style=\"background: #0f172a; border-radius: 5px; max-width: 100%; height: auto;\">\n", width, height));
+    svg.push_str("<h2>📊 ИСТОРИЯ ЗАДЕРЖКИ</h2>\n<div class=\"section\" style=\"background: rgba(5, 5, 15, 0.8); text-align: center; overflow: hidden; border: var(--border-neon); box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.7);\">\n");
+
+    svg.push_str(&format!("<svg viewBox=\"0 0 {} {}\" style=\"background: var(--bg-darker); border-radius: 5px; max-width: 100%; height: auto;\">\n", width, height));
     
     // Grid Lines
-    svg.push_str("                <!-- Grid Lines & Axis -->\n");
-    svg.push_str(&format!("                <line x1=\"{}\" y1=\"{}\" x2=\"{}\" y2=\"{}\" stroke=\"#334155\" stroke-dasharray=\"4\" />\n", 
+    svg.push_str("<!-- Grid Lines & Axis -->\n");
+    svg.push_str(&format!("<line x1=\"{}\" y1=\"{}\" x2=\"{}\" y2=\"{}\" stroke=\"rgba(0, 255, 255, 0.3)\" stroke-width=\"1\" stroke-dasharray=\"4\" />\n",
         padding, height - padding, width - padding, height - padding));
-    svg.push_str(&format!("                <line x1=\"{}\" y1=\"{}\" x2=\"{}\" y2=\"{}\" stroke=\"#334155\" stroke-dasharray=\"4\" />\n", 
+    svg.push_str(&format!("<line x1=\"{}\" y1=\"{}\" x2=\"{}\" y2=\"{}\" stroke=\"rgba(0, 255, 255, 0.3)\" stroke-width=\"1\" stroke-dasharray=\"4\" />\n",
         padding, padding, padding, height - padding));
-    
+
     // Axis Labels
-    svg.push_str("                <!-- Axis Labels -->\n");
-    svg.push_str(&format!("                <text x=\"{}\" y=\"{}\" fill=\"#94a3b8\" font-size=\"12\" text-anchor=\"end\">0ms</text>\n",
+    svg.push_str("<!-- Axis Labels -->\n");
+    svg.push_str(&format!("<text x=\"{}\" y=\"{}\" fill=\"#00ffff\" font-size=\"12\" font-family=\"Orbitron\" text-anchor=\"end\">0мс</text>\n",
         padding - 5.0, height - padding));
-    svg.push_str(&format!("                <text x=\"{}\" y=\"{}\" fill=\"#94a3b8\" font-size=\"12\" text-anchor=\"end\">{:.0}ms</text>\n",
+    svg.push_str(&format!("<text x=\"{}\" y=\"{}\" fill=\"#00ffff\" font-size=\"12\" font-family=\"Orbitron\" text-anchor=\"end\">{:.0}мс</text>\n",
         padding - 5.0, padding + 10.0, max_latency));
     
     // Time axis labels (X-axis) - Phase 1: Timeline scale
@@ -497,38 +783,38 @@ fn generate_latency_graph_svg(report: &TestReport) -> String {
         let x_pos = scale_x(time_secs);
         let mins = time_secs / 60;
         let secs = time_secs % 60;
-        svg.push_str(&format!("                <text x=\"{:.1}\" y=\"{}\" fill=\"#94a3b8\" font-size=\"10\" text-anchor=\"middle\">{}:{:02}</text>\n",
+        svg.push_str(&format!("<text x=\"{:.1}\" y=\"{}\" fill=\"#00ffff\" font-size=\"10\" font-family=\"Orbitron\" text-anchor=\"middle\">{}:{:02}</text>\n",
             x_pos, height - padding + 15.0, mins, secs));
     }
-        
+
     // Paths
-    svg.push_str("                <!-- Paths -->\n");
+    svg.push_str("<!-- Paths -->\n");
 
     // ICMP ping - draw segments with appropriate colors (yellow=normal, red=disconnected)
     for (path, is_red) in &icmp_segments {
         let color = if *is_red { "#ef4444" } else { "#eab308" };
-        svg.push_str(&format!("                <path d=\"{}\" stroke=\"{}\" stroke-width=\"2\" fill=\"none\" />\n", path, color));
+        svg.push_str(&format!("<path d=\"{}\" stroke=\"{}\" stroke-width=\"2\" fill=\"none\" />\n", path, color));
     }
 
     // Stratum latency - always purple
-    svg.push_str(&format!("                <path d=\"{}\" stroke=\"#8b5cf6\" stroke-width=\"2\" fill=\"none\" />\n", stratum_path));
+    svg.push_str(&format!("<path d=\"{}\" stroke=\"#8b5cf6\" stroke-width=\"2\" fill=\"none\" />\n", stratum_path));
 
     // Disconnects (red) and Reconnects (green)
-    svg.push_str("                <!-- Disconnects -->\n");
+    svg.push_str("<!-- Disconnects -->\n");
     for disconnect in &report.disconnect_log {
         let offset = (disconnect.timestamp - report.start_time).num_seconds();
         if offset >= 0 {
              let x = scale_x(offset as u64);
              if x >= padding && x <= width - padding {
                  // Red line for disconnect
-                 svg.push_str(&format!("                <line x1=\"{:.1}\" y1=\"{}\" x2=\"{:.1}\" y2=\"{}\" stroke=\"#ef4444\" stroke-width=\"1.5\" stroke-dasharray=\"4\" opacity=\"0.8\" />\n", 
+                 svg.push_str(&format!("<line x1=\"{:.1}\" y1=\"{}\" x2=\"{:.1}\" y2=\"{}\" stroke=\"#ef4444\" stroke-width=\"1.5\" stroke-dasharray=\"4\" opacity=\"0.8\" />\n",
                     x, padding, x, height - padding));
              }
         }
     }
-    
+
     // Reconnects (green lines)
-    svg.push_str("                <!-- Reconnects -->\n");
+    svg.push_str("<!-- Reconnects -->\n");
 
     // Draw green reconnect lines based on disconnect log
     for disconnect in &report.disconnect_log {
@@ -539,36 +825,36 @@ fn generate_latency_graph_svg(report: &TestReport) -> String {
                 let x = scale_x(reconnect_offset as u64);
                 if x >= padding && x <= width - padding {
                     // Green line for reconnect
-                    svg.push_str(&format!("                <line x1=\"{:.1}\" y1=\"{}\" x2=\"{:.1}\" y2=\"{}\" stroke=\"#22c55e\" stroke-width=\"1.5\" stroke-dasharray=\"4\" opacity=\"0.8\" />\n", 
+                    svg.push_str(&format!("<line x1=\"{:.1}\" y1=\"{}\" x2=\"{:.1}\" y2=\"{}\" stroke=\"#22c55e\" stroke-width=\"1.5\" stroke-dasharray=\"4\" opacity=\"0.8\" />\n",
                         x, padding, x, height - padding));
                 }
             }
         }
     }
-    
+
     // Legend - arranged in two rows to prevent overlap
-    svg.push_str("                <!-- Legend -->\n");
+    svg.push_str("<!-- Legend -->\n");
 
     // Row 1: ICMP and Stratum
-    let legend_icmp_x = width - 280.0;
-    let legend_stratum_x = width - 140.0;
+    let legend_icmp_x = width - 300.0;
+    let legend_stratum_x = width - 150.0;
     // ICMP ping - yellow color
-    svg.push_str(&format!("                <rect x=\"{}\" y=\"10\" width=\"10\" height=\"10\" fill=\"#eab308\" />\n", legend_icmp_x));
-    svg.push_str(&format!("                <text x=\"{}\" y=\"19\" fill=\"#94a3b8\" font-size=\"12\">ICMP Ping</text>\n", legend_icmp_x + 15.0));
+    svg.push_str(&format!("<rect x=\"{}\" y=\"10\" width=\"10\" height=\"10\" fill=\"#eab308\" />\n", legend_icmp_x));
+    svg.push_str(&format!("<text x=\"{}\" y=\"19\" fill=\"#00ffff\" font-size=\"12\" font-family=\"Rajdhani\">ICMP Пинг</text>\n", legend_icmp_x + 15.0));
 
-    svg.push_str(&format!("                <rect x=\"{}\" y=\"10\" width=\"10\" height=\"10\" fill=\"#8b5cf6\" />\n", legend_stratum_x));
-    svg.push_str(&format!("                <text x=\"{}\" y=\"19\" fill=\"#94a3b8\" font-size=\"12\">Stratum Latency</text>\n", legend_stratum_x + 15.0));
+    svg.push_str(&format!("<rect x=\"{}\" y=\"10\" width=\"10\" height=\"10\" fill=\"#8b5cf6\" />\n", legend_stratum_x));
+    svg.push_str(&format!("<text x=\"{}\" y=\"19\" fill=\"#00ffff\" font-size=\"12\" font-family=\"Rajdhani\">Stratum Задержка</text>\n", legend_stratum_x + 15.0));
 
     // Row 2: Disconnect and Reconnect events
-    let legend_disconnect_x = width - 280.0;
-    let legend_reconnect_x = width - 140.0;
-    svg.push_str(&format!("                <line x1=\"{}\" y1=\"30\" x2=\"{}\" y2=\"30\" stroke=\"#ef4444\" stroke-width=\"1.5\" stroke-dasharray=\"4\" />\n", legend_disconnect_x, legend_disconnect_x + 10.0));
-    svg.push_str(&format!("                <text x=\"{}\" y=\"34\" fill=\"#94a3b8\" font-size=\"12\">Disconnect</text>\n", legend_disconnect_x + 15.0));
+    let legend_disconnect_x = width - 300.0;
+    let legend_reconnect_x = width - 150.0;
+    svg.push_str(&format!("<line x1=\"{}\" y1=\"30\" x2=\"{}\" y2=\"30\" stroke=\"#ef4444\" stroke-width=\"1.5\" stroke-dasharray=\"4\" />\n", legend_disconnect_x, legend_disconnect_x + 10.0));
+    svg.push_str(&format!("<text x=\"{}\" y=\"34\" fill=\"#00ffff\" font-size=\"12\" font-family=\"Rajdhani\">Отключение</text>\n", legend_disconnect_x + 15.0));
 
-    svg.push_str(&format!("                <line x1=\"{}\" y1=\"30\" x2=\"{}\" y2=\"30\" stroke=\"#22c55e\" stroke-width=\"1.5\" stroke-dasharray=\"4\" />\n", legend_reconnect_x, legend_reconnect_x + 10.0));
-    svg.push_str(&format!("                <text x=\"{}\" y=\"34\" fill=\"#94a3b8\" font-size=\"12\">Reconnect</text>\n", legend_reconnect_x + 15.0));
-    
-    svg.push_str("            </svg>\n        </div>\n");
+    svg.push_str(&format!("<line x1=\"{}\" y1=\"30\" x2=\"{}\" y2=\"30\" stroke=\"#22c55e\" stroke-width=\"1.5\" stroke-dasharray=\"4\" />\n", legend_reconnect_x, legend_reconnect_x + 10.0));
+    svg.push_str(&format!("<text x=\"{}\" y=\"34\" fill=\"#00ffff\" font-size=\"12\" font-family=\"Rajdhani\">Переподключение</text>\n", legend_reconnect_x + 15.0));
+
+    svg.push_str("</svg>\n</div>\n");
     
     svg
 }

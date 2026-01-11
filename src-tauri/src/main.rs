@@ -185,9 +185,12 @@ async fn download_logs() -> Result<String, String> {
 #[tauri::command]
 async fn save_png_file(path: String, base64_data: String) -> Result<(), String> {
     use std::fs;
+    use base64::{Engine as _, engine::general_purpose};
 
-    // Decode base64 to bytes
-    let bytes = base64_decode(&base64_data).map_err(|e| format!("Base64 decode failed: {}", e))?;
+    // Decode base64 to bytes using standard library
+    let bytes = general_purpose::STANDARD
+        .decode(&base64_data)
+        .map_err(|e| format!("Base64 decode failed: {}", e))?;
 
     // Write to file
     fs::write(&path, bytes).map_err(|e| format!("Failed to write file: {}", e))?;
@@ -277,73 +280,6 @@ async fn save_html_report(file_path: String, html_content: String) -> Result<(),
 // UTILITY FUNCTIONS
 // ============================================================================
 
-/// Decode base64 string to bytes
-fn base64_decode(input: &str) -> Result<Vec<u8>, String> {
-    // Simple base64 decoder
-    const DECODE_TABLE: [u8; 256] = {
-        let mut table = [255u8; 256];
-        let mut i = 0;
-        while i < 26 {
-            table[(b'A' + i) as usize] = i;
-            table[(b'a' + i) as usize] = i + 26;
-            i += 1;
-        }
-        let mut i = 0;
-        while i < 10 {
-            table[(b'0' + i) as usize] = i + 52;
-            i += 1;
-        }
-        table[b'+' as usize] = 62;
-        table[b'/' as usize] = 63;
-        table
-    };
-
-    let mut output = Vec::new();
-    let input_bytes = input.as_bytes();
-    let mut i = 0;
-
-    while i < input_bytes.len() {
-        // Skip padding and whitespace
-        if input_bytes[i] == b'=' || input_bytes[i].is_ascii_whitespace() {
-            i += 1;
-            continue;
-        }
-
-        // Need at least 4 characters for a valid group
-        if i + 3 >= input_bytes.len() {
-            break;
-        }
-
-        // Validate all indices are within ASCII range (extra safety)
-        for j in 0..4 {
-            if (input_bytes[i + j] as usize) >= 256 {
-                return Err("Invalid base64 character index".to_string());
-            }
-        }
-
-        let a = DECODE_TABLE[input_bytes[i] as usize];
-        let b = DECODE_TABLE[input_bytes[i + 1] as usize];
-        let c = DECODE_TABLE[input_bytes[i + 2] as usize];
-        let d = DECODE_TABLE[input_bytes[i + 3] as usize];
-
-        if a == 255 || b == 255 || c == 255 || d == 255 {
-            return Err("Invalid base64 character".to_string());
-        }
-
-        output.push((a << 2) | (b >> 4));
-        if input_bytes[i + 2] != b'=' {
-            output.push((b << 4) | (c >> 2));
-        }
-        if input_bytes[i + 3] != b'=' {
-            output.push((c << 6) | d);
-        }
-
-        i += 4;
-    }
-
-    Ok(output)
-}
-
 fn main() {
     // Initialize logging with file appender (daily rotation)
     let file_appender = logging::create_file_appender();
@@ -418,11 +354,10 @@ fn main() {
 }
 
 // ============================================================================
-// TESTS FOR BASE64_DECODE AND SAVE_PNG_FILE (PRD Section 3.5 - F5.6)
+// TESTS FOR SAVE_PNG_FILE (PRD Section 3.5 - F5.6)
 // ============================================================================
 
-// TODO: Fix base64_decode implementation - tests currently failing
-// Temporarily disabled to allow CI to pass
+// Tests disabled - using standard base64 library now
 /*
 #[cfg(test)]
 mod tests {

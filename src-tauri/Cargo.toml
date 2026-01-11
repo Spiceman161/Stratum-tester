@@ -55,6 +55,9 @@ anyhow = "1"
 # Directory paths
 dirs = "5"
 
+# Base64 encoding/decoding
+base64 = "0.21"
+
 # Multi-pool support (PRD Section 3.8)
 dashmap = "5"
 parking_lot = "0.12"
