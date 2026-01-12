@@ -82,6 +82,40 @@ pub fn format_event(event_type: &EventType) -> String {
             format!("💬 Сообщение от пула: {}", safe_message)
         }
 
+        EventType::PoolRequestedReconnect {
+            new_host,
+            new_port,
+            wait_time_sec,
+        } => {
+            let safe_host = new_host.as_ref().map(|h| sanitize_log_input(h));
+            match (safe_host, new_port) {
+                (Some(host), Some(port)) => {
+                    format!(
+                        "🔵 Пул попросил переподключиться к {}:{} (ждем {} сек)",
+                        host, port, wait_time_sec
+                    )
+                }
+                (Some(host), None) => {
+                    format!(
+                        "🔵 Пул попросил переподключиться к {} (ждем {} сек)",
+                        host, wait_time_sec
+                    )
+                }
+                (None, Some(port)) => {
+                    format!(
+                        "🔵 Пул попросил переподключиться на порт {} (ждем {} сек)",
+                        port, wait_time_sec
+                    )
+                }
+                (None, None) => {
+                    format!(
+                        "🔵 Пул попросил переподключиться (ждем {} сек)",
+                        wait_time_sec
+                    )
+                }
+            }
+        }
+
         EventType::Error => "❌ Ошибка в работе теста".to_string(),
     }
 }
@@ -510,5 +544,137 @@ mod tests {
             });
             assert!(msg.contains(&minutes.to_string()));
         }
+    }
+
+    // ========== EventType::PoolRequestedReconnect Tests ==========
+
+    #[test]
+    fn test_format_pool_requested_reconnect_full_params() {
+        let msg = format_event(&EventType::PoolRequestedReconnect {
+            new_host: Some("pool2.example.com".to_string()),
+            new_port: Some(3334),
+            wait_time_sec: 30,
+        });
+        assert!(msg.contains("Пул попросил переподключиться"));
+        assert!(msg.contains("pool2.example.com"));
+        assert!(msg.contains("3334"));
+        assert!(msg.contains("30 сек"));
+        assert!(msg.contains("🔵"));
+    }
+
+    #[test]
+    fn test_format_pool_requested_reconnect_host_only() {
+        let msg = format_event(&EventType::PoolRequestedReconnect {
+            new_host: Some("backup.pool.com".to_string()),
+            new_port: None,
+            wait_time_sec: 15,
+        });
+        assert!(msg.contains("backup.pool.com"));
+        assert!(!msg.contains(":"));
+        assert!(msg.contains("15 сек"));
+    }
+
+    #[test]
+    fn test_format_pool_requested_reconnect_port_only() {
+        let msg = format_event(&EventType::PoolRequestedReconnect {
+            new_host: None,
+            new_port: Some(4444),
+            wait_time_sec: 20,
+        });
+        assert!(msg.contains("порт 4444"));
+        assert!(msg.contains("20 сек"));
+    }
+
+    #[test]
+    fn test_format_pool_requested_reconnect_no_host_or_port() {
+        let msg = format_event(&EventType::PoolRequestedReconnect {
+            new_host: None,
+            new_port: None,
+            wait_time_sec: 10,
+        });
+        assert!(msg.contains("Пул попросил переподключиться"));
+        assert!(msg.contains("10 сек"));
+        assert!(!msg.contains(":"));
+    }
+
+    #[test]
+    fn test_format_pool_requested_reconnect_zero_wait_time() {
+        let msg = format_event(&EventType::PoolRequestedReconnect {
+            new_host: None,
+            new_port: None,
+            wait_time_sec: 0,
+        });
+        assert!(msg.contains("0 сек"));
+    }
+
+    #[test]
+    fn test_format_pool_requested_reconnect_large_wait_time() {
+        let msg = format_event(&EventType::PoolRequestedReconnect {
+            new_host: None,
+            new_port: None,
+            wait_time_sec: 3600,
+        });
+        assert!(msg.contains("3600 сек"));
+    }
+
+    #[test]
+    fn test_format_pool_requested_reconnect_sanitization() {
+        // Test that control characters in hostname are sanitized
+        let malicious_host = "evil.pool\x1b[31m.com";
+        let msg = format_event(&EventType::PoolRequestedReconnect {
+            new_host: Some(malicious_host.to_string()),
+            new_port: Some(3333),
+            wait_time_sec: 10,
+        });
+        // Should not contain escape sequence
+        assert!(!msg.contains("\x1b"));
+        assert!(msg.contains("evil.pool"));
+    }
+
+    #[test]
+    fn test_format_pool_requested_reconnect_various_wait_times() {
+        let wait_times = vec![5, 10, 15, 30, 60, 120, 300];
+
+        for wait_time in wait_times {
+            let msg = format_event(&EventType::PoolRequestedReconnect {
+                new_host: None,
+                new_port: None,
+                wait_time_sec: wait_time,
+            });
+            assert!(msg.contains(&wait_time.to_string()));
+            assert!(msg.contains("сек"));
+        }
+    }
+
+    #[test]
+    fn test_format_pool_requested_reconnect_emoji_present() {
+        let msg = format_event(&EventType::PoolRequestedReconnect {
+            new_host: None,
+            new_port: None,
+            wait_time_sec: 10,
+        });
+        assert!(msg.contains("🔵"));
+    }
+
+    #[test]
+    fn test_format_pool_requested_reconnect_long_hostname() {
+        let long_host = "very.long.subdomain.pool.example.com";
+        let msg = format_event(&EventType::PoolRequestedReconnect {
+            new_host: Some(long_host.to_string()),
+            new_port: Some(3333),
+            wait_time_sec: 10,
+        });
+        assert!(msg.contains(long_host));
+    }
+
+    #[test]
+    fn test_format_pool_requested_reconnect_special_characters() {
+        let host_with_dash = "pool-backup.example.com";
+        let msg = format_event(&EventType::PoolRequestedReconnect {
+            new_host: Some(host_with_dash.to_string()),
+            new_port: Some(3333),
+            wait_time_sec: 10,
+        });
+        assert!(msg.contains(host_with_dash));
     }
 }

@@ -110,7 +110,10 @@ mod tcp_ping_integration_tests {
         match result {
             Ok(rtt) => {
                 // If it surprisingly succeeds, at least verify it's reasonable latency
-                assert!((0.0..10000.0).contains(&rtt), "Latency should be reasonable");
+                assert!(
+                    (0.0..10000.0).contains(&rtt),
+                    "Latency should be reasonable"
+                );
                 eprintln!("Non-routable IP ping unexpectedly succeeded: {}ms", rtt);
             }
             Err(e) => {

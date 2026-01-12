@@ -21,26 +21,27 @@ mod tests;
 use crate::logging;
 use crate::metrics::IcmpPinger;
 use crate::models::{
-    ConnectionConfig, ConnectionEvent, EventType, LatencyMeasurement, SessionStatus, TestSession,
-    ProtocolCapabilities,
+    ConnectionConfig, ConnectionEvent, EventType, LatencyMeasurement, ProtocolCapabilities,
+    SessionStatus, TestSession,
 };
 use crate::stratum::{v1::StratumV1Client, StratumClient};
 use chrono::Utc;
+use serde_json::{json, Value};
 use std::collections::HashMap;
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 use tauri::AppHandle;
 use tokio::sync::{mpsc, Mutex};
 use tokio::task::JoinHandle;
 use tokio::time::Duration;
 use uuid::Uuid;
-use serde_json::{json, Value};
-use std::sync::atomic::{AtomicU32, Ordering};
 
-/// Spawn a background task to listen for Stratum notifications (jobs)
+/// Spawn a background task to listen for Stratum notifications (jobs) and server-side messages
 fn spawn_jobs_listener(
     mut rx: mpsc::UnboundedReceiver<Value>,
     session_id: Uuid,
     sessions: Arc<Mutex<HashMap<Uuid, TestSession>>>,
+    app_handle: AppHandle,
 ) {
     tokio::spawn(async move {
         while let Some(msg) = rx.recv().await {
@@ -50,17 +51,78 @@ fn spawn_jobs_listener(
                     // Update capabilities (passive detection)
                     session.observe_stratum_message(method);
 
-                    if method == "mining.notify" {
-                        session.jobs_received += 1;
-                        session.last_job_time = Some(Utc::now());
-                        
-                        // Log job reception
-                        tracing::debug!("Job #{} received from pool", session.jobs_received);
-                        
-                         // Optional: trace log every 10 jobs
-                         if session.jobs_received % 10 == 0 {
-                            tracing::debug!("Total jobs received: {}", session.jobs_received);
+                    match method {
+                        "mining.notify" => {
+                            session.jobs_received += 1;
+                            session.last_job_time = Some(Utc::now());
+
+                            // Log job reception
+                            tracing::debug!("Job #{} received from pool", session.jobs_received);
+
+                            // Optional: trace log every 10 jobs
+                            if session.jobs_received % 10 == 0 {
+                                tracing::debug!("Total jobs received: {}", session.jobs_received);
+                            }
                         }
+                        "client.reconnect" => {
+                            // Parse reconnect params: [hostname, port, wait_time]
+                            if let Some(params) = msg.get("params").and_then(|p| p.as_array()) {
+                                let new_host = params
+                                    .first()
+                                    .and_then(|v| v.as_str())
+                                    .map(|s| s.to_string());
+                                let new_port =
+                                    params.get(1).and_then(|v| v.as_u64()).map(|p| p as u16);
+                                let wait_time_sec =
+                                    params.get(2).and_then(|v| v.as_u64()).unwrap_or(10) as u32;
+
+                                // Add PoolRequestedReconnect event
+                                let event = ConnectionEvent {
+                                    timestamp: Utc::now(),
+                                    event_type: EventType::PoolRequestedReconnect {
+                                        new_host: new_host.clone(),
+                                        new_port,
+                                        wait_time_sec,
+                                    },
+                                    details: None,
+                                };
+                                session.add_event(event.clone());
+
+                                tracing::info!(
+                                    "Pool requested reconnect: host={:?}, port={:?}, wait={}s",
+                                    new_host,
+                                    new_port,
+                                    wait_time_sec
+                                );
+
+                                // Log to UI
+                                let msg = logging::format_event(&event.event_type);
+                                logging::emit_log(&app_handle, "info", msg);
+                            }
+                        }
+                        "client.show_message" => {
+                            // Parse message: ["message text"]
+                            if let Some(params) = msg.get("params").and_then(|p| p.as_array()) {
+                                if let Some(message) = params.first().and_then(|m| m.as_str()) {
+                                    tracing::info!("Pool message: {}", message);
+
+                                    // Add PoolMessage event
+                                    let event = ConnectionEvent {
+                                        timestamp: Utc::now(),
+                                        event_type: EventType::PoolMessage {
+                                            message: message.to_string(),
+                                        },
+                                        details: None,
+                                    };
+                                    session.add_event(event.clone());
+
+                                    // Log to UI
+                                    let msg = logging::format_event(&event.event_type);
+                                    logging::emit_log(&app_handle, "info", msg);
+                                }
+                            }
+                        }
+                        _ => {}
                     }
                 }
             }
@@ -74,41 +136,65 @@ async fn perform_capabilities_detection(
     sessions: &Arc<Mutex<HashMap<Uuid, TestSession>>>,
 ) {
     tracing::info!("Starting active capabilities detection");
-    
+
     // 1. client.get_version
     if let Ok(res) = client.send_rpc("client.get_version", json!([])).await {
-         let mut guard = sessions.lock().await;
-         if let Some(session) = guard.get_mut(&session_id) {
-              if let ProtocolCapabilities::V1(ref mut caps) = session.capabilities {
-                  caps.client_get_version = true;
-              }
-              if let Some(ver) = res.as_str() {
-                  session.set_server_software(ver.to_string());
-                  tracing::info!("Detected server software: {}", ver);
-              }
-         }
-    }
-    
-    // 2. mining.suggest_difficulty (dummy call)
-    if let Ok(_) = client.send_rpc("mining.suggest_difficulty", json!([1.0])).await {
-         let mut guard = sessions.lock().await;
-         if let Some(session) = guard.get_mut(&session_id) {
-              if let ProtocolCapabilities::V1(ref mut caps) = session.capabilities {
-                  caps.mining_suggest_difficulty = true;
-              }
-         }
+        let mut guard = sessions.lock().await;
+        if let Some(session) = guard.get_mut(&session_id) {
+            if let ProtocolCapabilities::V1(ref mut caps) = session.capabilities {
+                caps.client_get_version = true;
+            }
+            if let Some(ver) = res.as_str() {
+                session.set_server_software(ver.to_string());
+                tracing::info!("Detected server software: {}", ver);
+            }
+        }
     }
 
-    // 3. mining.extranonce.subscribe
-    if let Ok(_) = client.send_rpc("mining.extranonce.subscribe", json!([])).await {
-         let mut guard = sessions.lock().await;
-         if let Some(session) = guard.get_mut(&session_id) {
-              if let ProtocolCapabilities::V1(ref mut caps) = session.capabilities {
-                  caps.mining_set_extranonce = true;
-              }
-         }
+    // 2. mining.suggest_difficulty (dummy call)
+    if client
+        .send_rpc("mining.suggest_difficulty", json!([1.0]))
+        .await
+        .is_ok()
+    {
+        let mut guard = sessions.lock().await;
+        if let Some(session) = guard.get_mut(&session_id) {
+            if let ProtocolCapabilities::V1(ref mut caps) = session.capabilities {
+                caps.mining_suggest_difficulty = true;
+            }
+        }
     }
-    
+
+    // 3. mining.suggest_target (PRD Section 3.7)
+    // Test with a valid target (256-bit hex string, difficulty ~1)
+    let test_target = "00000000ffff0000000000000000000000000000000000000000000000000000";
+    if client
+        .send_rpc("mining.suggest_target", json!([test_target]))
+        .await
+        .is_ok()
+    {
+        let mut guard = sessions.lock().await;
+        if let Some(session) = guard.get_mut(&session_id) {
+            if let ProtocolCapabilities::V1(ref mut caps) = session.capabilities {
+                caps.mining_suggest_target = true;
+            }
+        }
+    }
+
+    // 4. mining.extranonce.subscribe
+    if client
+        .send_rpc("mining.extranonce.subscribe", json!([]))
+        .await
+        .is_ok()
+    {
+        let mut guard = sessions.lock().await;
+        if let Some(session) = guard.get_mut(&session_id) {
+            if let ProtocolCapabilities::V1(ref mut caps) = session.capabilities {
+                caps.mining_set_extranonce = true;
+            }
+        }
+    }
+
     tracing::info!("Capabilities detection completed");
 }
 
@@ -188,7 +274,7 @@ pub async fn run_single_test(
 
                 // Start jobs listener
                 if let Some(rx) = client.get_notification_receiver().await {
-                    spawn_jobs_listener(rx, session_id, sessions.clone());
+                    spawn_jobs_listener(rx, session_id, sessions.clone(), app_handle.clone());
                 }
 
                 // Run active capability detection
@@ -209,7 +295,7 @@ pub async fn run_single_test(
                 let msg = logging::format_event(&EventType::Connected);
                 tracing::info!("{}", msg);
                 logging::emit_log(&app_handle, "info", msg);
-                
+
                 // Note: is_first_connection remains true for initial connection
             }
             Err(e) => {
@@ -347,14 +433,14 @@ pub async fn run_single_test(
             // Track consecutive failures where BOTH metrics fail
             if !has_icmp_success && !has_stratum_success {
                 let failures = consecutive_failures.fetch_add(1, Ordering::Relaxed) + 1;
-                
+
                 // If 3+ consecutive failures of both metrics, force disconnect
                 if failures >= 3 && was_connected && client.is_connected() {
                     tracing::warn!(
                         "Network disruption detected: {} consecutive measurement failures. Forcing disconnect.",
                         failures
                     );
-                    
+
                     // Force disconnect to trigger reconnection logic
                     let _ = client.disconnect().await;
                 }
@@ -416,7 +502,12 @@ pub async fn run_single_test(
 
                         // Start jobs listener
                         if let Some(rx) = client.get_notification_receiver().await {
-                            spawn_jobs_listener(rx, session_id, sessions.clone());
+                            spawn_jobs_listener(
+                                rx,
+                                session_id,
+                                sessions.clone(),
+                                app_handle.clone(),
+                            );
                         }
 
                         // Record Connected event
@@ -438,7 +529,7 @@ pub async fn run_single_test(
                         };
                         tracing::info!("{}", msg);
                         logging::emit_log(&app_handle, "info", msg);
-                        
+
                         // Mark as no longer first connection
                         is_first_connection = false;
                     }
@@ -480,7 +571,12 @@ pub async fn run_single_test(
 
                         // Start jobs listener
                         if let Some(rx) = client.get_notification_receiver().await {
-                            spawn_jobs_listener(rx, session_id, sessions.clone());
+                            spawn_jobs_listener(
+                                rx,
+                                session_id,
+                                sessions.clone(),
+                                app_handle.clone(),
+                            );
                         }
 
                         // Record Connected event
@@ -502,7 +598,7 @@ pub async fn run_single_test(
                         };
                         tracing::info!("{}", msg);
                         logging::emit_log(&app_handle, "info", msg);
-                        
+
                         // Mark as no longer first connection
                         is_first_connection = false;
                     }

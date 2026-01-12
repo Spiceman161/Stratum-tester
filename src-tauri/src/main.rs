@@ -184,8 +184,8 @@ async fn download_logs() -> Result<String, String> {
 /// Save PNG file from base64 data (for PNG export)
 #[tauri::command]
 async fn save_png_file(path: String, base64_data: String) -> Result<(), String> {
+    use base64::{engine::general_purpose, Engine as _};
     use std::fs;
-    use base64::{Engine as _, engine::general_purpose};
 
     // Decode base64 to bytes using standard library
     let bytes = general_purpose::STANDARD

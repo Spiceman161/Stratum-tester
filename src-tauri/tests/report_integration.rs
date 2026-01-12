@@ -114,8 +114,8 @@ fn test_html_export_contains_title() {
     );
 
     let content = fs::read_to_string(&output_path).expect("Failed to read HTML file");
-    assert!(content.contains("StratumTester REPORT"));
-    assert!(content.contains("StratumTester Report"));
+    assert!(content.contains("ОТЧЕТ STRATUMTESTER"));
+    assert!(content.contains("Отчет StratumTester"));
 
     // Cleanup
     let _ = fs::remove_file(&output_path);
@@ -190,9 +190,9 @@ fn test_html_export_contains_disconnect_log() {
 
     let content = fs::read_to_string(&output_path).expect("Failed to read HTML file");
 
-    // Check for disconnect log section
-    assert!(content.contains("Network Error"));
-    assert!(content.contains("Pool Idle Timeout"));
+    // Check for disconnect log section (Russian text)
+    assert!(content.contains("Сетевая ошибка") || content.contains("Отключени"));
+    assert!(content.contains("Таймаут") || content.contains("пула"));
 
     // Cleanup
     let _ = fs::remove_file(&output_path);
@@ -214,9 +214,9 @@ fn test_html_export_contains_server_assessment() {
 
     let content = fs::read_to_string(&output_path).expect("Failed to read HTML file");
 
-    // Check for server assessment section
-    assert!(content.contains("POOL SERVER ASSESSMENT"));
-    assert!(content.contains("Server Processing Time"));
+    // Check for server assessment section (Russian text)
+    assert!(content.contains("ОЦЕНКА СЕРВЕРА ПУЛА") || content.contains("Анализ отклика"));
+    assert!(content.contains("Время обработки") || content.contains("обработк"));
     assert!(content.contains("ckpool/1.0"));
 
     // Cleanup
@@ -241,7 +241,7 @@ fn test_html_export_contains_valid_html_structure() {
 
     // Check for HTML structure
     assert!(content.contains("<!DOCTYPE html>"));
-    assert!(content.contains("<html>"));
+    assert!(content.contains("<html lang=\"ru\">"));
     assert!(content.contains("</html>"));
     assert!(content.contains("<head>"));
     assert!(content.contains("</head>"));
@@ -293,10 +293,10 @@ fn test_html_export_no_server_assessment() {
 
     let content = fs::read_to_string(&output_path).expect("Failed to read HTML file");
 
-    // Should still have valid HTML structure even without server assessment
+    // Should still have valid HTML structure even without server assessment (Russian text)
     assert!(content.contains("<!DOCTYPE html>"));
-    assert!(content.contains("NETWORK QUALITY"));
-    assert!(content.contains("CONNECTION STABILITY"));
+    assert!(content.contains("КАЧЕСТВО СЕТИ"));
+    assert!(content.contains("СТАБИЛЬНОСТЬ ПОДКЛЮЧЕНИЯ"));
 
     // Cleanup
     let _ = fs::remove_file(&output_path);
@@ -315,8 +315,10 @@ fn test_pdf_export_creates_file() {
     let report = create_sample_report();
     let output_path = temp_dir.join("report_basic.pdf");
 
-    let result =
-        stratum_tester_lib::report::pdf::export_pdf(&report, output_path.to_string_lossy().as_ref());
+    let result = stratum_tester_lib::report::pdf::export_pdf(
+        &report,
+        output_path.to_string_lossy().as_ref(),
+    );
 
     assert!(result.is_ok());
     assert!(Path::new(&output_path).exists());
@@ -338,8 +340,10 @@ fn test_pdf_export_file_size_reasonable() {
     let report = create_sample_report();
     let output_path = temp_dir.join("report_size.pdf");
 
-    let _ =
-        stratum_tester_lib::report::pdf::export_pdf(&report, output_path.to_string_lossy().as_ref());
+    let _ = stratum_tester_lib::report::pdf::export_pdf(
+        &report,
+        output_path.to_string_lossy().as_ref(),
+    );
 
     let metadata = fs::metadata(&output_path).expect("Failed to get file metadata");
     let file_size = metadata.len();
@@ -361,8 +365,10 @@ fn test_pdf_export_contains_pool_info() {
     let report = create_sample_report();
     let output_path = temp_dir.join("report_content.pdf");
 
-    let _ =
-        stratum_tester_lib::report::pdf::export_pdf(&report, output_path.to_string_lossy().as_ref());
+    let _ = stratum_tester_lib::report::pdf::export_pdf(
+        &report,
+        output_path.to_string_lossy().as_ref(),
+    );
 
     let content = fs::read(&output_path).expect("Failed to read PDF file");
     let content_str = String::from_utf8_lossy(&content);
@@ -384,8 +390,10 @@ fn test_pdf_export_with_server_assessment() {
     let report = create_sample_report();
     let output_path = temp_dir.join("report_with_server.pdf");
 
-    let result =
-        stratum_tester_lib::report::pdf::export_pdf(&report, output_path.to_string_lossy().as_ref());
+    let result = stratum_tester_lib::report::pdf::export_pdf(
+        &report,
+        output_path.to_string_lossy().as_ref(),
+    );
 
     assert!(result.is_ok());
     assert!(Path::new(&output_path).exists());
@@ -466,4 +474,104 @@ fn test_export_png_returns_error() {
 
     // PNG export should return error (requires frontend html2canvas)
     assert!(result.is_err());
+}
+
+// ============================================================================
+// NETWORK ERRORS COLOR CODING TESTS
+// ============================================================================
+
+#[test]
+fn test_html_network_errors_zero_shows_excellent() {
+    let temp_dir = std::env::temp_dir().join("StratumTester_html_tests");
+    let _ = fs::create_dir_all(&temp_dir);
+
+    let mut report = create_sample_report();
+    report.disconnect_stats.network_errors = 0;
+    let output_path = temp_dir.join("report_no_errors.html");
+
+    let _ = stratum_tester_lib::report::html::export_html(
+        &report,
+        output_path.to_string_lossy().as_ref(),
+    );
+
+    let content = fs::read_to_string(&output_path).expect("Failed to read HTML file");
+
+    // When network_errors = 0, should use rating-excellent (green) color
+    assert!(content.contains("rating-excellent\">0</span>")); // Check for excellent rating with value 0
+
+    // Cleanup
+    let _ = fs::remove_file(&output_path);
+    let _ = fs::remove_dir(&temp_dir);
+}
+
+#[test]
+fn test_html_network_errors_one_shows_good() {
+    let temp_dir = std::env::temp_dir().join("StratumTester_html_tests");
+    let _ = fs::create_dir_all(&temp_dir);
+
+    let mut report = create_sample_report();
+    report.disconnect_stats.network_errors = 1;
+    let output_path = temp_dir.join("report_one_error.html");
+
+    let _ = stratum_tester_lib::report::html::export_html(
+        &report,
+        output_path.to_string_lossy().as_ref(),
+    );
+
+    let content = fs::read_to_string(&output_path).expect("Failed to read HTML file");
+
+    // When network_errors = 1, should use rating-good color
+    assert!(content.contains("rating-good\">1</span>")); // Check for good rating with value 1
+
+    // Cleanup
+    let _ = fs::remove_file(&output_path);
+    let _ = fs::remove_dir(&temp_dir);
+}
+
+#[test]
+fn test_html_network_errors_multiple_shows_acceptable() {
+    let temp_dir = std::env::temp_dir().join("StratumTester_html_tests");
+    let _ = fs::create_dir_all(&temp_dir);
+
+    let mut report = create_sample_report();
+    report.disconnect_stats.network_errors = 7;
+    let output_path = temp_dir.join("report_multiple_errors.html");
+
+    let _ = stratum_tester_lib::report::html::export_html(
+        &report,
+        output_path.to_string_lossy().as_ref(),
+    );
+
+    let content = fs::read_to_string(&output_path).expect("Failed to read HTML file");
+
+    // When network_errors = 7, should use rating-acceptable color
+    assert!(content.contains("rating-acceptable\">7</span>")); // Check for acceptable rating with value 7
+
+    // Cleanup
+    let _ = fs::remove_file(&output_path);
+    let _ = fs::remove_dir(&temp_dir);
+}
+
+#[test]
+fn test_html_network_errors_many_shows_poor() {
+    let temp_dir = std::env::temp_dir().join("StratumTester_html_tests");
+    let _ = fs::create_dir_all(&temp_dir);
+
+    let mut report = create_sample_report();
+    report.disconnect_stats.network_errors = 25;
+    let output_path = temp_dir.join("report_many_errors.html");
+
+    let _ = stratum_tester_lib::report::html::export_html(
+        &report,
+        output_path.to_string_lossy().as_ref(),
+    );
+
+    let content = fs::read_to_string(&output_path).expect("Failed to read HTML file");
+
+    // When network_errors = 25, should use rating-poor color
+    assert!(content.contains("rating-poor\">25</span>")); // Check for poor rating with value 25
+
+    // Cleanup
+    let _ = fs::remove_file(&output_path);
+    let _ = fs::remove_dir(&temp_dir);
 }

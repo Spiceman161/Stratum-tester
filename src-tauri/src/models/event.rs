@@ -63,6 +63,17 @@ pub enum EventType {
         message: String,
     },
 
+    /// Pool requested reconnection (from client.reconnect message)
+    /// This is added as a separate event before Disconnected event
+    PoolRequestedReconnect {
+        /// New hostname to connect to (if specified)
+        new_host: Option<String>,
+        /// New port to connect to (if specified)
+        new_port: Option<u16>,
+        /// Wait time before reconnecting
+        wait_time_sec: u32,
+    },
+
     /// Error occurred
     Error,
 }

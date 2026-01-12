@@ -380,7 +380,7 @@ fn generate_html(report: &TestReport) -> String {
             </div>
             <div class="metric">
                 <span class="metric-label">Сетевые ошибки:</span>
-                <span class="metric-value rating-poor">{}</span>
+                <span class="metric-value rating-{}">{}</span>
             </div>
             <div class="metric">
                 <span class="metric-label">Таймауты ожидания пула:</span>
@@ -412,22 +412,48 @@ fn generate_html(report: &TestReport) -> String {
         report.overall_score,
         report.overall_rating.css_class(),
         translate_rating(&report.overall_rating),
-        report.network_rating.css_class().trim_start_matches("rating-"),
-        report.icmp_min_ms, report.icmp_avg_ms, report.icmp_max_ms,
+        report
+            .network_rating
+            .css_class()
+            .trim_start_matches("rating-"),
+        report.icmp_min_ms,
+        report.icmp_avg_ms,
+        report.icmp_max_ms,
         translate_rating(&report.network_rating),
-        report.network_rating.css_class().trim_start_matches("rating-"),
-        report.stratum_min_ms, report.stratum_avg_ms, report.stratum_max_ms,
+        report
+            .network_rating
+            .css_class()
+            .trim_start_matches("rating-"),
+        report.stratum_min_ms,
+        report.stratum_avg_ms,
+        report.stratum_max_ms,
         translate_rating(&report.network_rating),
         report.jitter_ms,
-        Rating::from_packet_loss(report.packet_loss_percent).css_class().trim_start_matches("rating-"),
+        Rating::from_packet_loss(report.packet_loss_percent)
+            .css_class()
+            .trim_start_matches("rating-"),
         report.packet_loss_percent,
         latency_graph,
         server_section,
-        report.stability_rating.css_class().trim_start_matches("rating-"),
+        report
+            .stability_rating
+            .css_class()
+            .trim_start_matches("rating-"),
         report.uptime_percent,
         translate_rating(&report.stability_rating),
         report.total_jobs_received,
         report.jobs_per_minute,
+        {
+            if report.disconnect_stats.network_errors == 0 {
+                "excellent"
+            } else if report.disconnect_stats.network_errors <= 3 {
+                "good"
+            } else if report.disconnect_stats.network_errors <= 10 {
+                "acceptable"
+            } else {
+                "poor"
+            }
+        },
         report.disconnect_stats.network_errors,
         report.disconnect_stats.pool_idle_timeouts,
         report.disconnect_stats.pool_requested,
@@ -449,7 +475,10 @@ fn translate_rating(rating: &Rating) -> &'static str {
 fn generate_server_assessment_section(report: &TestReport) -> String {
     if let Some(assessment) = &report.server_assessment {
         let capabilities_html = generate_capabilities_html(&assessment.capabilities);
-        let software = assessment.server_software.as_deref().unwrap_or("Неизвестно");
+        let software = assessment
+            .server_software
+            .as_deref()
+            .unwrap_or("Неизвестно");
 
         format!(
             r#"<h2>⚙️ ОЦЕНКА СЕРВЕРА ПУЛА</h2>
@@ -489,14 +518,22 @@ fn generate_server_assessment_section(report: &TestReport) -> String {
 "#,
             report.icmp_avg_ms,
             report.stratum_avg_ms,
-            assessment.server_processing_rating.css_class().trim_start_matches("rating-"),
-            assessment.server_processing_min_ms, assessment.server_processing_avg_ms, assessment.server_processing_max_ms,
+            assessment
+                .server_processing_rating
+                .css_class()
+                .trim_start_matches("rating-"),
+            assessment.server_processing_min_ms,
+            assessment.server_processing_avg_ms,
+            assessment.server_processing_max_ms,
             translate_rating(&assessment.server_processing_rating),
             assessment.server_processing_jitter_ms,
             assessment.protocol_version,
             software,
             capabilities_html,
-            assessment.server_processing_rating.css_class().trim_start_matches("rating-"),
+            assessment
+                .server_processing_rating
+                .css_class()
+                .trim_start_matches("rating-"),
             translate_rating(&assessment.server_processing_rating),
         )
     } else {
@@ -623,7 +660,12 @@ fn generate_disconnect_log_section(report: &TestReport) -> String {
                 } else if secs == 0 {
                     format!("{}м", mins)
                 } else {
-                    format!("{}м {}с ({:.1} мин)", mins, secs, event.time_since_last_job_sec as f64 / 60.0)
+                    format!(
+                        "{}м {}с ({:.1} мин)",
+                        mins,
+                        secs,
+                        event.time_since_last_job_sec as f64 / 60.0
+                    )
                 }
             } else if event.time_since_last_job_sec == 0 {
                 "Задания еще не получены".to_string()
@@ -663,7 +705,7 @@ fn generate_latency_graph_svg(report: &TestReport) -> String {
     let width = 800.0;
     let height = 250.0;
     let padding = 40.0;
-    
+
     // Find limits
     let max_time = data.last().map(|p| p.time_offset_sec).unwrap_or(1).max(1) as f64;
     let max_icmp = data.iter().filter_map(|p| p.icmp_ms).fold(0.0, f64::max);
@@ -671,13 +713,10 @@ fn generate_latency_graph_svg(report: &TestReport) -> String {
     let max_latency = f64::max(max_icmp, max_stratum).max(10.0) * 1.1; // +10% padding
 
     // Scales
-    let scale_x = |t: u64| -> f64 {
-        padding + (t as f64 / max_time) * (width - 2.0 * padding)
-    };
-    
-    let scale_y = |lat: f64| -> f64 {
-        height - padding - (lat / max_latency) * (height - 2.0 * padding)
-    };
+    let scale_x = |t: u64| -> f64 { padding + (t as f64 / max_time) * (width - 2.0 * padding) };
+
+    let scale_y =
+        |lat: f64| -> f64 { height - padding - (lat / max_latency) * (height - 2.0 * padding) };
 
     // Build disconnect periods for red highlighting
     let mut disconnect_periods: Vec<(i64, i64)> = Vec::new();
@@ -690,7 +729,9 @@ fn generate_latency_graph_svg(report: &TestReport) -> String {
     // Check if a time point is during disconnect
     let is_disconnected = |time_sec: u64| -> bool {
         let time = time_sec as i64;
-        disconnect_periods.iter().any(|(start, end)| time >= *start && time <= *end)
+        disconnect_periods
+            .iter()
+            .any(|(start, end)| time >= *start && time <= *end)
     };
 
     // Generate paths with color segments for ICMP (red during disconnect, yellow otherwise)
@@ -731,12 +772,12 @@ fn generate_latency_graph_svg(report: &TestReport) -> String {
         }
 
         if let Some(val) = p.stratum_ms {
-             let y = scale_y(val);
-             if stratum_path.is_empty() {
-                 stratum_path.push_str(&format!("M {:.1},{:.1}", x, y));
-             } else {
-                 stratum_path.push_str(&format!(" L {:.1},{:.1}", x, y));
-             }
+            let y = scale_y(val);
+            if stratum_path.is_empty() {
+                stratum_path.push_str(&format!("M {:.1},{:.1}", x, y));
+            } else {
+                stratum_path.push_str(&format!(" L {:.1},{:.1}", x, y));
+            }
         }
     }
 
@@ -744,12 +785,12 @@ fn generate_latency_graph_svg(report: &TestReport) -> String {
     if !current_icmp_path.is_empty() {
         icmp_segments.push((current_icmp_path, current_is_red));
     }
-    
+
     let mut svg = String::with_capacity(4096);
     svg.push_str("<h2>📊 ИСТОРИЯ ЗАДЕРЖКИ</h2>\n<div class=\"section\" style=\"background: rgba(5, 5, 15, 0.8); text-align: center; overflow: hidden; border: var(--border-neon); box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.7);\">\n");
 
     svg.push_str(&format!("<svg viewBox=\"0 0 {} {}\" style=\"background: var(--bg-darker); border-radius: 5px; max-width: 100%; height: auto;\">\n", width, height));
-    
+
     // Grid Lines
     svg.push_str("<!-- Grid Lines & Axis -->\n");
     svg.push_str(&format!("<line x1=\"{}\" y1=\"{}\" x2=\"{}\" y2=\"{}\" stroke=\"rgba(0, 255, 255, 0.3)\" stroke-width=\"1\" stroke-dasharray=\"4\" />\n",
@@ -763,17 +804,17 @@ fn generate_latency_graph_svg(report: &TestReport) -> String {
         padding - 5.0, height - padding));
     svg.push_str(&format!("<text x=\"{}\" y=\"{}\" fill=\"#00ffff\" font-size=\"12\" font-family=\"Orbitron\" text-anchor=\"end\">{:.0}мс</text>\n",
         padding - 5.0, padding + 10.0, max_latency));
-    
+
     // Time axis labels (X-axis) - Phase 1: Timeline scale
     let test_duration_secs = max_time as u64;
-    let tick_interval = if test_duration_secs <= 300 { 
-        60  // <= 5 min: every minute
-    } else if test_duration_secs <= 900 { 
-        120  // <= 15 min: every 2 minutes
-    } else { 
-        300  // > 15 min: every 5 minutes
+    let tick_interval = if test_duration_secs <= 300 {
+        60 // <= 5 min: every minute
+    } else if test_duration_secs <= 900 {
+        120 // <= 15 min: every 2 minutes
+    } else {
+        300 // > 15 min: every 5 minutes
     };
-    
+
     let num_ticks = (test_duration_secs / tick_interval) + 1;
     for i in 0..=num_ticks {
         let time_secs = i * tick_interval;
@@ -793,23 +834,29 @@ fn generate_latency_graph_svg(report: &TestReport) -> String {
     // ICMP ping - draw segments with appropriate colors (yellow=normal, red=disconnected)
     for (path, is_red) in &icmp_segments {
         let color = if *is_red { "#ef4444" } else { "#eab308" };
-        svg.push_str(&format!("<path d=\"{}\" stroke=\"{}\" stroke-width=\"2\" fill=\"none\" />\n", path, color));
+        svg.push_str(&format!(
+            "<path d=\"{}\" stroke=\"{}\" stroke-width=\"2\" fill=\"none\" />\n",
+            path, color
+        ));
     }
 
     // Stratum latency - always purple
-    svg.push_str(&format!("<path d=\"{}\" stroke=\"#8b5cf6\" stroke-width=\"2\" fill=\"none\" />\n", stratum_path));
+    svg.push_str(&format!(
+        "<path d=\"{}\" stroke=\"#8b5cf6\" stroke-width=\"2\" fill=\"none\" />\n",
+        stratum_path
+    ));
 
     // Disconnects (red) and Reconnects (green)
     svg.push_str("<!-- Disconnects -->\n");
     for disconnect in &report.disconnect_log {
         let offset = (disconnect.timestamp - report.start_time).num_seconds();
         if offset >= 0 {
-             let x = scale_x(offset as u64);
-             if x >= padding && x <= width - padding {
-                 // Red line for disconnect
-                 svg.push_str(&format!("<line x1=\"{:.1}\" y1=\"{}\" x2=\"{:.1}\" y2=\"{}\" stroke=\"#ef4444\" stroke-width=\"1.5\" stroke-dasharray=\"4\" opacity=\"0.8\" />\n",
+            let x = scale_x(offset as u64);
+            if x >= padding && x <= width - padding {
+                // Red line for disconnect
+                svg.push_str(&format!("<line x1=\"{:.1}\" y1=\"{}\" x2=\"{:.1}\" y2=\"{}\" stroke=\"#ef4444\" stroke-width=\"1.5\" stroke-dasharray=\"4\" opacity=\"0.8\" />\n",
                     x, padding, x, height - padding));
-             }
+            }
         }
     }
 
@@ -819,7 +866,7 @@ fn generate_latency_graph_svg(report: &TestReport) -> String {
     // Draw green reconnect lines based on disconnect log
     for disconnect in &report.disconnect_log {
         if disconnect.duration_offline_ms > 0 {
-            let reconnect_offset = (disconnect.timestamp - report.start_time).num_seconds() 
+            let reconnect_offset = (disconnect.timestamp - report.start_time).num_seconds()
                 + (disconnect.duration_offline_ms / 1000) as i64;
             if reconnect_offset >= 0 {
                 let x = scale_x(reconnect_offset as u64);
@@ -839,10 +886,16 @@ fn generate_latency_graph_svg(report: &TestReport) -> String {
     let legend_icmp_x = width - 300.0;
     let legend_stratum_x = width - 150.0;
     // ICMP ping - yellow color
-    svg.push_str(&format!("<rect x=\"{}\" y=\"10\" width=\"10\" height=\"10\" fill=\"#eab308\" />\n", legend_icmp_x));
+    svg.push_str(&format!(
+        "<rect x=\"{}\" y=\"10\" width=\"10\" height=\"10\" fill=\"#eab308\" />\n",
+        legend_icmp_x
+    ));
     svg.push_str(&format!("<text x=\"{}\" y=\"19\" fill=\"#00ffff\" font-size=\"12\" font-family=\"Rajdhani\">ICMP Пинг</text>\n", legend_icmp_x + 15.0));
 
-    svg.push_str(&format!("<rect x=\"{}\" y=\"10\" width=\"10\" height=\"10\" fill=\"#8b5cf6\" />\n", legend_stratum_x));
+    svg.push_str(&format!(
+        "<rect x=\"{}\" y=\"10\" width=\"10\" height=\"10\" fill=\"#8b5cf6\" />\n",
+        legend_stratum_x
+    ));
     svg.push_str(&format!("<text x=\"{}\" y=\"19\" fill=\"#00ffff\" font-size=\"12\" font-family=\"Rajdhani\">Stratum Задержка</text>\n", legend_stratum_x + 15.0));
 
     // Row 2: Disconnect and Reconnect events
@@ -855,6 +908,6 @@ fn generate_latency_graph_svg(report: &TestReport) -> String {
     svg.push_str(&format!("<text x=\"{}\" y=\"34\" fill=\"#00ffff\" font-size=\"12\" font-family=\"Rajdhani\">Переподключение</text>\n", legend_reconnect_x + 15.0));
 
     svg.push_str("</svg>\n</div>\n");
-    
+
     svg
 }

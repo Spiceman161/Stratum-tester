@@ -117,6 +117,23 @@ Navigation guide for StratumTester documentation. Use this index to find relevan
   - Jitter calculation (server processing time variability)
   - **PRD Sections:** 3.7, 5.1
 
+- [**41 - Capabilities Detection & Server-Side Messages**](modules/41-capabilities-detection.md) (COMPLETE - Phase 2)
+  - Active capabilities testing (client.get_version, mining.suggest_difficulty, mining.suggest_target, mining.extranonce.subscribe)
+  - Passive capabilities detection (mining.notify, client.reconnect, client.show_message observation)
+  - Server-side message handling (client.get_version response, client.show_message, client.reconnect)
+  - New PoolRequestedReconnect event type with parameters (new_host, new_port, wait_time_sec)
+  - Enhanced disconnect classification with priority algorithm (PoolRequested > PoolIdleTimeout > NetworkError)
+  - Server software version detection and storage
+  - Russian jargon formatting for new event types
+  - **PRD Sections:** 3.7 (F7.2, F7.4), 3.6 (F6.2)
+  - **Test Coverage:** Active detection tests, passive detection tests, disconnect classification priority tests
+  - **File Structure:**
+    - `src-tauri/src/runner/mod.rs` - perform_capabilities_detection() (lines 137-191), spawn_jobs_listener() (lines 39-135)
+    - `src-tauri/src/stratum/v1.rs` - client.get_version response handling (lines 319-336)
+    - `src-tauri/src/runner/task.rs` - classify_disconnect() priority algorithm (lines 83-130)
+    - `src-tauri/src/models/event.rs` - PoolRequestedReconnect event type (lines 66-79)
+    - `src-tauri/src/logging/jargon.rs` - Russian jargon for PoolRequestedReconnect
+
 ## Disconnection Handling & Reconnection (Iteration 5)
 
 ### Reconnection Logic
@@ -205,8 +222,8 @@ Navigation guide for StratumTester documentation. Use this index to find relevan
 | 3.3 (Configuration) | 01-Core Models | 1 | Complete |
 | 3.4 (Real-time Dashboard) | 26-Dashboard | 4 | Complete |
 | 3.5 (Report Generation) | 30-Report Generation | 6 | Complete |
-| 3.6 (Disconnection) | 05-Runner, 01-Core Models, 21-Auto-Reconnect | 2, 1, 5 | Complete/Complete/Complete |
-| 3.7 (Server Processing) | 25-Server Assessment, 20-Metrics | 3, 3 | Complete/Complete |
+| 3.6 (Disconnection) | 05-Runner, 01-Core Models, 21-Auto-Reconnect, 41-Capabilities | 2, 1, 5, Phase 2 | Complete/Complete/Complete/Complete |
+| 3.7 (Server Processing) | 25-Server Assessment, 20-Metrics, 41-Capabilities | 3, 3, Phase 2 | Complete/Complete/Complete |
 | 3.8 (Multi-Pool Testing) | 40-Multi-Pool Testing | 8 | Complete |
 | Section 5 (Data Model) | 01-Core Models, 25-Server Assessment, 40-Multi-Pool | 1, 3, 8 | Complete/Complete/Complete |
 | Section 6 (UI/UX) | 26-Dashboard, Tauri IPC | 1, 4 | Complete/Complete |
@@ -225,6 +242,7 @@ Navigation guide for StratumTester documentation. Use this index to find relevan
 | 7 (Stratum V2) | 11-Stratum V2 Client | COMPLETE |
 | 8 (Multi-Pool) | 40-Multi-Pool Testing | COMPLETE |
 | Phase 3 (TCP Fallback) | 20-Metrics Collection (updated), Cross-Platform Architecture | COMPLETE |
+| Phase 4 (Capabilities) | 41-Capabilities Detection & Server-Side Messages | COMPLETE |
 
 ---
 
@@ -390,20 +408,21 @@ For bugs or missing documentation:
 
 ---
 
-**Last Updated:** Phase 3 - TCP Fallback & Cross-Platform Support
+**Last Updated:** Phase 4 - Capabilities Detection & Server-Side Message Handling
 **Modules Updated in This Session:**
-- Module 20: Metrics Collection (Added TCP fallback documentation, new methods: `new_with_port()`, `is_using_tcp_fallback()`, `get_pinger_type()`) - Phase 3
-- Architecture: Cross-Platform Support (New architecture doc covering ICMP vs TCP, platform-specific behavior, user guides) - Phase 3
+- Module 41: Capabilities Detection & Server-Side Messages (Active testing: mining.suggest_target, client.get_version, mining.suggest_difficulty, mining.extranonce.subscribe; Passive detection: mining.notify, client.reconnect, client.show_message; Server-side handling: client.get_version response; Enhanced disconnect classification with PoolRequestedReconnect priority) - Phase 4
 **Modules Previously Created:**
 - Module 40: Multi-Pool Testing (MultiTestManager, SharedIcmpPinger, UiBatcher, MemoryManager) - Iteration 8
 - Module 30: Report Generation (348 HTML + 350 PDF lines, 8 base64 tests) - Iteration 6
 - Module 26: Real-time Dashboard (254 chart + 409 integration lines) - Iteration 4
 - Module 25: Server Assessment (capability detection, processing time calculation) - Iteration 3
 - Module 21: Auto-Reconnect Logic (exponential backoff, disconnection classification, duration tracking) - Iteration 5
-- Module 20: Metrics Collection (ICMP + Stratum dual measurement, now with TCP fallback) - Iteration 3
+- Module 20: Metrics Collection (ICMP + Stratum dual measurement, TCP fallback) - Iteration 3 + Phase 3
 - Module 11: Stratum V2 Client (binary protocol, Noise framework stub, channel management) - Iteration 7
 - Module 10: Stratum V1 Client (TCP, JSON-RPC, subscribe/authorize) - Iteration 3
 - Module 06: Event Logging & Russian Mining Jargon (195 code lines, 61 unit + 23 integration tests) - Phase 2
 - Module 05: Single-Pool Test Runner (337 run_single_test + 112 classify_disconnect lines, 25 tests) - Iteration 2
 - Module 01: Core Data Models (all structs and enums) - Iteration 1
-**Next Review:** Phase 4 (Advanced Features - Adaptive Fallback Switching, Measurement Caching)
+- Architecture: Cross-Platform Support (ICMP vs TCP comparison, platform behavior, user guides) - Phase 3
+- Architecture: Tauri IPC Interface (5 commands, AppState management, concurrency model) - Iteration 1
+**Next Review:** Phase 5 (Advanced Features - UI Enhancements, Report Improvements)

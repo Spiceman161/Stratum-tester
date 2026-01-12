@@ -5,7 +5,6 @@
 ///
 /// Tests cover PRD requirements from sections 3.2, 3.3, 3.6, 3.7, and 5.1
 /// Target: 70%+ unit test coverage, 90%+ critical path coverage
-
 use super::*;
 use chrono::{Duration, Utc};
 
@@ -2747,7 +2746,7 @@ mod iteration_5_tests {
         let reconnect_time = disconnect_time + Duration::seconds(2);
         session.add_event(ConnectionEvent {
             timestamp: reconnect_time,
-            event_type: EventType::Reconnecting,
+            event_type: EventType::Connected,
             details: None,
         });
 
@@ -2873,7 +2872,7 @@ mod iteration_5_tests {
         let time2 = time1 + Duration::seconds(5);
         session.add_event(ConnectionEvent {
             timestamp: time2,
-            event_type: EventType::Reconnecting,
+            event_type: EventType::Connected,
             details: None,
         });
 

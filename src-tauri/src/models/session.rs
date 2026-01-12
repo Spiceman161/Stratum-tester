@@ -210,7 +210,8 @@ impl TestSession {
         let packet_loss = self.calculate_packet_loss();
         let uptime = self.calculate_uptime();
 
-        let duration_mins = (self.end_time.unwrap_or_else(Utc::now) - self.start_time).num_seconds() as f64 / 60.0;
+        let duration_mins =
+            (self.end_time.unwrap_or_else(Utc::now) - self.start_time).num_seconds() as f64 / 60.0;
         let jobs_per_minute = if duration_mins > 0.0 {
             self.jobs_received as f64 / duration_mins
         } else {
@@ -300,9 +301,7 @@ impl TestSession {
                     .events
                     .iter()
                     .skip(index + 1)
-                    .find(|e| {
-                        matches!(e.event_type, EventType::Connected)
-                    })
+                    .find(|e| matches!(e.event_type, EventType::Connected))
                     .map(|reconnect_event| {
                         (reconnect_event.timestamp - event.timestamp).num_milliseconds() as u64
                     })
@@ -446,7 +445,7 @@ impl TestSession {
         let uptime_percent = (uptime_duration / total_duration) * 100.0;
 
         // Clamp to [0, 100] range
-        uptime_percent.max(0.0).min(100.0)
+        uptime_percent.clamp(0.0, 100.0)
     }
 
     fn analyze_disconnects(&self) -> DisconnectStats {

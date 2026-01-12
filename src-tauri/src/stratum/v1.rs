@@ -5,24 +5,27 @@ use super::*;
 use chrono::{DateTime, Utc};
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::sync::Arc;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::net::TcpStream;
 use tokio::sync::{mpsc, oneshot, Mutex};
 use tokio::time::{Duration, Instant};
 
+/// Type alias for pending JSON-RPC requests map
+type PendingRequests = Arc<Mutex<HashMap<u64, oneshot::Sender<Result<Value, String>>>>>;
+
 /// Stratum V1 client with full JSON-RPC implementation
 #[derive(Clone)]
 pub struct StratumV1Client {
     config: ConnectionConfig,
-    
+
     // Split socket: writer is shared, reader runs in background task
     writer: Option<Arc<Mutex<tokio::net::tcp::OwnedWriteHalf>>>,
-    
+
     // Request tracking map: ID -> Oneshot Sender
-    pending_requests: Arc<Mutex<HashMap<u64, oneshot::Sender<Result<Value, String>>>>>,
-    
+    pending_requests: PendingRequests,
+
     // Channel to receive asynchronous notifications (mining.notify)
     // We store the sender to pass to the background task
     // We don't store the receiver in the struct directly to avoid ownership issues on clone
@@ -30,19 +33,19 @@ pub struct StratumV1Client {
     // Simplified: connect() returns the notification receiver? No, connect is standard trait.
     // Let's use a shared Mutex<Option<UnboundedReceiver>>? No, receiver cannot be cloned.
     // Solution: Broadcast channel? No, we need a queue.
-    // Solution: connect() spawns task that feeds an internal channel. 
-    // We expose a method subscribe_notifications() that creates a new channel? 
+    // Solution: connect() spawns task that feeds an internal channel.
+    // We expose a method subscribe_notifications() that creates a new channel?
     // Or simpler: we have a single notification channel. The Client struct holds the Sender.
     // The consumer (Runner) needs to receive them.
     // Ideally, `connect` should spawn the reader loop.
     // We will add a method `get_notification_receiver` that returns the implementation specific receiver?
-    
+
     // Let's stick to: Client holds Sender internally. Reader task uses it.
     // BUT how does Runner get the messages?
     // We can add a crossbeam or tokio broadcast channel?
     // Let's use `Arc<Mutex<Option<mpsc::UnboundedReceiver<Value>>>>` and let the caller take it!
     notify_receiver_slot: Arc<Mutex<Option<mpsc::UnboundedReceiver<Value>>>>,
-    
+
     request_id: Arc<AtomicU64>,
 
     // Auto-reconnect tracking (PRD Section 3.6)
@@ -64,7 +67,6 @@ impl StratumV1Client {
             should_reconnect: Arc::new(AtomicBool::new(true)),
         }
     }
-
 
     /// Calculate exponential backoff delay for reconnection
     /// PRD Section 3.6: 1s → 2s → 4s → 8s → 16s → max 60s
@@ -109,16 +111,12 @@ impl StratumV1Client {
                         );
                     }
                     *last_disconnect = None;
-                    
+
                     return Ok(());
                 }
                 Err(e) => {
                     let attempts = self.reconnect_attempts.fetch_add(1, Ordering::Relaxed) + 1;
-                    tracing::warn!(
-                        "Reconnection attempt {} failed: {}",
-                        attempts,
-                        e
-                    );
+                    tracing::warn!("Reconnection attempt {} failed: {}", attempts, e);
 
                     // Cap at reasonable limit
                     if attempts > 10 {
@@ -188,7 +186,7 @@ impl StratumV1Client {
     /// Send JSON-RPC request and return response via async channel
     async fn send_request(&mut self, method: &str, params: Value) -> Result<Value, String> {
         let writer_arc = self.writer.as_ref().ok_or("Not connected")?.clone();
-        
+
         let request_id = self.next_id();
         let request = json!({
             "id": request_id,
@@ -243,7 +241,7 @@ impl StratumV1Client {
         let mut slot = self.notify_receiver_slot.lock().await;
         slot.take()
     }
-    
+
     /// Send arbitrary RPC request (used for capabilities detection)
     pub async fn send_rpc(&mut self, method: &str, params: Value) -> Result<Value, String> {
         self.send_request(method, params).await
@@ -275,6 +273,7 @@ impl StratumClient for StratumV1Client {
 
         // Shared state for reader task
         let pending_requests = self.pending_requests.clone();
+        let writer_for_reader = self.writer.as_ref().ok_or("Not connected")?.clone();
 
         // Spawn Reader Task
         tokio::spawn(async move {
@@ -288,18 +287,20 @@ impl StratumClient for StratumV1Client {
                         if msg_str.is_empty() {
                             continue;
                         }
-                        
+
                         // Parse JSON
                         if let Ok(val) = serde_json::from_str::<Value>(msg_str) {
                             // Log all incoming Stratum messages
                             tracing::debug!("Received Stratum message: {}", msg_str);
-                            
+
                             // 1. Check for Response (has "id")
                             if let Some(id_val) = val.get("id").and_then(|v| v.as_u64()) {
                                 let mut map = pending_requests.lock().await;
                                 if let Some(sender) = map.remove(&id_val) {
                                     // Parse result/error
-                                    let result = if let Some(err) = val.get("error").filter(|e| !e.is_null()) {
+                                    let result = if let Some(err) =
+                                        val.get("error").filter(|e| !e.is_null())
+                                    {
                                         Err(err.to_string())
                                     } else if let Some(res) = val.get("result") {
                                         Ok(res.clone())
@@ -309,12 +310,40 @@ impl StratumClient for StratumV1Client {
                                     };
                                     let _ = sender.send(result);
                                 }
-                            } 
-                            // 2. Check for Notification (has "method", no "id" usually)
-                            else if let Some(method) = val.get("method").and_then(|m| m.as_str()) {
+                            }
+                            // 2. Check for Notification (has "method", may have "id" for requests)
+                            else if let Some(method) = val.get("method").and_then(|m| m.as_str())
+                            {
                                 // Log notification type
                                 tracing::debug!("Received Stratum notification: method={}", method);
-                                
+
+                                // Handle client.get_version request from pool (PRD Section 3.7)
+                                // Pool is asking us for our version - send response
+                                if method == "client.get_version" {
+                                    if let Some(id) = val.get("id") {
+                                        let response = json!({
+                                            "id": id,
+                                            "result": "StratumTester/1.0",
+                                            "error": null
+                                        });
+
+                                        let response_str =
+                                            serde_json::to_string(&response).unwrap_or_default();
+
+                                        tracing::debug!(
+                                            "Responding to client.get_version with: {}",
+                                            response_str
+                                        );
+
+                                        // Send response via writer
+                                        let mut writer_guard = writer_for_reader.lock().await;
+                                        let _ = writer_guard
+                                            .write_all(format!("{}\n", response_str).as_bytes())
+                                            .await;
+                                        let _ = writer_guard.flush().await;
+                                    }
+                                }
+
                                 // Send to the listener
                                 let _ = notify_tx.send(val);
                             }
@@ -347,14 +376,14 @@ impl StratumClient for StratumV1Client {
     async fn disconnect(&mut self) -> Result<(), String> {
         let mut last_disconnect = self.last_disconnect_time.lock().await;
         *last_disconnect = Some(Utc::now());
-        
+
         self.writer = None;
         // Reader task will die naturally when OS closes socket or read fails
-        
+
         // Clear pending requests to avoid leaks
         let mut pending = self.pending_requests.lock().await;
         pending.clear();
-        
+
         Ok(())
     }
 
@@ -374,15 +403,21 @@ impl StratumClient for StratumV1Client {
         // and ensure we trip to the server.
         let timestamp = Utc::now().timestamp_millis();
         let _result = self
-            .send_request("mining.subscribe", json!([format!("latency_check_{}", timestamp)]))
+            .send_request(
+                "mining.subscribe",
+                json!([format!("latency_check_{}", timestamp)]),
+            )
             .await?;
 
         let elapsed = start.elapsed();
         let latency_ms = elapsed.as_secs_f64() * 1000.0;
-        
+
         // Log if suspiciously fast (local optimization?)
         if latency_ms < 0.5 {
-             tracing::warn!("Stratum latency {:.2}ms is extremely low (likely local). Check network.", latency_ms);
+            tracing::warn!(
+                "Stratum latency {:.2}ms is extremely low (likely local). Check network.",
+                latency_ms
+            );
         }
 
         Ok(latency_ms)
@@ -439,7 +474,9 @@ mod tests {
         let expected_delays = vec![1, 2, 4, 8, 16, 32, 60, 60, 60];
 
         for (index, &expected_secs) in expected_delays.iter().enumerate() {
-            client.reconnect_attempts.store(index as u32, std::sync::atomic::Ordering::SeqCst);
+            client
+                .reconnect_attempts
+                .store(index as u32, std::sync::atomic::Ordering::SeqCst);
             let delay = client.get_reconnect_delay();
             assert_eq!(
                 delay.as_secs(),
@@ -459,7 +496,9 @@ mod tests {
 
         // Test that delays are capped at 60 seconds for all high attempts
         for attempt in 6..20 {
-            client.reconnect_attempts.store(attempt, std::sync::atomic::Ordering::SeqCst);
+            client
+                .reconnect_attempts
+                .store(attempt, std::sync::atomic::Ordering::SeqCst);
             let delay = client.get_reconnect_delay();
             assert_eq!(
                 delay.as_secs(),
@@ -477,7 +516,9 @@ mod tests {
 
         // Verify formula: delay = 1 * 2^attempt, capped at 60
         for attempt in 0..10u32 {
-            client.reconnect_attempts.store(attempt, std::sync::atomic::Ordering::SeqCst);
+            client
+                .reconnect_attempts
+                .store(attempt, std::sync::atomic::Ordering::SeqCst);
             let expected = 2u64.pow(attempt).min(60);
             let delay = client.get_reconnect_delay();
             assert_eq!(
@@ -499,14 +540,20 @@ mod tests {
         // Test exact boundaries where cap transitions occur
         // Attempt 5: 32s (2^5)
         // Attempt 6: 64s but capped to 60s
-        client.reconnect_attempts.store(5, std::sync::atomic::Ordering::SeqCst);
+        client
+            .reconnect_attempts
+            .store(5, std::sync::atomic::Ordering::SeqCst);
         assert_eq!(client.get_reconnect_delay().as_secs(), 32);
 
-        client.reconnect_attempts.store(6, std::sync::atomic::Ordering::SeqCst);
+        client
+            .reconnect_attempts
+            .store(6, std::sync::atomic::Ordering::SeqCst);
         assert_eq!(client.get_reconnect_delay().as_secs(), 60);
 
         // All attempts >= 6 should return 60
-        client.reconnect_attempts.store(7, std::sync::atomic::Ordering::SeqCst);
+        client
+            .reconnect_attempts
+            .store(7, std::sync::atomic::Ordering::SeqCst);
         assert_eq!(client.get_reconnect_delay().as_secs(), 60);
     }
 
@@ -519,7 +566,10 @@ mod tests {
         let config = create_test_config();
         let client = StratumV1Client::new(config);
         assert_eq!(
-            client.reconnect_attempts.load(std::sync::atomic::Ordering::SeqCst), 0,
+            client
+                .reconnect_attempts
+                .load(std::sync::atomic::Ordering::SeqCst),
+            0,
             "New client should start at 0 attempts"
         );
     }
@@ -530,9 +580,14 @@ mod tests {
         let client = StratumV1Client::new(config);
 
         for i in 0..5 {
-            client.reconnect_attempts.store(i as u32, std::sync::atomic::Ordering::SeqCst);
+            client
+                .reconnect_attempts
+                .store(i as u32, std::sync::atomic::Ordering::SeqCst);
             assert_eq!(
-                client.reconnect_attempts.load(std::sync::atomic::Ordering::SeqCst), i as u32,
+                client
+                    .reconnect_attempts
+                    .load(std::sync::atomic::Ordering::SeqCst),
+                i as u32,
                 "Attempts should increment correctly"
             );
         }
@@ -544,9 +599,14 @@ mod tests {
         let client = StratumV1Client::new(config);
 
         // Set very high and verify cap is enforced
-        client.reconnect_attempts.store(50, std::sync::atomic::Ordering::SeqCst);
+        client
+            .reconnect_attempts
+            .store(50, std::sync::atomic::Ordering::SeqCst);
         assert_eq!(
-            client.reconnect_attempts.load(std::sync::atomic::Ordering::SeqCst), 50,
+            client
+                .reconnect_attempts
+                .load(std::sync::atomic::Ordering::SeqCst),
+            50,
             "Can set high values in client"
         );
         // In real auto_reconnect flow, this would be capped at 10
@@ -563,14 +623,18 @@ mod tests {
 
         // Initially should be true
         assert!(
-            client.should_reconnect.load(std::sync::atomic::Ordering::SeqCst),
+            client
+                .should_reconnect
+                .load(std::sync::atomic::Ordering::SeqCst),
             "New client should have should_reconnect=true"
         );
 
         // After stop
         client.stop_reconnect();
         assert!(
-            !client.should_reconnect.load(std::sync::atomic::Ordering::SeqCst),
+            !client
+                .should_reconnect
+                .load(std::sync::atomic::Ordering::SeqCst),
             "After stop_reconnect, should be false"
         );
     }
@@ -582,7 +646,9 @@ mod tests {
 
         client.stop_reconnect();
         assert!(
-            !client.should_reconnect.load(std::sync::atomic::Ordering::SeqCst),
+            !client
+                .should_reconnect
+                .load(std::sync::atomic::Ordering::SeqCst),
             "Reconnection should be disabled after stop_reconnect"
         );
     }

@@ -80,9 +80,44 @@ pub async fn classify_disconnect(
         }
     };
 
-    // Check if pool sent client.reconnect message
-    // (This would be recorded in the session's events, but for MVP we check last_job_time)
-    // TODO: In future, add client.reconnect detection in StratumV1Client
+    // Check if pool sent client.reconnect message (PRD Section 3.6 - highest priority)
+    // Look for PoolRequestedReconnect event in recent events (last 5 events)
+    let has_reconnect_request = session.events.iter().rev().take(5).any(|e| {
+        matches!(
+            e.event_type,
+            crate::models::EventType::PoolRequestedReconnect { .. }
+        )
+    });
+
+    if has_reconnect_request {
+        // Extract parameters from the most recent PoolRequestedReconnect event
+        if let Some(event) = session.events.iter().rev().find(|e| {
+            matches!(
+                e.event_type,
+                crate::models::EventType::PoolRequestedReconnect { .. }
+            )
+        }) {
+            if let crate::models::EventType::PoolRequestedReconnect {
+                new_host,
+                new_port,
+                wait_time_sec,
+            } = &event.event_type
+            {
+                tracing::info!(
+                    "Disconnect classified as PoolRequested (host={:?}, port={:?}, wait={}s)",
+                    new_host,
+                    new_port,
+                    wait_time_sec
+                );
+
+                return DisconnectType::PoolRequested {
+                    new_host: new_host.clone(),
+                    new_port: *new_port,
+                    wait_time_sec: *wait_time_sec,
+                };
+            }
+        }
+    }
 
     // Check time since last mining.notify (job)
     if let Some(last_job_time) = session.last_job_time {
@@ -223,6 +258,320 @@ mod tests {
                 // Expected
             }
             _ => panic!("Expected Unknown, got {:?}", result),
+        }
+    }
+
+    // ========== PoolRequestedReconnect Classification Tests ==========
+
+    #[tokio::test]
+    async fn test_classify_pool_requested_reconnect_full_params() {
+        use crate::models::{ConnectionEvent, EventType};
+
+        let config = ConnectionConfig {
+            pool_address: "test.pool".to_string(),
+            port: 3333,
+            worker: "test".to_string(),
+            password: "x".to_string(),
+            protocol: ProtocolVersion::StratumV1,
+            test_duration_secs: 60,
+        };
+
+        let mut session = TestSession::new(config);
+        session.last_job_time = Some(Utc::now() - Duration::minutes(1));
+
+        // Add PoolRequestedReconnect event
+        session.add_event(ConnectionEvent {
+            timestamp: Utc::now(),
+            event_type: EventType::PoolRequestedReconnect {
+                new_host: Some("backup.pool.com".to_string()),
+                new_port: Some(3334),
+                wait_time_sec: 30,
+            },
+            details: None,
+        });
+
+        let session_id = session.id;
+        let mut sessions = HashMap::new();
+        sessions.insert(session_id, session);
+        let sessions_arc = Arc::new(Mutex::new(sessions));
+
+        // Classify disconnect
+        let result = classify_disconnect(&sessions_arc, session_id).await;
+
+        // Should be PoolRequested with parameters
+        match result {
+            DisconnectType::PoolRequested {
+                new_host,
+                new_port,
+                wait_time_sec,
+            } => {
+                assert_eq!(new_host, Some("backup.pool.com".to_string()));
+                assert_eq!(new_port, Some(3334));
+                assert_eq!(wait_time_sec, 30);
+            }
+            _ => panic!("Expected PoolRequested, got {:?}", result),
+        }
+    }
+
+    #[tokio::test]
+    async fn test_classify_pool_requested_reconnect_no_host() {
+        use crate::models::{ConnectionEvent, EventType};
+
+        let config = ConnectionConfig {
+            pool_address: "test.pool".to_string(),
+            port: 3333,
+            worker: "test".to_string(),
+            password: "x".to_string(),
+            protocol: ProtocolVersion::StratumV1,
+            test_duration_secs: 60,
+        };
+
+        let mut session = TestSession::new(config);
+
+        // Add PoolRequestedReconnect event without host
+        session.add_event(ConnectionEvent {
+            timestamp: Utc::now(),
+            event_type: EventType::PoolRequestedReconnect {
+                new_host: None,
+                new_port: Some(4444),
+                wait_time_sec: 15,
+            },
+            details: None,
+        });
+
+        let session_id = session.id;
+        let mut sessions = HashMap::new();
+        sessions.insert(session_id, session);
+        let sessions_arc = Arc::new(Mutex::new(sessions));
+
+        let result = classify_disconnect(&sessions_arc, session_id).await;
+
+        match result {
+            DisconnectType::PoolRequested {
+                new_host,
+                new_port,
+                wait_time_sec,
+            } => {
+                assert_eq!(new_host, None);
+                assert_eq!(new_port, Some(4444));
+                assert_eq!(wait_time_sec, 15);
+            }
+            _ => panic!("Expected PoolRequested, got {:?}", result),
+        }
+    }
+
+    #[tokio::test]
+    async fn test_classify_pool_requested_reconnect_priority_over_idle() {
+        use crate::models::{ConnectionEvent, EventType};
+
+        let config = ConnectionConfig {
+            pool_address: "test.pool".to_string(),
+            port: 3333,
+            worker: "test".to_string(),
+            password: "x".to_string(),
+            protocol: ProtocolVersion::StratumV1,
+            test_duration_secs: 60,
+        };
+
+        let mut session = TestSession::new(config);
+        // Set idle time to 10 minutes (should trigger idle timeout normally)
+        session.last_job_time = Some(Utc::now() - Duration::minutes(10));
+
+        // Add PoolRequestedReconnect event (should take priority)
+        session.add_event(ConnectionEvent {
+            timestamp: Utc::now(),
+            event_type: EventType::PoolRequestedReconnect {
+                new_host: None,
+                new_port: None,
+                wait_time_sec: 10,
+            },
+            details: None,
+        });
+
+        let session_id = session.id;
+        let mut sessions = HashMap::new();
+        sessions.insert(session_id, session);
+        let sessions_arc = Arc::new(Mutex::new(sessions));
+
+        let result = classify_disconnect(&sessions_arc, session_id).await;
+
+        // Should be PoolRequested, NOT PoolIdleTimeout
+        match result {
+            DisconnectType::PoolRequested { .. } => {
+                // Expected - PoolRequested takes priority
+            }
+            DisconnectType::PoolIdleTimeout { .. } => {
+                panic!("PoolRequested should take priority over PoolIdleTimeout");
+            }
+            _ => panic!("Expected PoolRequested, got {:?}", result),
+        }
+    }
+
+    #[tokio::test]
+    async fn test_classify_pool_requested_reconnect_recent_events_only() {
+        use crate::models::{ConnectionEvent, EventType};
+
+        let config = ConnectionConfig {
+            pool_address: "test.pool".to_string(),
+            port: 3333,
+            worker: "test".to_string(),
+            password: "x".to_string(),
+            protocol: ProtocolVersion::StratumV1,
+            test_duration_secs: 60,
+        };
+
+        let mut session = TestSession::new(config);
+        session.last_job_time = Some(Utc::now() - Duration::minutes(1));
+
+        // Add many other events to push reconnect event beyond 5 recent events
+        for _ in 0..10 {
+            session.add_event(ConnectionEvent {
+                timestamp: Utc::now(),
+                event_type: EventType::Connected,
+                details: None,
+            });
+        }
+
+        let session_id = session.id;
+        let mut sessions = HashMap::new();
+        sessions.insert(session_id, session);
+        let sessions_arc = Arc::new(Mutex::new(sessions));
+
+        let result = classify_disconnect(&sessions_arc, session_id).await;
+
+        // Should fall through to NetworkError since reconnect event is not recent
+        match result {
+            DisconnectType::NetworkError { .. } => {
+                // Expected - reconnect event too old
+            }
+            _ => panic!(
+                "Expected NetworkError when reconnect event is old, got {:?}",
+                result
+            ),
+        }
+    }
+
+    #[tokio::test]
+    async fn test_classify_pool_requested_zero_wait_time() {
+        use crate::models::{ConnectionEvent, EventType};
+
+        let config = ConnectionConfig {
+            pool_address: "test.pool".to_string(),
+            port: 3333,
+            worker: "test".to_string(),
+            password: "x".to_string(),
+            protocol: ProtocolVersion::StratumV1,
+            test_duration_secs: 60,
+        };
+
+        let mut session = TestSession::new(config);
+
+        session.add_event(ConnectionEvent {
+            timestamp: Utc::now(),
+            event_type: EventType::PoolRequestedReconnect {
+                new_host: None,
+                new_port: None,
+                wait_time_sec: 0,
+            },
+            details: None,
+        });
+
+        let session_id = session.id;
+        let mut sessions = HashMap::new();
+        sessions.insert(session_id, session);
+        let sessions_arc = Arc::new(Mutex::new(sessions));
+
+        let result = classify_disconnect(&sessions_arc, session_id).await;
+
+        match result {
+            DisconnectType::PoolRequested { wait_time_sec, .. } => {
+                assert_eq!(wait_time_sec, 0, "Should preserve zero wait time");
+            }
+            _ => panic!("Expected PoolRequested, got {:?}", result),
+        }
+    }
+
+    #[tokio::test]
+    async fn test_classify_pool_requested_large_wait_time() {
+        use crate::models::{ConnectionEvent, EventType};
+
+        let config = ConnectionConfig {
+            pool_address: "test.pool".to_string(),
+            port: 3333,
+            worker: "test".to_string(),
+            password: "x".to_string(),
+            protocol: ProtocolVersion::StratumV1,
+            test_duration_secs: 60,
+        };
+
+        let mut session = TestSession::new(config);
+
+        session.add_event(ConnectionEvent {
+            timestamp: Utc::now(),
+            event_type: EventType::PoolRequestedReconnect {
+                new_host: Some("pool.example.com".to_string()),
+                new_port: Some(3333),
+                wait_time_sec: 3600,
+            },
+            details: None,
+        });
+
+        let session_id = session.id;
+        let mut sessions = HashMap::new();
+        sessions.insert(session_id, session);
+        let sessions_arc = Arc::new(Mutex::new(sessions));
+
+        let result = classify_disconnect(&sessions_arc, session_id).await;
+
+        match result {
+            DisconnectType::PoolRequested { wait_time_sec, .. } => {
+                assert_eq!(wait_time_sec, 3600, "Should preserve large wait time");
+            }
+            _ => panic!("Expected PoolRequested, got {:?}", result),
+        }
+    }
+
+    #[tokio::test]
+    async fn test_classify_boundary_8_minutes_with_reconnect() {
+        use crate::models::{ConnectionEvent, EventType};
+
+        let config = ConnectionConfig {
+            pool_address: "test.pool".to_string(),
+            port: 3333,
+            worker: "test".to_string(),
+            password: "x".to_string(),
+            protocol: ProtocolVersion::StratumV1,
+            test_duration_secs: 60,
+        };
+
+        let mut session = TestSession::new(config);
+        // Exactly 8 minutes idle (boundary)
+        session.last_job_time = Some(Utc::now() - Duration::seconds(480));
+
+        // Add reconnect event
+        session.add_event(ConnectionEvent {
+            timestamp: Utc::now(),
+            event_type: EventType::PoolRequestedReconnect {
+                new_host: None,
+                new_port: None,
+                wait_time_sec: 10,
+            },
+            details: None,
+        });
+
+        let session_id = session.id;
+        let mut sessions = HashMap::new();
+        sessions.insert(session_id, session);
+        let sessions_arc = Arc::new(Mutex::new(sessions));
+
+        let result = classify_disconnect(&sessions_arc, session_id).await;
+
+        // PoolRequested should still take priority even at boundary
+        match result {
+            DisconnectType::PoolRequested { .. } => {
+                // Expected
+            }
+            _ => panic!("Expected PoolRequested to take priority, got {:?}", result),
         }
     }
 }
