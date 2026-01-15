@@ -1,0 +1,33 @@
+{
+  "name": "stratum-tester",
+  "version": "1.0.0",
+  "description": "Mining Pool Connection Quality Analyzer",
+  "type": "module",
+  "scripts": {
+    "test": "vitest",
+    "test:ui": "vitest --ui",
+    "test:run": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:watch": "vitest --watch",
+    "test:i18n": "vitest run tests/i18n",
+    "test:silent": "vitest run --silent",
+    "test:bail": "vitest run --bail"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "^1.0.4",
+    "@vitest/ui": "^1.0.4",
+    "happy-dom": "^12.10.3",
+    "jsdom": "^23.0.1",
+    "vitest": "^1.0.4"
+  },
+  "keywords": [
+    "mining",
+    "stratum",
+    "pool",
+    "testing",
+    "i18n",
+    "internationalization"
+  ],
+  "author": "StratumTester Team",
+  "license": "MIT"
+}

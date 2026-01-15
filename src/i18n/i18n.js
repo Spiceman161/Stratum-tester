@@ -61,7 +61,12 @@ class I18nManager {
      * Save current language to localStorage
      */
     saveLanguage() {
-        localStorage.setItem(STORAGE_KEY, this.currentLanguage);
+        try {
+            localStorage.setItem(STORAGE_KEY, this.currentLanguage);
+        } catch (error) {
+            console.warn('[i18n] Failed to save language preference:', error);
+            // App continues to work without persistence
+        }
     }
 
     /**
@@ -71,9 +76,15 @@ class I18nManager {
      * @returns {string} Translated text
      */
     t(keyPath, params = {}) {
+        // Validate keyPath input
+        if (typeof keyPath !== 'string' || !keyPath) {
+            console.error('[i18n] Invalid keyPath:', keyPath);
+            return '';
+        }
+
         const lang = languages[this.currentLanguage];
         if (!lang) {
-            console.error(`Language '${this.currentLanguage}' not found`);
+            console.error(`[i18n] Language '${this.currentLanguage}' not found`);
             return keyPath;
         }
 
@@ -100,6 +111,10 @@ class I18nManager {
     /**
      * Interpolate parameters into string
      * Example: interpolate('Hello {name}', { name: 'World' }) => 'Hello World'
+     *
+     * SECURITY WARNING: Only use params from trusted sources (code, not user input).
+     * While this method doesn't render HTML, never interpolate untrusted user input
+     * as it could lead to unexpected behavior.
      */
     interpolate(text, params) {
         return text.replace(/\{(\w+)\}/g, (match, key) => {
@@ -174,9 +189,13 @@ class I18nManager {
      * Update all elements with data-i18n attribute
      * Usage in HTML: <span data-i18n="config.poolAddress"></span>
      * For attributes: <input data-i18n-placeholder="config.poolAddressPlaceholder">
+     *
+     * SECURITY: Uses textContent (not innerHTML) to prevent XSS attacks.
+     * Never change to innerHTML as it would allow script injection.
      */
     updateDOM() {
         // Update text content
+        // SECURITY: Use textContent, NOT innerHTML, to prevent XSS attacks
         document.querySelectorAll('[data-i18n]').forEach(element => {
             const key = element.getAttribute('data-i18n');
             element.textContent = this.t(key);
