@@ -12,6 +12,8 @@
 
 // Import logger module for event logging
 import { EventLogger } from './logger.js';
+// Import i18n module
+import i18n from '../i18n/i18n.js';
 
 const { invoke } = window.__TAURI__.core;
 const { listen } = window.__TAURI__.event;
@@ -77,11 +79,11 @@ async function addPool(event) {
     try {
         const canAdd = await invoke('multi_can_add_test');
         if (!canAdd) {
-            showError('Maximum 10 tests reached. Remove a test to add another.');
+            showError(i18n.t('messages.maxTestsReached'));
             return;
         }
     } catch (error) {
-        showError('Failed to check test limits: ' + error);
+        showError(i18n.t('messages.poolAddFailed') + ': ' + error);
         return;
     }
 
@@ -118,7 +120,7 @@ async function addPool(event) {
 
         hideError();
     } catch (error) {
-        showError('Failed to add pool: ' + error);
+        showError(i18n.t('messages.poolAddFailed') + ': ' + error);
     }
 }
 
@@ -133,7 +135,7 @@ async function removePool(testId) {
 
         hideError();
     } catch (error) {
-        showError('Failed to remove pool: ' + error);
+        showError(i18n.t('messages.poolRemoveFailed') + ': ' + error);
     }
 }
 
@@ -143,7 +145,7 @@ async function removePool(testId) {
 
 async function startAllTests() {
     if (pools.size === 0) {
-        showError('No pools added. Add at least one pool to start testing.');
+        showError(i18n.t('messages.noPoolsAdded'));
         return;
     }
 
@@ -161,7 +163,7 @@ async function startAllTests() {
         updateComparisonTable();
         hideError();
     } catch (error) {
-        showError('Failed to start tests: ' + error);
+        showError(i18n.t('messages.testsStartFailed') + ': ' + error);
     }
 }
 
@@ -177,7 +179,7 @@ async function stopAllTests() {
         updateComparisonTable();
         hideError();
     } catch (error) {
-        showError('Failed to stop tests: ' + error);
+        showError(i18n.t('messages.testsStopFailed') + ': ' + error);
     }
 }
 
@@ -208,7 +210,9 @@ async function updateComparisonTable() {
             tbody.innerHTML = `
                 <tr class="empty-state">
                     <td colspan="9">
-                        No pools added. Use the form above to add up to 10 pools.
+                        <i class="fa-solid fa-inbox"></i>
+                        <br>
+                        <span data-i18n="multi.emptyState">${i18n.t('multi.emptyState')}</span>
                     </td>
                 </tr>
             `;
@@ -351,11 +355,11 @@ async function exportComparativeReport() {
             htmlContent: html
         });
 
-        alert('Report exported successfully to: ' + filePath);
+        alert(i18n.t('messages.reportExportSuccess') + ': ' + filePath);
         hideError();
 
     } catch (error) {
-        showError('Failed to export report: ' + error);
+        showError(i18n.t('messages.reportExportFailed') + ': ' + error);
     }
 }
 
@@ -571,9 +575,9 @@ document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('multi-download-logs-btn')?.addEventListener('click', async () => {
         try {
             const logPath = await invoke('download_logs');
-            alert(`Logs saved at:\n${logPath}\n\nYou can open this file to view detailed logs.`);
+            alert(`${i18n.t('messages.logsSaved')}:\n${logPath}\n\n${i18n.t('messages.logsViewHint')}`);
         } catch (error) {
-            alert('Failed to download logs: ' + error);
+            alert(i18n.t('messages.logsDownloadFailed') + ': ' + error);
         }
     });
 });

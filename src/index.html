@@ -29,91 +29,106 @@
         <div id="config-screen" class="screen active">
             <div class="container">
                 <header class="app-header">
-                    <h1 class="cyber-title">
-                        <i class="fa-solid fa-microchip"></i>
-                        STRATUM-TESTER
-                    </h1>
-                    <p class="cyber-subtitle">Анализатор качества подключения к майнинг-пулу</p>
+                    <div class="header-top">
+                        <h1 class="cyber-title">
+                            <i class="fa-solid fa-microchip"></i>
+                            <span data-i18n="common.appTitle">STRATUM-TESTER</span>
+                        </h1>
+                        <div class="language-switcher">
+                            <button type="button" id="language-toggle" class="btn-language" aria-label="Switch language">
+                                🌐
+                            </button>
+                            <div id="language-menu" class="language-menu" style="display: none;">
+                                <button type="button" class="language-option" data-lang="ru">
+                                    🇷🇺 Русский
+                                </button>
+                                <button type="button" class="language-option" data-lang="en">
+                                    🇬🇧 English
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="cyber-subtitle" data-i18n="config.subtitle">Анализатор качества подключения к майнинг-пулу</p>
                 </header>
 
                 <form id="config-form" class="config-form">
                     <div class="form-group">
                         <label for="pool-address">
                             <i class="fa-solid fa-server"></i>
-                            Адрес пула
+                            <span data-i18n="config.poolAddress">Адрес пула</span>
                         </label>
-                        <input type="text" id="pool-address" name="poolAddress" placeholder="eu.stratum.slushpool.com"
+                        <input type="text" id="pool-address" name="poolAddress" data-i18n-placeholder="config.poolAddressPlaceholder" placeholder="eu.stratum.slushpool.com"
                             required>
-                        <span class="hint">Доменное имя или IP (1-253 символов)</span>
+                        <span class="hint" data-i18n="config.poolAddressHint">Доменное имя или IP (1-253 символов)</span>
                     </div>
 
                     <div class="form-group">
                         <label for="port">
                             <i class="fa-solid fa-network-wired"></i>
-                            Порт
+                            <span data-i18n="config.port">Порт</span>
                         </label>
                         <input type="number" id="port" name="port" value="3333" min="1" max="65535" required>
-                        <span class="hint">По умолчанию: 3333 (V1), 3336 (V2)</span>
+                        <span class="hint" data-i18n="config.portHint">По умолчанию: 3333 (V1), 3336 (V2)</span>
                     </div>
 
                     <div class="form-group">
                         <label for="worker">
                             <i class="fa-solid fa-user-astronaut"></i>
-                            Имя воркера
+                            <span data-i18n="config.worker">Имя воркера</span>
                         </label>
-                        <input type="text" id="worker" name="worker" placeholder="wallet.worker1" required>
-                        <span class="hint">Формат: wallet.worker или просто worker (макс. 128 символов)</span>
+                        <input type="text" id="worker" name="worker" data-i18n-placeholder="config.workerPlaceholder" placeholder="wallet.worker1" required>
+                        <span class="hint" data-i18n="config.workerHint">Формат: wallet.worker или просто worker (макс. 128 символов)</span>
                     </div>
 
                     <div class="form-group">
                         <label for="password">
                             <i class="fa-solid fa-key"></i>
-                            Пароль (опционально)
+                            <span data-i18n="config.password">Пароль (опционально)</span>
                         </label>
                         <input type="password" id="password" name="password" value="x">
-                        <span class="hint">По умолчанию: x</span>
+                        <span class="hint" data-i18n="config.passwordHint">По умолчанию: x</span>
                     </div>
 
                     <div class="form-group">
                         <label for="protocol">
                             <i class="fa-solid fa-bolt"></i>
-                            Протокол
+                            <span data-i18n="config.protocol">Протокол</span>
                         </label>
                         <select id="protocol" name="protocol">
-                            <option value="StratumV1" selected>Stratum V1 (JSON-RPC)</option>
-                            <option value="StratumV2">Stratum V2 (Бинарный)</option>
+                            <option value="StratumV1" selected data-i18n-value="config.protocolV1">Stratum V1 (JSON-RPC)</option>
+                            <option value="StratumV2" data-i18n-value="config.protocolV2">Stratum V2 (Бинарный)</option>
                         </select>
                     </div>
 
                     <div class="form-group">
                         <label for="duration">
                             <i class="fa-solid fa-clock"></i>
-                            Длительность теста
+                            <span data-i18n="config.duration">Длительность теста</span>
                         </label>
                         <select id="duration" name="testDurationSecs">
-                            <option value="60">1 минута (быстрая проверка)</option>
-                            <option value="300">5 минут</option>
-                            <option value="900" selected>15 минут</option>
-                            <option value="1800">30 минут</option>
-                            <option value="3600">1 час</option>
-                            <option value="21600">6 часов</option>
-                            <option value="43200">12 часов</option>
-                            <option value="86400">24 часа</option>
+                            <option value="60" data-i18n-value="config.duration1min">1 минута (быстрая проверка)</option>
+                            <option value="300" data-i18n-value="config.duration5min">5 минут</option>
+                            <option value="900" selected data-i18n-value="config.duration15min">15 минут</option>
+                            <option value="1800" data-i18n-value="config.duration30min">30 минут</option>
+                            <option value="3600" data-i18n-value="config.duration1hour">1 час</option>
+                            <option value="21600" data-i18n-value="config.duration6hours">6 часов</option>
+                            <option value="43200" data-i18n-value="config.duration12hours">12 часов</option>
+                            <option value="86400" data-i18n-value="config.duration24hours">24 часа</option>
                         </select>
                     </div>
 
                     <button type="submit" class="btn-cyber btn-cyber-primary btn-cyber-large"
-                        aria-label="Запустить анализ подключения к пулу">
+                        data-i18n-aria="config.startAnalysisAria" aria-label="Запустить анализ подключения к пулу">
                         <i class="fa-solid fa-bolt"></i>
-                        ЗАПУСТИТЬ АНАЛИЗ
+                        <span data-i18n="config.startAnalysis">ЗАПУСТИТЬ АНАЛИЗ</span>
                     </button>
 
-                    <div class="divider">или</div>
+                    <div class="divider" data-i18n="common.or">или</div>
 
                     <button type="button" class="btn-cyber btn-cyber-secondary btn-cyber-large" id="switch-to-multi-btn"
-                        aria-label="Переключиться на режим сравнения нескольких пулов">
+                        data-i18n-aria="config.compareMultiAria" aria-label="Переключиться на режим сравнения нескольких пулов">
                         <i class="fa-solid fa-diagram-project"></i>
-                        Сравнить несколько пулов
+                        <span data-i18n="config.compareMulti">Сравнить несколько пулов</span>
                     </button>
 
                     <div class="error-message" id="config-error" style="display: none;"></div>
@@ -128,23 +143,23 @@
                     <div class="pool-info">
                         <h2 id="pool-display">
                             <i class="fa-solid fa-server"></i>
-                            Пул: stratum+tcp://...
+                            <span data-i18n="dashboard.pool">Пул</span>: stratum+tcp://...
                         </h2>
                         <div class="status-row">
                             <span id="worker-display">
                                 <i class="fa-solid fa-user-astronaut"></i>
-                                Воркер: ...
+                                <span data-i18n="dashboard.worker">Воркер</span>: ...
                             </span>
                             <span id="protocol-display">
                                 <i class="fa-solid fa-bolt"></i>
-                                Протокол: Stratum V1
+                                <span data-i18n="dashboard.protocol">Протокол</span>: Stratum V1
                             </span>
                         </div>
                     </div>
                     <div class="timer-section">
                         <div class="status-indicator">
                             <span class="status-dot" id="connection-status"></span>
-                            <span id="status-text">Подключение...</span>
+                            <span id="status-text" data-i18n="dashboard.connecting">Подключение...</span>
                         </div>
                         <div class="timer">
                             <i class="fa-solid fa-clock"></i>
@@ -159,7 +174,7 @@
                         <div class="metric-icon">
                             <i class="fa-solid fa-satellite-dish"></i>
                         </div>
-                        <div class="metric-label">ICMP ПИНГ</div>
+                        <div class="metric-label" data-i18n="dashboard.icmpPing">ICMP ПИНГ</div>
                         <div class="metric-value" id="icmp-value">-- ms</div>
                         <div class="metric-rating" id="icmp-rating"></div>
                     </div>
@@ -168,7 +183,7 @@
                         <div class="metric-icon">
                             <i class="fa-solid fa-tower-broadcast"></i>
                         </div>
-                        <div class="metric-label">STRATUM ЗАДЕРЖКА</div>
+                        <div class="metric-label" data-i18n="dashboard.stratumLatency">STRATUM ЗАДЕРЖКА</div>
                         <div class="metric-value" id="stratum-value">-- ms</div>
                         <div class="metric-rating" id="stratum-rating"></div>
                     </div>
@@ -177,7 +192,7 @@
                         <div class="metric-icon">
                             <i class="fa-solid fa-chart-line"></i>
                         </div>
-                        <div class="metric-label">АПТАЙМ</div>
+                        <div class="metric-label" data-i18n="dashboard.uptime">АПТАЙМ</div>
                         <div class="metric-value" id="uptime-value">--%</div>
                         <div class="metric-rating" id="uptime-rating"></div>
                     </div>
@@ -186,15 +201,15 @@
                 <div class="stats-row">
                     <span>
                         <i class="fa-solid fa-cubes"></i>
-                        Получено заданий: <strong id="jobs-count">0</strong>
+                        <span data-i18n="dashboard.jobsReceived">Получено заданий</span>: <strong id="jobs-count">0</strong>
                     </span>
                     <span>
                         <i class="fa-solid fa-triangle-exclamation"></i>
-                        Отключения: <strong id="disconnect-count">0</strong>
+                        <span data-i18n="dashboard.disconnects">Отключения</span>: <strong id="disconnect-count">0</strong>
                     </span>
                     <span>
                         <i class="fa-solid fa-wave-square"></i>
-                        Джиттер: <strong id="jitter-value">-- ms</strong>
+                        <span data-i18n="dashboard.jitter">Джиттер</span>: <strong id="jitter-value">-- ms</strong>
                     </span>
                 </div>
 
@@ -205,10 +220,10 @@
                 <!-- Log Panel (Phase 2 - Logging System) -->
                 <div class="log-panel-container">
                     <div class="log-panel-header">
-                        <h3>Журнал событий</h3>
+                        <h3 data-i18n="dashboard.eventLog">Журнал событий</h3>
                         <button class="btn btn-sm btn-secondary" id="download-logs-btn"
-                            aria-label="Скачать журнал событий">
-                            💾 Скачать логи
+                            data-i18n-aria="dashboard.downloadLogsAria" aria-label="Скачать журнал событий">
+                            💾 <span data-i18n="dashboard.downloadLogs">Скачать логи</span>
                         </button>
                     </div>
                     <div class="log-panel" id="log-panel">
@@ -217,9 +232,9 @@
                 </div>
 
                 <button class="btn-cyber btn-cyber-secondary btn-cyber-large" id="stop-test-btn"
-                    aria-label="Остановить текущий тест">
+                    data-i18n-aria="dashboard.stopTestAria" aria-label="Остановить текущий тест">
                     <i class="fa-solid fa-stop"></i>
-                    ОСТАНОВИТЬ ТЕСТ
+                    <span data-i18n="dashboard.stopTest">ОСТАНОВИТЬ ТЕСТ</span>
                 </button>
             </div>
         </div>
@@ -233,23 +248,23 @@
 
                 <div class="button-group">
                     <button class="btn-cyber btn-cyber-primary" id="export-pdf-btn"
-                        aria-label="Экспортировать отчет в формат PDF">
+                        data-i18n-aria="report.exportPdfAria" aria-label="Экспортировать отчет в формат PDF">
                         <i class="fa-solid fa-file-pdf"></i>
-                        ЭКСПОРТ PDF
+                        <span data-i18n="report.exportPdf">ЭКСПОРТ PDF</span>
                     </button>
                     <button class="btn-cyber btn-cyber-primary" id="export-png-btn"
-                        aria-label="Экспортировать отчет в формат PNG">
+                        data-i18n-aria="report.exportPngAria" aria-label="Экспортировать отчет в формат PNG">
                         <i class="fa-solid fa-file-image"></i>
-                        ЭКСПОРТ PNG
+                        <span data-i18n="report.exportPng">ЭКСПОРТ PNG</span>
                     </button>
                     <button class="btn-cyber btn-cyber-primary" id="export-html-btn"
-                        aria-label="Экспортировать отчет в формат HTML">
+                        data-i18n-aria="report.exportHtmlAria" aria-label="Экспортировать отчет в формат HTML">
                         <i class="fa-solid fa-code"></i>
-                        ЭКСПОРТ HTML
+                        <span data-i18n="report.exportHtml">ЭКСПОРТ HTML</span>
                     </button>
-                    <button class="btn-cyber btn-cyber-secondary" id="new-test-btn" aria-label="Начать новый тест">
+                    <button class="btn-cyber btn-cyber-secondary" id="new-test-btn" data-i18n-aria="report.newTestAria" aria-label="Начать новый тест">
                         <i class="fa-solid fa-rotate-right"></i>
-                        НОВЫЙ ТЕСТ
+                        <span data-i18n="report.newTest">НОВЫЙ ТЕСТ</span>
                     </button>
                 </div>
             </div>
@@ -261,9 +276,9 @@
                 <header class="multi-pool-header">
                     <h1 class="cyber-title">
                         <i class="fa-solid fa-diagram-project"></i>
-                        МУЛЬТИ-ТЕСТ
+                        <span data-i18n="multi.title">МУЛЬТИ-ТЕСТ</span>
                     </h1>
-                    <p class="cyber-subtitle">Сравните до 10 пулов одновременно</p>
+                    <p class="cyber-subtitle" data-i18n="multi.subtitle">Сравните до 10 пулов одновременно</p>
                 </header>
 
                 <!-- Add Pool Form -->
@@ -273,15 +288,15 @@
                             <div class="form-group compact">
                                 <label for="multi-pool-address">
                                     <i class="fa-solid fa-server"></i>
-                                    Адрес пула
+                                    <span data-i18n="multi.poolAddress">Адрес пула</span>
                                 </label>
-                                <input type="text" id="multi-pool-address" placeholder="eu.braiins.com" required>
+                                <input type="text" id="multi-pool-address" data-i18n-placeholder="multi.poolAddressPlaceholder" placeholder="eu.braiins.com" required>
                             </div>
 
                             <div class="form-group compact">
                                 <label for="multi-port">
                                     <i class="fa-solid fa-network-wired"></i>
-                                    Порт
+                                    <span data-i18n="multi.port">Порт</span>
                                 </label>
                                 <input type="number" id="multi-port" value="3333" min="1" max="65535" required>
                             </div>
@@ -289,36 +304,36 @@
                             <div class="form-group compact">
                                 <label for="multi-worker">
                                     <i class="fa-solid fa-user-astronaut"></i>
-                                    Воркер
+                                    <span data-i18n="multi.worker">Воркер</span>
                                 </label>
-                                <input type="text" id="multi-worker" placeholder="wallet.worker" required>
+                                <input type="text" id="multi-worker" data-i18n-placeholder="multi.workerPlaceholder" placeholder="wallet.worker" required>
                             </div>
 
                             <div class="form-group compact">
                                 <label for="multi-protocol">
                                     <i class="fa-solid fa-bolt"></i>
-                                    Протокол
+                                    <span data-i18n="multi.protocol">Протокол</span>
                                 </label>
                                 <select id="multi-protocol">
-                                    <option value="StratumV1" selected>V1</option>
-                                    <option value="StratumV2">V2</option>
+                                    <option value="StratumV1" selected data-i18n-value="multi.protocolV1">V1</option>
+                                    <option value="StratumV2" data-i18n-value="multi.protocolV2">V2</option>
                                 </select>
                             </div>
 
                             <button type="submit" class="btn-cyber btn-cyber-primary btn-sm" id="add-pool-btn"
-                                aria-label="Добавить пул в список для тестирования">
+                                data-i18n-aria="multi.addPoolAria" aria-label="Добавить пул в список для тестирования">
                                 <i class="fa-solid fa-plus"></i>
-                                ДОБАВИТЬ ПУЛ
+                                <span data-i18n="multi.addPool">ДОБАВИТЬ ПУЛ</span>
                             </button>
                         </div>
                     </form>
 
                     <div class="test-limits" id="test-limits">
                         <i class="fa-solid fa-list-check"></i>
-                        Тесты: <strong id="current-tests">0</strong> / <strong id="max-tests">10</strong>
+                        <span data-i18n="multi.tests">Тесты</span>: <strong id="current-tests">0</strong> / <strong id="max-tests">10</strong>
                         &nbsp;•&nbsp;
                         <i class="fa-solid fa-memory"></i>
-                        Память: <strong id="memory-used">0</strong> МБ / <strong id="memory-limit">512</strong> МБ
+                        <span data-i18n="multi.memory">Память</span>: <strong id="memory-used">0</strong> МБ / <strong id="memory-limit">512</strong> МБ
                     </div>
 
                     <div class="error-message" id="multi-error" style="display: none;"></div>
@@ -327,24 +342,24 @@
                 <!-- Control Buttons -->
                 <div class="multi-control-buttons">
                     <button class="btn-cyber btn-cyber-primary btn-cyber-large" id="multi-start-all-btn"
-                        aria-label="Запустить тестирование всех добавленных пулов">
+                        data-i18n-aria="multi.startAllAria" aria-label="Запустить тестирование всех добавленных пулов">
                         <i class="fa-solid fa-play"></i>
-                        ЗАПУСТИТЬ ВСЕ
+                        <span data-i18n="multi.startAll">ЗАПУСТИТЬ ВСЕ</span>
                     </button>
                     <button class="btn-cyber btn-cyber-secondary btn-cyber-large" id="multi-stop-all-btn"
-                        aria-label="Остановить все текущие тесты">
+                        data-i18n-aria="multi.stopAllAria" aria-label="Остановить все текущие тесты">
                         <i class="fa-solid fa-stop"></i>
-                        ОСТАНОВИТЬ ВСЕ
+                        <span data-i18n="multi.stopAll">ОСТАНОВИТЬ ВСЕ</span>
                     </button>
                     <button class="btn-cyber btn-cyber-secondary btn-cyber-large" id="multi-export-report-btn"
-                        aria-label="Экспортировать сравнительный отчет">
+                        data-i18n-aria="multi.exportReportAria" aria-label="Экспортировать сравнительный отчет">
                         <i class="fa-solid fa-file-export"></i>
-                        ЭКСПОРТ ОТЧЁТА
+                        <span data-i18n="multi.exportReport">ЭКСПОРТ ОТЧЁТА</span>
                     </button>
                     <button class="btn-cyber btn-cyber-secondary btn-cyber-large" id="back-to-main-btn"
-                        aria-label="Вернуться к режиму одиночного теста">
+                        data-i18n-aria="multi.backToSingleAria" aria-label="Вернуться к режиму одиночного теста">
                         <i class="fa-solid fa-arrow-left"></i>
-                        НАЗАД К ОДИНОЧНОМУ
+                        <span data-i18n="multi.backToSingle">НАЗАД К ОДИНОЧНОМУ</span>
                     </button>
                 </div>
 
@@ -353,15 +368,15 @@
                     <table class="comparison-table" id="comparison-table">
                         <thead>
                             <tr>
-                                <th><i class="fa-solid fa-server"></i> Адрес пула</th>
-                                <th><i class="fa-solid fa-signal"></i> Статус</th>
-                                <th><i class="fa-solid fa-satellite-dish"></i> ICMP Пинг (мс)</th>
-                                <th><i class="fa-solid fa-tower-broadcast"></i> Stratum Задержка (мс)</th>
-                                <th><i class="fa-solid fa-microchip"></i> Обработка Сервера (мс)</th>
-                                <th><i class="fa-solid fa-chart-line"></i> Аптайм (%)</th>
-                                <th><i class="fa-solid fa-triangle-exclamation"></i> Ошибки</th>
-                                <th><i class="fa-solid fa-star"></i> Рейтинг</th>
-                                <th><i class="fa-solid fa-gears"></i> Действия</th>
+                                <th><i class="fa-solid fa-server"></i> <span data-i18n="multi.tablePoolAddress">Адрес пула</span></th>
+                                <th><i class="fa-solid fa-signal"></i> <span data-i18n="multi.tableStatus">Статус</span></th>
+                                <th><i class="fa-solid fa-satellite-dish"></i> <span data-i18n="multi.tableIcmpPing">ICMP Пинг (мс)</span></th>
+                                <th><i class="fa-solid fa-tower-broadcast"></i> <span data-i18n="multi.tableStratumLatency">Stratum Задержка (мс)</span></th>
+                                <th><i class="fa-solid fa-microchip"></i> <span data-i18n="multi.tableServerProcessing">Обработка Сервера (мс)</span></th>
+                                <th><i class="fa-solid fa-chart-line"></i> <span data-i18n="multi.tableUptime">Аптайм (%)</span></th>
+                                <th><i class="fa-solid fa-triangle-exclamation"></i> <span data-i18n="multi.tableErrors">Ошибки</span></th>
+                                <th><i class="fa-solid fa-star"></i> <span data-i18n="multi.tableRating">Рейтинг</span></th>
+                                <th><i class="fa-solid fa-gears"></i> <span data-i18n="multi.tableActions">Действия</span></th>
                             </tr>
                         </thead>
                         <tbody id="comparison-table-body">
@@ -369,7 +384,7 @@
                                 <td colspan="9">
                                     <i class="fa-solid fa-inbox"></i>
                                     <br>
-                                    Пулы не добавлены. Используйте форму выше, чтобы добавить до 10 пулов.
+                                    <span data-i18n="multi.emptyState">Пулы не добавлены. Используйте форму выше, чтобы добавить до 10 пулов.</span>
                                 </td>
                             </tr>
                         </tbody>
@@ -379,9 +394,9 @@
                 <!-- Log Panel (Multi-Pool Mode) -->
                 <div class="log-panel-container">
                     <div class="log-panel-header">
-                        <h3>Журнал событий</h3>
+                        <h3 data-i18n="multi.eventLog">Журнал событий</h3>
                         <button class="btn btn-sm btn-secondary" id="multi-download-logs-btn">
-                            💾 Скачать логи
+                            💾 <span data-i18n="multi.downloadLogs">Скачать логи</span>
                         </button>
                     </div>
                     <div class="log-panel" id="multi-log-panel">
@@ -394,13 +409,14 @@
         <!-- Banner (Always Visible) -->
         <footer class="app-banner" id="promotional-banner">
             <span class="banner-icon">🤖</span>
-            <span class="banner-text">WhatsminerManager — Управляйте майнерами через Telegram</span>
-            <a href="https://t.me/WhatsminerManagerBot" class="banner-link" target="_blank">
+            <span class="banner-text" data-i18n="banner.text">WhatsminerManager — Управляйте майнерами через Telegram</span>
+            <a href="https://t.me/WhatsminerManagerBot" class="banner-link" target="_blank" data-i18n="banner.link">
                 @WhatsminerManagerBot
             </a>
         </footer>
     </div>
 
+    <script src="i18n/i18n.js" type="module"></script>
     <script src="scripts/main.js" type="module"></script>
     <script src="scripts/multi.js" type="module"></script>
 </body>
