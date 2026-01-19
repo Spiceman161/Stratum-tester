@@ -6,6 +6,8 @@ use super::*;
 /// Quality rating enumeration
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Rating {
+    /// Unknown - no data available yet
+    Unknown,
     /// Excellent quality
     Excellent,
     /// Good quality
@@ -129,6 +131,7 @@ impl Rating {
     /// Convert rating to numeric score (0-100)
     pub fn to_score(self) -> u8 {
         match self {
+            Rating::Unknown => 0,
             Rating::Excellent => 95,
             Rating::Good => 75,
             Rating::Acceptable => 55,
@@ -140,6 +143,7 @@ impl Rating {
     #[allow(dead_code)]
     pub fn css_class(&self) -> &'static str {
         match self {
+            Rating::Unknown => "rating-unknown",
             Rating::Excellent => "rating-excellent",
             Rating::Good => "rating-good",
             Rating::Acceptable => "rating-acceptable",
@@ -151,6 +155,7 @@ impl Rating {
     #[allow(dead_code)]
     pub fn color(&self) -> &'static str {
         match self {
+            Rating::Unknown => "#9ca3af",
             Rating::Excellent => "#22c55e",
             Rating::Good => "#84cc16",
             Rating::Acceptable => "#eab308",
@@ -161,6 +166,7 @@ impl Rating {
     /// Get display text for this rating
     pub fn as_str(&self) -> &'static str {
         match self {
+            Rating::Unknown => "Unknown",
             Rating::Excellent => "Excellent",
             Rating::Good => "Good",
             Rating::Acceptable => "Acceptable",
