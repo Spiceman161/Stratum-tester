@@ -10,7 +10,7 @@ use crate::models::{
     ComparativeReport, ComparisonTableRow, ConnectionConfig, EventType, LatencyMeasurement, Rating,
     SessionStatus, TestLimits, TestSession,
 };
-use crate::multi::{MemoryManager, SharedIcmpPinger, UiBatcher};
+use crate::multi::{tcp_ping, MemoryManager, SharedIcmpPinger, UiBatcher};
 use crate::stratum::{v1::StratumV1Client, StratumClient};
 use dashmap::DashMap;
 use std::net::IpAddr;
@@ -39,7 +39,8 @@ pub struct MultiTestManager {
     tasks: Arc<DashMap<Uuid, tokio::task::JoinHandle<()>>>,
 
     /// Shared ICMP pinger (single socket for all tests)
-    shared_pinger: Arc<SharedIcmpPinger>,
+    /// None if ICMP is unavailable (no privileges or blocked)
+    shared_pinger: Option<Arc<SharedIcmpPinger>>,
 
     /// UI update batcher (500ms batching)
     ui_batcher: Arc<UiBatcher>,
@@ -68,25 +69,36 @@ impl MultiTestManager {
     /// - ICMP socket creation failure (may fall back to TCP ping)
     pub async fn new(app_handle: AppHandle, max_concurrent_tests: usize) -> Result<Self, String> {
         // Create shared services
-        let shared_pinger = SharedIcmpPinger::new().await.map_err(|e| {
-            eprintln!("ICMP pinger unavailable (will use TCP fallback): {}", e);
-            format!("ICMP unavailable: {}", e)
-        })?;
-
         let ui_batcher = UiBatcher::default();
         let memory_manager = MemoryManager::default();
 
-        // Start background tasks
+        // Try to create ICMP pinger (may fail on Linux without privileges)
+        let shared_pinger = match SharedIcmpPinger::new().await {
+            Ok(pinger) => {
+                tracing::info!("✅ ICMP pinger initialized successfully");
+                let pinger_arc = Arc::new(pinger);
+
+                // Start background receive loop
+                let pinger_clone = Arc::clone(&pinger_arc);
+                tokio::spawn(pinger_clone.receive_loop());
+
+                Some(pinger_arc)
+            }
+            Err(e) => {
+                tracing::warn!("⚠️ ICMP pinger unavailable, will use TCP fallback: {}", e);
+                eprintln!("⚠️ ICMP ping unavailable (will use TCP connect time as fallback): {}", e);
+                None
+            }
+        };
+
+        // Start UI batcher background task
         let ui_batcher_clone = Arc::new(ui_batcher.clone());
         tokio::spawn(ui_batcher_clone.flush_loop(app_handle.clone()));
-
-        let shared_pinger_clone = Arc::new(shared_pinger.clone());
-        tokio::spawn(shared_pinger_clone.receive_loop());
 
         Ok(Self {
             tests: Arc::new(DashMap::new()),
             tasks: Arc::new(DashMap::new()),
-            shared_pinger: Arc::new(shared_pinger),
+            shared_pinger,
             ui_batcher: Arc::new(ui_batcher),
             memory_manager: Arc::new(memory_manager),
             app_handle,
@@ -196,7 +208,7 @@ impl MultiTestManager {
             // Spawn test execution task
             let test_id = *test_id;
             let tests = Arc::clone(&self.tests);
-            let shared_pinger = Arc::clone(&self.shared_pinger);
+            let shared_pinger = self.shared_pinger.clone(); // Clone Option<Arc<...>>
             let ui_batcher = Arc::clone(&self.ui_batcher);
             let app_handle = self.app_handle.clone();
 
@@ -451,13 +463,13 @@ impl MultiTestManager {
     /// # Arguments
     /// * `test_id` - ID of test to run
     /// * `tests` - Shared test storage
-    /// * `shared_pinger` - Shared ICMP pinger
+    /// * `shared_pinger` - Shared ICMP pinger (None if unavailable, will use TCP fallback)
     /// * `ui_batcher` - UI update batcher
     /// * `app_handle` - Tauri app handle for UI event emissions (logging)
     async fn run_test_loop(
         test_id: Uuid,
         tests: Arc<DashMap<Uuid, TestSession>>,
-        shared_pinger: Arc<SharedIcmpPinger>,
+        shared_pinger: Option<Arc<SharedIcmpPinger>>,
         ui_batcher: Arc<UiBatcher>,
         app_handle: AppHandle,
     ) {
@@ -578,10 +590,22 @@ impl MultiTestManager {
                 }
             };
 
-            // Perform ICMP ping
-            let icmp_ping_ms = match shared_pinger.ping(target).await {
-                Ok(rtt) => Some(rtt.as_secs_f64() * 1000.0),
-                Err(_) => None,
+            // Perform ping (ICMP if available, TCP fallback otherwise)
+            let icmp_ping_ms = match &shared_pinger {
+                Some(pinger) => {
+                    // ICMP ping available
+                    match pinger.ping(target).await {
+                        Ok(rtt) => Some(rtt.as_secs_f64() * 1000.0),
+                        Err(_) => None,
+                    }
+                }
+                None => {
+                    // ICMP not available - use TCP fallback
+                    match tcp_ping(target, config.port).await {
+                        Ok(rtt) => Some(rtt.as_secs_f64() * 1000.0),
+                        Err(_) => None,
+                    }
+                }
             };
 
             // Use stored Stratum latency (measured during connect)

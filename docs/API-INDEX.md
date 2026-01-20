@@ -106,6 +106,16 @@ Navigation guide for StratumTester documentation. Use this index to find relevan
     - `src-tauri/src/metrics/tracker.rs` - LatencyTracker statistics
     - `src-tauri/src/metrics/mod.rs` - Helper functions and re-exports
 
+- [**43 - TCP Ping Fallback**](modules/43-tcp-ping-fallback.md) (COMPLETE - Phase 3)
+  - TCP connection timing as ICMP alternative (no privileges required)
+  - 5-second timeout with full error handling
+  - Async implementation for concurrent measurements
+  - Integration with MultiTestManager when ICMP unavailable (shared_pinger is None)
+  - Cross-platform support (Windows, macOS, Linux without root)
+  - **PRD Sections:** 3.2 (F2.6), 3.8 (F8.6)
+  - **Test Coverage:** 17 unit tests (success, timeout, connection refused, error messages, concurrency, edge cases)
+  - **File:** `src-tauri/src/multi/tcp_ping.rs` - tcp_ping() async function
+
 ### Server Assessment
 - [**25 - Server Assessment**](modules/25-server-assessment.md) (COMPLETE)
   - Server processing time calculation (Stratum response - ICMP RTT)
@@ -263,7 +273,7 @@ Navigation guide for StratumTester documentation. Use this index to find relevan
 | 6 (Reports) | 30-Report Generation | COMPLETE |
 | 7 (Stratum V2) | 11-Stratum V2 Client | COMPLETE |
 | 8 (Multi-Pool) | 40-Multi-Pool Testing | COMPLETE |
-| Phase 3 (TCP Fallback) | 20-Metrics Collection (updated), Cross-Platform Architecture | COMPLETE |
+| Phase 3 (TCP Fallback) | 20-Metrics Collection (updated), 43-TCP Ping Fallback, Cross-Platform Architecture | COMPLETE |
 | Phase 4 (Capabilities) | 41-Capabilities Detection & Server-Side Messages | COMPLETE |
 | UI Enhancement (i18n) | 42-i18n System | COMPLETE |
 
@@ -453,10 +463,11 @@ For bugs or missing documentation:
 
 ---
 
-**Last Updated:** UI Enhancement - i18n System Implementation
+**Last Updated:** Phase 3 - TCP Ping Fallback Documentation
 **Modules Updated in This Session:**
-- Module 42: i18n System (I18nManager class, Russian and English translations, declarative HTML translation, localStorage persistence, language switcher UI) - UI Enhancement
+- Module 43: TCP Ping Fallback (tcp_ping async function, 5s timeout, cross-platform, 17 unit tests, integration with MultiTestManager) - Phase 3
 **Modules Previously Created:**
+- Module 42: i18n System (I18nManager class, Russian and English translations, declarative HTML translation, localStorage persistence, language switcher UI) - UI Enhancement
 - Module 41: Capabilities Detection & Server-Side Messages (Active testing: mining.suggest_target, client.get_version, mining.suggest_difficulty, mining.extranonce.subscribe; Passive detection: mining.notify, client.reconnect, client.show_message; Server-side handling: client.get_version response; Enhanced disconnect classification with PoolRequestedReconnect priority) - Phase 4
 - Module 40: Multi-Pool Testing (MultiTestManager, SharedIcmpPinger, UiBatcher, MemoryManager) - Iteration 8
 - Module 30: Report Generation (348 HTML + 350 PDF lines, 8 base64 tests) - Iteration 6

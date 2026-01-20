@@ -76,8 +76,10 @@ pub use batcher::UiBatcher;
 pub use manager::MultiTestManager;
 pub use memory::MemoryManager;
 pub use pinger::SharedIcmpPinger;
+pub use tcp_ping::tcp_ping;
 
 mod batcher;
 mod manager;
 mod memory;
 mod pinger;
+mod tcp_ping;
