@@ -245,6 +245,14 @@ pub async fn run_single_test(
             config.worker
         );
 
+        // Mark session as Running
+        {
+            let mut sessions_guard = sessions.lock().await;
+            if let Some(session) = sessions_guard.get_mut(&session_id) {
+                session.status = SessionStatus::Running;
+            }
+        }
+
         // Initialize Stratum client
         let mut client = StratumV1Client::new(config.clone());
 
