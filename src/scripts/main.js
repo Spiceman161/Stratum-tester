@@ -7,6 +7,8 @@
 import { LatencyChart } from './chart.js';
 // Import logger module
 import { EventLogger } from './logger.js';
+// Import i18n module
+import i18n from '../i18n/i18n.js';
 
 // Wait for Tauri to be ready before accessing API
 // (requires withGlobalTauri: true in tauri.conf.json)
@@ -142,12 +144,12 @@ configForm.addEventListener('submit', async (e) => {
 
 // === Dashboard Updates ===
 function updateDashboardInfo(config) {
-    document.getElementById('pool-display').textContent =
-        `Pool: stratum+tcp://${config.poolAddress}:${config.port}`;
-    document.getElementById('worker-display').textContent =
-        `Worker: ${config.worker}`;
-    document.getElementById('protocol-display').textContent =
-        `Protocol: ${config.protocol}`;
+    document.getElementById('pool-display').innerHTML =
+        `<i class="fa-solid fa-server"></i> <span data-i18n="dashboard.pool">${i18n.t('dashboard.pool')}</span>: stratum+tcp://${config.poolAddress}:${config.port}`;
+    document.getElementById('worker-display').innerHTML =
+        `<i class="fa-solid fa-user-astronaut"></i> <span data-i18n="dashboard.worker">${i18n.t('dashboard.worker')}</span>: ${config.worker}`;
+    document.getElementById('protocol-display').innerHTML =
+        `<i class="fa-solid fa-bolt"></i> <span data-i18n="dashboard.protocol">${i18n.t('dashboard.protocol')}</span>: ${config.protocol}`;
 
     // Set total time
     const totalMinutes = Math.floor(config.testDurationSecs / 60);
@@ -190,27 +192,27 @@ function updateMetrics(metrics) {
 
     if (metrics.connectionActive) {
         statusDot.className = 'status-dot connected';
-        statusText.textContent = 'Connected';
+        statusText.textContent = i18n.t('dashboard.connected');
     } else if (metrics.reconnecting) {
         // Show reconnection status with countdown and attempt number
         statusDot.className = 'status-dot reconnecting';
 
         // Determine disconnect type emoji
         let typeEmoji = '🔴'; // Default: Network Error
-        let typeText = 'Network Error';
+        let typeText = i18n.t('report.disconnectTypeNetwork');
 
         if (metrics.lastDisconnectType) {
             if (metrics.lastDisconnectType.PoolIdleTimeout) {
                 typeEmoji = '🟡';
-                typeText = 'Pool Idle Timeout';
+                typeText = i18n.t('report.disconnectTypeIdle');
             } else if (metrics.lastDisconnectType.PoolRequested) {
                 typeEmoji = '🔵';
-                typeText = 'Pool Requested';
+                typeText = i18n.t('report.disconnectTypePoolRequested');
             }
         }
 
         // Build status message
-        let statusMessage = `${typeEmoji} Reconnecting`;
+        let statusMessage = `${typeEmoji} ${i18n.t('dashboard.reconnecting')}`;
 
         if (metrics.reconnectAttempt !== null && metrics.reconnectAttempt !== undefined) {
             statusMessage += ` (attempt ${metrics.reconnectAttempt})`;
@@ -224,7 +226,7 @@ function updateMetrics(metrics) {
         statusText.title = typeText; // Tooltip with full disconnect type
     } else {
         statusDot.className = 'status-dot disconnected';
-        statusText.textContent = 'Disconnected';
+        statusText.textContent = i18n.t('dashboard.disconnected');
     }
 
     // Update timer
@@ -305,7 +307,7 @@ function getRatingClass(value, type) {
 
 function getRatingText(value, type) {
     const rating = calculateRating(value, type);
-    return rating.charAt(0).toUpperCase() + rating.slice(1);
+    return i18n.t(`ratings.${rating}`);
 }
 
 function calculateRating(value, type) {
@@ -343,20 +345,7 @@ async function showReport() {
         showScreen('report');
     } catch (error) {
         console.error('Failed to generate report:', error);
-        showError('Failed to generate report: ' + error);
-    }
-}
-
-// Helper function to determine network errors rating color
-function getNetworkErrorsRating(networkErrorsCount) {
-    if (networkErrorsCount === 0) {
-        return 'excellent'; // Green - 0 errors is excellent
-    } else if (networkErrorsCount <= 3) {
-        return 'good'; // Yellow-green - 1-3 errors are good
-    } else if (networkErrorsCount <= 10) {
-        return 'acceptable'; // Yellow - 4-10 errors are acceptable
-    } else {
-        return 'poor'; // Red - more than 10 errors are poor
+        showError(i18n.t('messages.reportGenerationFailed') + ': ' + error);
     }
 }
 
@@ -369,20 +358,13 @@ function renderReport(report) {
     const durationMs = endDate - startDate;
     const duration = formatDuration(durationMs);
 
-    // Translate rating to Russian
-    const ratingTranslations = {
-        'excellent': 'Отлично',
-        'good': 'Хорошо',
-        'acceptable': 'Приемлемо',
-        'poor': 'Плохо'
-    };
-
-    const translateRating = (rating) => ratingTranslations[rating.toLowerCase()] || rating;
+    // Translate rating using i18n
+    const translateRating = (rating) => i18n.t(`ratings.${rating.toLowerCase()}`);
 
     // Generate server assessment section if available
     let serverSection = '';
     if (report.serverAssessment) {
-        serverSection = `<div class="report-section"><h2 class="report-section-title">⚙️ ОЦЕНКА СЕРВЕРА ПУЛА</h2><div class="report-metrics"><div class="report-metric"><span class="metric-label">Сетевой RTT (ICMP):</span><span class="metric-value">${report.icmpAvgMs.toFixed(1)} мс</span></div><div class="report-metric"><span class="metric-label">Stratum отклик:</span><span class="metric-value">${report.stratumAvgMs.toFixed(1)} мс</span></div><div class="report-metric"><span class="metric-label">Время обработки сервера (мин/сред/макс):</span><span class="metric-value rating-${report.serverAssessment.serverProcessingRating.toLowerCase()}">${report.serverAssessment.serverProcessingMinMs.toFixed(1)} / ${report.serverAssessment.serverProcessingAvgMs.toFixed(1)} / ${report.serverAssessment.serverProcessingMaxMs.toFixed(1)} мс [${translateRating(report.serverAssessment.serverProcessingRating)}]</span></div><div class="report-metric"><span class="metric-label">Джиттер времени обработки:</span><span class="metric-value">${report.serverAssessment.serverProcessingJitterMs.toFixed(1)} мс</span></div></div></div>`;
+        serverSection = `<div class="report-section"><h2 class="report-section-title">⚙️ ${i18n.t('report.serverAssessment')}</h2><div class="report-metrics"><div class="report-metric"><span class="metric-label">${i18n.t('report.networkRTT')}:</span><span class="metric-value">${report.icmpAvgMs.toFixed(1)} мс</span></div><div class="report-metric"><span class="metric-label">${i18n.t('report.stratumResponse')}:</span><span class="metric-value">${report.stratumAvgMs.toFixed(1)} мс</span></div><div class="report-metric"><span class="metric-label">${i18n.t('report.serverProcessing')}:</span><span class="metric-value rating-${report.serverAssessment.serverProcessingRating.toLowerCase()}">${report.serverAssessment.serverProcessingMinMs.toFixed(1)} / ${report.serverAssessment.serverProcessingAvgMs.toFixed(1)} / ${report.serverAssessment.serverProcessingMaxMs.toFixed(1)} мс [${translateRating(report.serverAssessment.serverProcessingRating)}]</span></div><div class="report-metric"><span class="metric-label">${i18n.t('report.serverProcessingJitter')}:</span><span class="metric-value">${report.serverAssessment.serverProcessingJitterMs.toFixed(1)} мс</span></div></div></div>`;
     }
 
     // Generate disconnection log if available
@@ -394,22 +376,92 @@ function renderReport(report) {
                          event.disconnectType.PoolRequested ? '🔵' : '⚪';
 
             const typeName = event.disconnectType.NetworkError ?
-                `Сетевая ошибка: ${event.disconnectType.NetworkError.errorMessage}` :
-                event.disconnectType.PoolIdleTimeout ? 'Таймаут ожидания пула (ожидаемо)' :
-                event.disconnectType.PoolRequested ? 'Запрошено пулом' : 'Неизвестная причина';
+                `${i18n.t('report.disconnectTypeNetwork')}: ${event.disconnectType.NetworkError.errorMessage}` :
+                event.disconnectType.PoolIdleTimeout ? i18n.t('report.disconnectTypeIdle') :
+                event.disconnectType.PoolRequested ? i18n.t('report.disconnectTypePoolRequested') : i18n.t('report.disconnectTypeUnknown');
 
-            const time = new Date(event.timestamp).toLocaleTimeString('ru-RU');
+            const locale = i18n.getCurrentLanguage() === 'ru' ? 'ru-RU' : 'en-US';
+            const time = new Date(event.timestamp).toLocaleTimeString(locale);
 
             return `<div class="disconnect-entry"><span class="disconnect-number">#${index + 1}</span><span class="disconnect-time">${time}</span><span class="disconnect-type">${emoji} ${typeName}</span></div>`;
         }).join('');
 
-        disconnectSection = `<div class="report-section"><h2 class="report-section-title">📋 ЖУРНАЛ ОТКЛЮЧЕНИЙ</h2><div class="disconnect-summary"><strong>Всего отключений:</strong> ${report.disconnectStats.total} (🔴 Сетевые: ${report.disconnectStats.networkErrors}, 🟡 Таймауты: ${report.disconnectStats.poolIdleTimeouts}, 🔵 Запросы: ${report.disconnectStats.poolRequested})</div><div class="disconnect-log">${disconnectEntries}</div><div class="legend"><strong>Легенда:</strong> 🔴 Сетевая ошибка (влияет на рейтинг) | 🟡 Таймаут ожидания пула (ожидаемо) | 🔵 Запрос пула (плановое)</div></div>`;
+        disconnectSection = `<div class="report-section"><h2 class="report-section-title">📋 ${i18n.t('report.disconnectLog')}</h2><div class="disconnect-summary"><strong>${i18n.t('report.totalDisconnects')}:</strong> ${report.disconnectStats.total} (🔴 ${i18n.t('report.networkErrorsShort')}: ${report.disconnectStats.networkErrors}, 🟡 ${i18n.t('report.timeoutsShort')}: ${report.disconnectStats.poolIdleTimeouts}, 🔵 ${i18n.t('report.requestsShort')}: ${report.disconnectStats.poolRequested})</div><div class="disconnect-log">${disconnectEntries}</div><div class="legend"><strong>${i18n.t('report.legend')}:</strong> 🔴 ${i18n.t('report.legendNetworkError')} | 🟡 ${i18n.t('report.legendIdleTimeout')} | 🔵 ${i18n.t('report.legendPoolRequested')}</div></div>`;
     }
 
-    // Calculate network errors rating
-    const networkErrorsRating = getNetworkErrorsRating(report.disconnectStats.networkErrors);
+    const locale = i18n.getCurrentLanguage() === 'ru' ? 'ru-RU' : 'en-US';
 
-    const reportHTML = `<div class="report-header"><h1 class="cyber-title"><i class="fa-solid fa-bolt"></i> ОТЧЕТ STRATUMTESTER</h1></div><div class="report-section"><div class="report-info"><p><strong>Дата теста:</strong> ${startDate.toLocaleString('ru-RU')} - ${endDate.toLocaleString('ru-RU')}</p><p><strong>Пул:</strong> stratum+tcp://${report.config.poolAddress}:${report.config.port}</p><p><strong>Воркер:</strong> ${report.config.worker}</p><p><strong>Протокол:</strong> ${report.config.protocol}</p><p><strong>Длительность:</strong> ${duration}</p></div></div><div class="report-section score-section"><h2 class="score-title">ОБЩАЯ ОЦЕНКА: ${report.overallScore}/100 - <span class="rating-${report.overallRating.toLowerCase()}">${translateRating(report.overallRating)}</span></h2></div><div class="report-section"><h2 class="report-section-title">📡 КАЧЕСТВО СЕТИ</h2><div class="report-metrics"><div class="report-metric"><span class="metric-label">ICMP Пинг (мин/сред/макс):</span><span class="metric-value rating-${report.networkRating.toLowerCase()}">${report.icmpMinMs.toFixed(1)} / ${report.icmpAvgMs.toFixed(1)} / ${report.icmpMaxMs.toFixed(1)} мс [${translateRating(report.networkRating)}]</span></div><div class="report-metric"><span class="metric-label">Stratum Задержка (мин/сред/макс):</span><span class="metric-value rating-${report.networkRating.toLowerCase()}">${report.stratumMinMs.toFixed(1)} / ${report.stratumAvgMs.toFixed(1)} / ${report.stratumMaxMs.toFixed(1)} мс [${translateRating(report.networkRating)}]</span></div><div class="report-metric"><span class="metric-label">Джиттер:</span><span class="metric-value">${report.jitterMs.toFixed(1)} мс</span></div><div class="report-metric"><span class="metric-label">Потеря пакетов:</span><span class="metric-value">${report.packetLossPercent.toFixed(2)}%</span></div></div></div>${serverSection}<div class="report-section"><h2 class="report-section-title">🔗 СТАБИЛЬНОСТЬ ПОДКЛЮЧЕНИЯ</h2><div class="report-metrics"><div class="report-metric"><span class="metric-label">Аптайм:</span><span class="metric-value rating-${report.stabilityRating.toLowerCase()}">${report.uptimePercent.toFixed(2)}% [${translateRating(report.stabilityRating)}]</span></div><div class="report-metric"><span class="metric-label">Получено заданий:</span><span class="metric-value">${report.totalJobsReceived} (${report.jobsPerMinute.toFixed(1)} / мин)</span></div><div class="report-metric"><span class="metric-label">Сетевые ошибки:</span><span class="metric-value rating-${networkErrorsRating}">${report.disconnectStats.networkErrors}</span></div><div class="report-metric"><span class="metric-label">Таймауты ожидания пула:</span><span class="metric-value rating-acceptable">${report.disconnectStats.poolIdleTimeouts} (ожидаемо)</span></div><div class="report-metric"><span class="metric-label">Запрошено пулом:</span><span class="metric-value rating-good">${report.disconnectStats.poolRequested} (плановые)</span></div></div></div>${disconnectSection}<div class="report-banner"><p class="banner-icon">🤖</p><p><strong>WhatsminerManager</strong></p><p>Управляйте майнерами через Telegram</p><p><a href="https://t.me/WhatsminerManagerBot" target="_blank">t.me/WhatsminerManagerBot</a></p></div>`;
+    const reportHTML = `
+        <div class="report-header">
+            <h1 class="cyber-title"><i class="fa-solid fa-bolt"></i> ${i18n.t('report.title')}</h1>
+        </div>
+        <div class="report-section">
+            <div class="report-info">
+                <p><strong>${i18n.t('report.testDate')}:</strong> ${startDate.toLocaleString(locale)} - ${endDate.toLocaleString(locale)}</p>
+                <p><strong>${i18n.t('report.pool')}:</strong> stratum+tcp://${report.config.poolAddress}:${report.config.port}</p>
+                <p><strong>${i18n.t('report.worker')}:</strong> ${report.config.worker}</p>
+                <p><strong>${i18n.t('report.protocol')}:</strong> ${report.config.protocol}</p>
+                <p><strong>${i18n.t('report.duration')}:</strong> ${duration}</p>
+            </div>
+        </div>
+        <div class="report-section score-section">
+            <h2 class="score-title">${i18n.t('report.overallScore')}: ${report.overallScore}/100 - <span class="rating-${report.overallRating.toLowerCase()}">${translateRating(report.overallRating)}</span></h2>
+        </div>
+        <div class="report-section">
+            <h2 class="report-section-title">📡 ${i18n.t('report.networkQuality')}</h2>
+            <div class="report-metrics">
+                <div class="report-metric">
+                    <span class="metric-label">${i18n.t('report.icmpPing')}:</span>
+                    <span class="metric-value rating-${report.networkRating.toLowerCase()}">${report.icmpMinMs.toFixed(1)} / ${report.icmpAvgMs.toFixed(1)} / ${report.icmpMaxMs.toFixed(1)} мс [${translateRating(report.networkRating)}]</span>
+                </div>
+                <div class="report-metric">
+                    <span class="metric-label">${i18n.t('report.stratumLatency')}:</span>
+                    <span class="metric-value rating-${report.networkRating.toLowerCase()}">${report.stratumMinMs.toFixed(1)} / ${report.stratumAvgMs.toFixed(1)} / ${report.stratumMaxMs.toFixed(1)} мс [${translateRating(report.networkRating)}]</span>
+                </div>
+                <div class="report-metric">
+                    <span class="metric-label">${i18n.t('report.jitter')}:</span>
+                    <span class="metric-value">${report.jitterMs.toFixed(1)} мс</span>
+                </div>
+                <div class="report-metric">
+                    <span class="metric-label">${i18n.t('report.packetLoss')}:</span>
+                    <span class="metric-value">${report.packetLossPercent.toFixed(2)}%</span>
+                </div>
+            </div>
+        </div>
+        ${serverSection}
+        <div class="report-section">
+            <h2 class="report-section-title">🔗 ${i18n.t('report.connectionStability')}</h2>
+            <div class="report-metrics">
+                <div class="report-metric">
+                    <span class="metric-label">${i18n.t('report.uptime')}:</span>
+                    <span class="metric-value rating-${report.stabilityRating.toLowerCase()}">${report.uptimePercent.toFixed(2)}% [${translateRating(report.stabilityRating)}]</span>
+                </div>
+                <div class="report-metric">
+                    <span class="metric-label">${i18n.t('report.jobsReceived')}:</span>
+                    <span class="metric-value">${report.totalJobsReceived} (${report.jobsPerMinute.toFixed(1)} ${i18n.t('report.jobsPerMinute')})</span>
+                </div>
+                <div class="report-metric">
+                    <span class="metric-label">${i18n.t('report.networkErrors')}:</span>
+                    <span class="metric-value rating-poor">${report.disconnectStats.networkErrors}</span>
+                </div>
+                <div class="report-metric">
+                    <span class="metric-label">${i18n.t('report.poolIdleTimeouts')}:</span>
+                    <span class="metric-value rating-acceptable">${report.disconnectStats.poolIdleTimeouts} ${i18n.t('report.expected')}</span>
+                </div>
+                <div class="report-metric">
+                    <span class="metric-label">${i18n.t('report.poolRequested')}:</span>
+                    <span class="metric-value rating-good">${report.disconnectStats.poolRequested} ${i18n.t('report.planned')}</span>
+                </div>
+            </div>
+        </div>
+        ${disconnectSection}
+        <div class="report-banner">
+            <p class="banner-icon">🤖</p>
+            <p><strong>WhatsminerManager</strong></p>
+            <p>${i18n.t('banner.text')}</p>
+            <p><a href="https://t.me/WhatsminerManagerBot" target="_blank">t.me/WhatsminerManagerBot</a></p>
+        </div>
+    `;
 
     reportContainer.innerHTML = reportHTML;
 }
@@ -420,12 +472,16 @@ function formatDuration(ms) {
     const minutes = Math.floor((seconds % 3600) / 60);
     const secs = seconds % 60;
 
+    const h = i18n.t('time.hours');
+    const m = i18n.t('time.minutes');
+    const s = i18n.t('time.seconds');
+
     if (hours > 0) {
-        return `${hours}ч ${minutes}м ${secs}с`;
+        return `${hours}${h} ${minutes}${m} ${secs}${s}`;
     } else if (minutes > 0) {
-        return `${minutes}м ${secs}с`;
+        return `${minutes}${m} ${secs}${s}`;
     } else {
-        return `${secs}с`;
+        return `${secs}${s}`;
     }
 }
 
@@ -444,10 +500,10 @@ document.getElementById('export-pdf-btn').addEventListener('click', async () => 
                 format: 'Pdf',
                 path: path,
             });
-            alert('PDF report exported successfully!');
+            alert(i18n.t('messages.pdfExportSuccess'));
         }
     } catch (error) {
-        alert('PDF export failed: ' + error);
+        alert(i18n.t('messages.pdfExportFailed') + ': ' + error);
     }
 });
 
@@ -465,12 +521,12 @@ document.getElementById('export-png-btn').addEventListener('click', async () => 
 
             // Check if element exists and has content
             if (!reportElement) {
-                alert('Отчет не найден. Пожалуйста, сначала завершите тест.');
+                alert(i18n.t('messages.reportNotFound'));
                 return;
             }
 
             if (!reportElement.innerHTML || reportElement.innerHTML.trim().length === 0) {
-                alert('Отчет пуст. Пожалуйста, сначала завершите тест.');
+                alert(i18n.t('messages.reportEmpty'));
                 return;
             }
 
@@ -564,7 +620,7 @@ document.getElementById('export-png-btn').addEventListener('click', async () => 
                     base64Data: base64
                 });
 
-                alert('PNG отчет успешно экспортирован!');
+                alert(i18n.t('messages.pngExportSuccess'));
             } catch (canvasError) {
                 console.error('html2canvas error:', canvasError);
                 const errorMsg = canvasError && canvasError.message
@@ -581,7 +637,7 @@ document.getElementById('export-png-btn').addEventListener('click', async () => 
         }
     } catch (error) {
         console.error('PNG export error:', error);
-        alert('Ошибка экспорта PNG: ' + error.message);
+        alert(i18n.t('messages.pngExportFailed') + ': ' + error.message);
     }
 });
 
@@ -599,10 +655,10 @@ document.getElementById('export-html-btn').addEventListener('click', async () =>
                 format: 'Html',
                 path: path,
             });
-            alert('HTML report exported successfully!');
+            alert(i18n.t('messages.htmlExportSuccess'));
         }
     } catch (error) {
-        alert('HTML export failed: ' + error);
+        alert(i18n.t('messages.htmlExportFailed') + ': ' + error);
     }
 });
 
@@ -610,9 +666,9 @@ document.getElementById('export-html-btn').addEventListener('click', async () =>
 document.getElementById('download-logs-btn').addEventListener('click', async () => {
     try {
         const logPath = await invoke('download_logs');
-        alert(`Logs saved at:\n${logPath}\n\nYou can open this file to view detailed logs.`);
+        alert(`${i18n.t('messages.logsSaved')}:\n${logPath}\n\n${i18n.t('messages.logsViewHint')}`);
     } catch (error) {
-        alert('Failed to download logs: ' + error);
+        alert(i18n.t('messages.logsDownloadFailed') + ': ' + error);
     }
 });
 
@@ -673,6 +729,49 @@ function detectConnectionStateChange(metrics) {
 
     previousConnectionState = metrics.connectionActive;
 }
+
+// === Language Switcher ===
+const languageToggle = document.getElementById('language-toggle');
+const languageMenu = document.getElementById('language-menu');
+const languageOptions = document.querySelectorAll('.language-option');
+
+// Toggle language menu
+languageToggle?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const isVisible = languageMenu.style.display === 'block';
+    languageMenu.style.display = isVisible ? 'none' : 'block';
+});
+
+// Close menu when clicking outside
+document.addEventListener('click', (e) => {
+    if (languageMenu && !languageMenu.contains(e.target) && e.target !== languageToggle) {
+        languageMenu.style.display = 'none';
+    }
+});
+
+// Handle language selection
+languageOptions.forEach(option => {
+    option.addEventListener('click', () => {
+        const lang = option.getAttribute('data-lang');
+        i18n.switchLanguage(lang);
+        languageMenu.style.display = 'none';
+
+        // Update active state
+        languageOptions.forEach(opt => opt.classList.remove('active'));
+        option.classList.add('active');
+    });
+});
+
+// Set initial active language
+const currentLang = i18n.getCurrentLanguage();
+languageOptions.forEach(option => {
+    if (option.getAttribute('data-lang') === currentLang) {
+        option.classList.add('active');
+    }
+});
+
+// Initialize DOM translations
+i18n.updateDOM();
 
 // === Initialize ===
 console.log('StratumTester frontend initialized');

@@ -106,6 +106,16 @@ Navigation guide for StratumTester documentation. Use this index to find relevan
     - `src-tauri/src/metrics/tracker.rs` - LatencyTracker statistics
     - `src-tauri/src/metrics/mod.rs` - Helper functions and re-exports
 
+- [**43 - TCP Ping Fallback**](modules/43-tcp-ping-fallback.md) (COMPLETE - Phase 3)
+  - TCP connection timing as ICMP alternative (no privileges required)
+  - 5-second timeout with full error handling
+  - Async implementation for concurrent measurements
+  - Integration with MultiTestManager when ICMP unavailable (shared_pinger is None)
+  - Cross-platform support (Windows, macOS, Linux without root)
+  - **PRD Sections:** 3.2 (F2.6), 3.8 (F8.6)
+  - **Test Coverage:** 17 unit tests (success, timeout, connection refused, error messages, concurrency, edge cases)
+  - **File:** `src-tauri/src/multi/tcp_ping.rs` - tcp_ping() async function
+
 ### Server Assessment
 - [**25 - Server Assessment**](modules/25-server-assessment.md) (COMPLETE)
   - Server processing time calculation (Stratum response - ICMP RTT)
@@ -164,6 +174,27 @@ Navigation guide for StratumTester documentation. Use this index to find relevan
     - `src/scripts/chart.js` - LatencyChart class (254 lines)
     - `src/scripts/main.js` - Dashboard integration (409 lines)
     - `src/index.html` - Dashboard UI structure + Chart.js CDN
+
+## UI Enhancements
+
+### Internationalization (i18n)
+- [**42 - i18n System**](modules/42-i18n-system.md) (COMPLETE - UI Enhancement)
+  - I18nManager singleton class for translation management
+  - Support for multiple languages (Russian, English)
+  - Declarative HTML translation (`data-i18n` attributes)
+  - Programmatic translation API (`i18n.t()` method)
+  - localStorage persistence for user language preference
+  - Automatic DOM updates on language change
+  - Language switcher UI component
+  - String interpolation support (for future use)
+  - **PRD Reference:** Not in original PRD (enhancement feature)
+  - **Implementation:** Added in branch `claude/add-ui-translation-TzlZa`
+  - **File Structure:**
+    - `src/i18n/i18n.js` - I18nManager class (220 lines)
+    - `src/i18n/en.js` - English translations (210 lines)
+    - `src/i18n/ru.js` - Russian translations (210 lines)
+    - `src/scripts/main.js` - Language switcher integration
+    - `src/index.html` - Language switcher UI, data-i18n attributes
 
 ## Report Generation & Export (Iteration 6)
 
@@ -226,8 +257,9 @@ Navigation guide for StratumTester documentation. Use this index to find relevan
 | 3.7 (Server Processing) | 25-Server Assessment, 20-Metrics, 41-Capabilities | 3, 3, Phase 2 | Complete/Complete/Complete |
 | 3.8 (Multi-Pool Testing) | 40-Multi-Pool Testing | 8 | Complete |
 | Section 5 (Data Model) | 01-Core Models, 25-Server Assessment, 40-Multi-Pool | 1, 3, 8 | Complete/Complete/Complete |
-| Section 6 (UI/UX) | 26-Dashboard, Tauri IPC | 1, 4 | Complete/Complete |
+| Section 6 (UI/UX) | 26-Dashboard, 42-i18n System, Tauri IPC | 1, 4, UI Enhancement | Complete/Complete/Complete |
 | 6.4 (Event Logging) | 06-Logging System | Phase 2 | Complete |
+| UI Enhancement (i18n) | 42-i18n System | UI Enhancement | Complete |
 
 ### By Iteration
 | Iteration | Modules | Status |
@@ -241,8 +273,9 @@ Navigation guide for StratumTester documentation. Use this index to find relevan
 | 6 (Reports) | 30-Report Generation | COMPLETE |
 | 7 (Stratum V2) | 11-Stratum V2 Client | COMPLETE |
 | 8 (Multi-Pool) | 40-Multi-Pool Testing | COMPLETE |
-| Phase 3 (TCP Fallback) | 20-Metrics Collection (updated), Cross-Platform Architecture | COMPLETE |
+| Phase 3 (TCP Fallback) | 20-Metrics Collection (updated), 43-TCP Ping Fallback, Cross-Platform Architecture | COMPLETE |
 | Phase 4 (Capabilities) | 41-Capabilities Detection & Server-Side Messages | COMPLETE |
+| UI Enhancement (i18n) | 42-i18n System | COMPLETE |
 
 ---
 
@@ -326,6 +359,28 @@ src-tauri/src/
     ├── batcher.rs      # UiBatcher update aggregation
     ├── memory.rs       # MemoryManager downsampling
     └── tests           # Unit tests for each component
+
+src/                    # Frontend (WebView)
+├── i18n/               # UI Enhancement (Module 42 - i18n System)
+│   ├── i18n.js         # I18nManager singleton class (220 lines)
+│   ├── en.js           # English translations (210 lines)
+│   └── ru.js           # Russian translations (210 lines)
+│
+├── scripts/            # Frontend JavaScript modules
+│   ├── main.js         # Main application logic, language switcher (409 lines)
+│   ├── multi.js        # Multi-pool testing UI (Module 40)
+│   ├── chart.js        # LatencyChart class (Module 26, 254 lines)
+│   └── logger.js       # EventLogger class (Module 06)
+│
+├── styles/             # CSS stylesheets
+│   ├── main.css        # Main application styles
+│   └── multi.css       # Multi-pool testing styles
+│
+├── fonts/              # Local fonts (cyberpunk typography)
+│   ├── fonts.css       # Font declarations
+│   └── fontawesome/    # Font Awesome 6.5.1 (local, CSP-safe)
+│
+└── index.html          # Main HTML structure with data-i18n attributes
 ```
 
 ---
@@ -408,10 +463,12 @@ For bugs or missing documentation:
 
 ---
 
-**Last Updated:** Phase 4 - Capabilities Detection & Server-Side Message Handling
+**Last Updated:** Phase 3 - TCP Ping Fallback Documentation
 **Modules Updated in This Session:**
-- Module 41: Capabilities Detection & Server-Side Messages (Active testing: mining.suggest_target, client.get_version, mining.suggest_difficulty, mining.extranonce.subscribe; Passive detection: mining.notify, client.reconnect, client.show_message; Server-side handling: client.get_version response; Enhanced disconnect classification with PoolRequestedReconnect priority) - Phase 4
+- Module 43: TCP Ping Fallback (tcp_ping async function, 5s timeout, cross-platform, 17 unit tests, integration with MultiTestManager) - Phase 3
 **Modules Previously Created:**
+- Module 42: i18n System (I18nManager class, Russian and English translations, declarative HTML translation, localStorage persistence, language switcher UI) - UI Enhancement
+- Module 41: Capabilities Detection & Server-Side Messages (Active testing: mining.suggest_target, client.get_version, mining.suggest_difficulty, mining.extranonce.subscribe; Passive detection: mining.notify, client.reconnect, client.show_message; Server-side handling: client.get_version response; Enhanced disconnect classification with PoolRequestedReconnect priority) - Phase 4
 - Module 40: Multi-Pool Testing (MultiTestManager, SharedIcmpPinger, UiBatcher, MemoryManager) - Iteration 8
 - Module 30: Report Generation (348 HTML + 350 PDF lines, 8 base64 tests) - Iteration 6
 - Module 26: Real-time Dashboard (254 chart + 409 integration lines) - Iteration 4
@@ -425,4 +482,4 @@ For bugs or missing documentation:
 - Module 01: Core Data Models (all structs and enums) - Iteration 1
 - Architecture: Cross-Platform Support (ICMP vs TCP comparison, platform behavior, user guides) - Phase 3
 - Architecture: Tauri IPC Interface (5 commands, AppState management, concurrency model) - Iteration 1
-**Next Review:** Phase 5 (Advanced Features - UI Enhancements, Report Improvements)
+**Next Review:** Phase 5 (Advanced Features - Additional UI Enhancements, Report Improvements)

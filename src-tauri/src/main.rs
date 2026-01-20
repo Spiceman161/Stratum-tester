@@ -308,11 +308,10 @@ fn main() {
             let app_handle = app.handle().clone();
 
             // Create MultiTestManager in async context
+            // Note: ICMP unavailability is handled gracefully with TCP fallback
             let multi_test_manager = tauri::async_runtime::block_on(async {
-                MultiTestManager::default(app_handle)
-                    .await
-                    .expect("Failed to initialize MultiTestManager")
-            });
+                MultiTestManager::default(app_handle).await
+            })?;
 
             // Create and manage AppState
             let app_state = AppState {
