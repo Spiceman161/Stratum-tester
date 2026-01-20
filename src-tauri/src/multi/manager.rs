@@ -313,10 +313,24 @@ impl MultiTestManager {
         let current_stratum_ms = latest.and_then(|m| m.stratum_latency_ms);
         let current_server_ms = latest.and_then(|m| m.server_processing_time());
 
-        // Calculate ratings
-        let ping_rating = Rating::from_latency(avg_ping_ms);
-        let stratum_rating = Rating::from_latency(avg_stratum_ms);
-        let server_rating = Rating::from_server_processing(avg_server_ms);
+        // Calculate ratings (use Unknown if no data available)
+        let ping_rating = if ping_measurements.is_empty() {
+            Rating::Unknown
+        } else {
+            Rating::from_latency(avg_ping_ms)
+        };
+
+        let stratum_rating = if stratum_measurements.is_empty() {
+            Rating::Unknown
+        } else {
+            Rating::from_latency(avg_stratum_ms)
+        };
+
+        let server_rating = if ping_measurements.is_empty() || stratum_measurements.is_empty() {
+            Rating::Unknown
+        } else {
+            Rating::from_server_processing(avg_server_ms)
+        };
 
         // Calculate uptime from actual measurements
         let uptime_percent = Self::calculate_uptime(session);
@@ -785,10 +799,24 @@ impl MultiTestManager {
         let current_stratum_ms = latest.and_then(|m| m.stratum_latency_ms);
         let current_server_ms = latest.and_then(|m| m.server_processing_time());
 
-        // Calculate ratings
-        let ping_rating = Rating::from_latency(avg_ping_ms);
-        let stratum_rating = Rating::from_latency(avg_stratum_ms);
-        let server_rating = Rating::from_server_processing(avg_server_ms);
+        // Calculate ratings (use Unknown if no data available)
+        let ping_rating = if ping_measurements.is_empty() {
+            Rating::Unknown
+        } else {
+            Rating::from_latency(avg_ping_ms)
+        };
+
+        let stratum_rating = if stratum_measurements.is_empty() {
+            Rating::Unknown
+        } else {
+            Rating::from_latency(avg_stratum_ms)
+        };
+
+        let server_rating = if ping_measurements.is_empty() || stratum_measurements.is_empty() {
+            Rating::Unknown
+        } else {
+            Rating::from_server_processing(avg_server_ms)
+        };
 
         // Calculate uptime from actual measurements
         let uptime_percent = Self::calculate_uptime(session);

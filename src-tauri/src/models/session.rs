@@ -65,7 +65,7 @@ impl TestSession {
             config,
             start_time: Utc::now(),
             end_time: None,
-            status: SessionStatus::Running,
+            status: SessionStatus::Pending,
             measurements: Vec::new(),
             events: Vec::new(),
             last_job_id: None,
@@ -560,6 +560,8 @@ fn calculate_stats(values: &[f64]) -> LatencyStats {
 /// Current session status
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub enum SessionStatus {
+    /// Test is waiting to be started
+    Pending,
     /// Test is currently running
     Running,
     /// Test completed successfully

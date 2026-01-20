@@ -464,6 +464,7 @@ fn generate_html(report: &TestReport) -> String {
 /// Translate rating to Russian
 fn translate_rating(rating: &Rating) -> &'static str {
     match rating {
+        Rating::Unknown => "Нет данных",
         Rating::Excellent => "Отлично",
         Rating::Good => "Хорошо",
         Rating::Acceptable => "Приемлемо",

@@ -233,28 +233,28 @@ async function updateComparisonTable() {
                     </td>
                     <td>
                         <span class="status-badge status-${row.status.toLowerCase()}">
-                            ${row.status}
+                            ${translateStatus(row.status)}
                         </span>
                     </td>
                     <td class="metric-cell">
                         <div class="metric-value">${formatLatency(row.current_ping_ms)}</div>
-                        <div class="metric-avg">(avg: ${row.avg_ping_ms.toFixed(1)})</div>
+                        <div class="metric-avg">(сред: ${row.avg_ping_ms.toFixed(1)})</div>
                         <span class="rating-badge rating-${row.ping_rating.toLowerCase()}">
-                            ${row.ping_rating}
+                            ${translateRating(row.ping_rating)}
                         </span>
                     </td>
                     <td class="metric-cell">
                         <div class="metric-value">${formatLatency(row.current_stratum_ms)}</div>
-                        <div class="metric-avg">(avg: ${row.avg_stratum_ms.toFixed(1)})</div>
+                        <div class="metric-avg">(сред: ${row.avg_stratum_ms.toFixed(1)})</div>
                         <span class="rating-badge rating-${row.stratum_rating.toLowerCase()}">
-                            ${row.stratum_rating}
+                            ${translateRating(row.stratum_rating)}
                         </span>
                     </td>
                     <td class="metric-cell">
                         <div class="metric-value">${formatLatency(row.current_server_ms)}</div>
-                        <div class="metric-avg">(avg: ${row.avg_server_ms.toFixed(1)})</div>
+                        <div class="metric-avg">(сред: ${row.avg_server_ms.toFixed(1)})</div>
                         <span class="rating-badge rating-${row.server_rating.toLowerCase()}">
-                            ${row.server_rating}
+                            ${translateRating(row.server_rating)}
                         </span>
                     </td>
                     <td class="uptime-cell">
@@ -265,7 +265,7 @@ async function updateComparisonTable() {
                     </td>
                     <td class="rating-cell">
                         <div class="overall-rating rating-${row.ping_rating.toLowerCase()}">
-                            ${calculateOverallRating(row)}
+                            ${translateRating(calculateOverallRating(row))}
                         </div>
                     </td>
                     <td class="actions-cell">
@@ -274,7 +274,7 @@ async function updateComparisonTable() {
                             onclick="window.multiPool.removePool('${row.test_id}')"
                             ${row.status === 'Running' ? 'disabled' : ''}
                         >
-                            Remove
+                            Удалить
                         </button>
                     </td>
                 </tr>
@@ -522,8 +522,9 @@ function formatLatency(value) {
 function calculateOverallRating(row) {
     const ratings = [row.ping_rating, row.stratum_rating, row.server_rating];
 
-    // Count excellent/good/acceptable/poor
+    // Count unknown/excellent/good/acceptable/poor
     const counts = {
+        Unknown: 0,
         Excellent: 0,
         Good: 0,
         Acceptable: 0,
@@ -537,10 +538,33 @@ function calculateOverallRating(row) {
     });
 
     // Overall rating based on majority
+    if (counts.Unknown >= 2) return 'Unknown';
     if (counts.Excellent >= 2) return 'Excellent';
     if (counts.Good >= 2) return 'Good';
     if (counts.Poor >= 2) return 'Poor';
     return 'Acceptable';
+}
+
+function translateStatus(status) {
+    const statusMap = {
+        'Pending': 'Ожидание',
+        'Running': 'Запущен',
+        'Completed': 'Завершен',
+        'Stopped': 'Остановлен',
+        'Failed': 'Ошибка',
+    };
+    return statusMap[status] || status;
+}
+
+function translateRating(rating) {
+    const ratingMap = {
+        'Unknown': 'Нет данных',
+        'Excellent': 'Отлично',
+        'Good': 'Хорошо',
+        'Acceptable': 'Приемлемо',
+        'Poor': 'Плохо',
+    };
+    return ratingMap[rating] || rating;
 }
 
 function showError(message) {
