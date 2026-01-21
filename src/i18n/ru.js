@@ -164,6 +164,7 @@ export const ru = {
 
     // Messages
     messages: {
+        dialogError: 'Ошибка диалога выбора файла',
         pdfExportSuccess: 'PDF отчет успешно экспортирован!',
         pngExportSuccess: 'PNG отчет успешно экспортирован!',
         htmlExportSuccess: 'HTML отчет успешно экспортирован!',

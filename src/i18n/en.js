@@ -164,6 +164,7 @@ export const en = {
 
     // Messages
     messages: {
+        dialogError: 'File dialog error',
         pdfExportSuccess: 'PDF report exported successfully!',
         pngExportSuccess: 'PNG report exported successfully!',
         htmlExportSuccess: 'HTML report exported successfully!',

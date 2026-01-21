@@ -53,20 +53,29 @@ try {
     alert('Failed to initialize Tauri API. Please restart the application.');
 }
 
-// Import dialog functions (available via tauri-plugin-dialog)
-// In Tauri 2.x, plugins are accessible via window.__TAURI_INTERNALS__.plugins
+// Import dialog functions from Tauri 2.x API
+// In Tauri 2.x, dialog API is accessible via window.__TAURI__.dialog
 const saveFile = async (defaultPath, filters) => {
-    // Use Tauri dialog plugin to get save file path
-    // This will be handled by tauri-plugin-dialog
     try {
-        const result = await invoke('plugin:dialog|save', {
-            defaultPath,
-            filters
+        // Check if Tauri dialog API is available
+        if (!window.__TAURI__ || !window.__TAURI__.dialog) {
+            throw new Error('Tauri dialog API not available');
+        }
+
+        // Use Tauri 2.x dialog.save() API
+        const { save } = window.__TAURI__.dialog;
+        const filePath = await save({
+            defaultPath: defaultPath,
+            filters: filters || []
         });
-        return result;
+
+        // save() returns null if user cancels the dialog
+        return filePath;
     } catch (e) {
-        // Fallback: simple prompt for path (development only)
-        return prompt('Enter file path:', defaultPath);
+        console.error('Dialog error:', e);
+        // Show error to user
+        alert(i18n.t('messages.dialogError') + ': ' + e.message);
+        return null;
     }
 };
 
