@@ -397,7 +397,7 @@ fn generate_html(report: &TestReport) -> String {
         <div class="banner">
             <p>🤖 <strong>WhatsminerManager</strong></p>
             <p>Управляйте майнерами через Telegram</p>
-            <p><a href="https://t.me/WhatsminerManagerBot">t.me/WhatsminerManagerBot</a></p>
+            <p><a href="https://t.me/WhatsminerManagerBot" target="_blank">t.me/WhatsminerManagerBot</a></p>
         </div>
     </div>
 </body>

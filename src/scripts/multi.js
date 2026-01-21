@@ -501,7 +501,7 @@ function generateComparativeReportHTML(report) {
     </table>
 
     <div class="footer">
-        🤖 Generated with StratumTester - WhatsminerManager (t.me/WhatsminerManagerBot)
+        🤖 Generated with StratumTester - WhatsminerManager (<a href="https://t.me/WhatsminerManagerBot" target="_blank">t.me/WhatsminerManagerBot</a>)
     </div>
 </body>
 </html>

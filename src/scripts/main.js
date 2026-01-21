@@ -773,5 +773,27 @@ languageOptions.forEach(option => {
 // Initialize DOM translations
 i18n.updateDOM();
 
+// === Handle External Links ===
+// Prevent default link behavior and open in system browser
+// This works for both Windows and Linux
+document.addEventListener('click', async (e) => {
+    const target = e.target.closest('a[target="_blank"]');
+    if (target && target.href) {
+        e.preventDefault();
+        try {
+            // Use Tauri shell plugin to open URL in default browser
+            // In Tauri 2.x, shell API is available via invoke
+            await invoke('plugin:shell|open', {
+                path: target.href,
+                openWith: null
+            });
+        } catch (error) {
+            console.error('Failed to open link:', error);
+            // Fallback: try window.open (may not work in Tauri)
+            alert('Failed to open link. Please visit: ' + target.href);
+        }
+    }
+});
+
 // === Initialize ===
 console.log('StratumTester frontend initialized');

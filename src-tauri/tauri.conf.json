@@ -4,7 +4,6 @@
   "version": "1.0.0",
   "identifier": "com.stratumtester.desktop",
   "build": {
-    "devUrl": "http://localhost:1420",
     "beforeDevCommand": "",
     "beforeBuildCommand": "",
     "frontendDist": "../src"
@@ -37,7 +36,8 @@
             "core:event:allow-listen",
             "core:event:allow-emit",
             "dialog:default",
-            "dialog:allow-save"
+            "dialog:allow-save",
+            "shell:allow-open"
           ]
         }
       ]
