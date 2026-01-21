@@ -4,6 +4,10 @@
 use super::*;
 use std::fs;
 
+// Base64 encoded logo (128x128 PNG)
+// This is the StratumTest logo embedded directly in the binary
+const LOGO_BASE64: &str = include_str!("logo_base64.txt");
+
 /// Export report as HTML
 pub fn export_html(report: &TestReport, path: &str) -> Result<(), String> {
     // TODO: Implement in Iteration 6
@@ -331,6 +335,9 @@ fn generate_html(report: &TestReport) -> String {
 </head>
 <body>
     <div class="report">
+        <div style="text-align: center; margin-bottom: 20px;">
+            <img src="data:image/png;base64,{}" alt="StratumTest Logo" style="max-width: 150px; height: auto; filter: drop-shadow(0 0 10px rgba(0, 255, 255, 0.5));">
+        </div>
         <h1>ОТЧЕТ STRATUMTESTER</h1>
 
         <div class="section">
@@ -402,6 +409,7 @@ fn generate_html(report: &TestReport) -> String {
     </div>
 </body>
 </html>"#,
+        LOGO_BASE64,
         report.session_id,
         report.start_time.format("%Y-%m-%d %H:%M:%S"),
         report.end_time.format("%Y-%m-%d %H:%M:%S"),
