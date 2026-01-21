@@ -47,6 +47,13 @@ try {
     await waitForTauri();
     invoke = window.__TAURI__.core.invoke;
     console.log('✅ Tauri invoke function ready');
+
+    // Verify shell API is available
+    if (window.__TAURI__.shell) {
+        console.log('✅ Tauri shell API ready');
+    } else {
+        console.warn('⚠️ Tauri shell API not available - external links may not work');
+    }
 } catch (error) {
     console.error('Failed to initialize Tauri:', error);
     // Show error to user
@@ -785,24 +792,34 @@ i18n.updateDOM();
 // === Handle External Links ===
 // Prevent default link behavior and open in system browser
 // This works for both Windows and Linux
-document.addEventListener('click', async (e) => {
+document.addEventListener('click', (e) => {
     const target = e.target.closest('a[target="_blank"]');
     if (target && target.href) {
+        // CRITICAL: Stop all event propagation immediately to prevent double-opening
         e.preventDefault();
-        try {
-            // Use Tauri shell plugin to open URL in default browser
-            // In Tauri 2.x, shell API is available via invoke
-            await invoke('plugin:shell|open', {
-                path: target.href,
-                openWith: null
-            });
-        } catch (error) {
-            console.error('Failed to open link:', error);
-            // Fallback: try window.open (may not work in Tauri)
-            alert('Failed to open link. Please visit: ' + target.href);
-        }
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+
+        // Open URL in system browser asynchronously (don't await to avoid blocking)
+        (async () => {
+            try {
+                // Use Tauri 2.x shell API
+                if (window.__TAURI__ && window.__TAURI__.shell) {
+                    await window.__TAURI__.shell.open(target.href);
+                } else {
+                    console.error('Tauri shell API not available');
+                    alert('Failed to open link. Please visit: ' + target.href);
+                }
+            } catch (error) {
+                console.error('Failed to open link:', error);
+                alert('Failed to open link. Please visit: ' + target.href);
+            }
+        })();
+
+        // Return false for extra safety (legacy approach)
+        return false;
     }
-});
+}, true); // Use capture phase to intercept event before any other handlers
 
 // === Initialize ===
 console.log('StratumTester frontend initialized');

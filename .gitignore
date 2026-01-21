@@ -1,15 +1,21 @@
 # ===========================
 # AI Development Files
 # ===========================
-# Claude Code configuration and agents
+# Claude Code configuration and agents (private workflow)
 .claude/
 CLAUDE.md
 
-# AI-related documentation
-#docs/WORKFLOW.md
-#docs/PRD.md
-#docs/optimization-principles.md
-#docs/FIXES-ITERATION-*.md
+# ===========================
+# Development Tools & Diagnostics
+# ===========================
+# Diagnostic scripts (not needed in production)
+analyze_logs.ps1
+check_report.ps1
+run_diagnostic.ps1
+diagnostic-log_*.txt
+*WALKTHROUGH.md
+*CONTEXT.md
+*QUICKSTART.md
 
 # ===========================
 # Tauri / Rust
@@ -70,8 +76,9 @@ $RECYCLE.BIN/
 
 # Logs
 *.log
-logs/
 *.log.*
+logs/
+stratum-tester.log*
 
 # ===========================
 # Temporary / Test Files
@@ -82,6 +89,10 @@ logs/
 *.swo
 *~
 .#*
+
+# Test reports generated during development
+StratumTester-report-*.html
+check_output*.txt
 
 # Test coverage
 /coverage/

@@ -4,9 +4,16 @@
 
 **Десктопное приложение для диагностики качества подключения к майнинг-пулам без нагрузки на GPU**
 
+[🇬🇧 English](README_EN.md) | 🇷🇺 Русский
+
 [![License: PolyForm Noncommercial](https://img.shields.io/badge/License-PolyForm%20Noncommercial-blue.svg)](LICENSE)
+[![GitHub Release](https://img.shields.io/github/v/release/Spiceman161/Stratum-tester?include_prereleases)](https://github.com/Spiceman161/Stratum-tester/releases)
+[![Build Status](https://github.com/Spiceman161/Stratum-tester/workflows/Build%20and%20Security%20Check/badge.svg)](https://github.com/Spiceman161/Stratum-tester/actions)
+[![Tests](https://github.com/Spiceman161/Stratum-tester/workflows/Tests%20and%20Quality%20Checks/badge.svg)](https://github.com/Spiceman161/Stratum-tester/actions)
+
 [![Tauri](https://img.shields.io/badge/Tauri-2.0-blue.svg)](https://tauri.app/)
 [![Rust](https://img.shields.io/badge/Rust-2021-orange.svg)](https://www.rust-lang.org/)
+[![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey)](https://github.com/Spiceman161/Stratum-tester#installation)
 
 [Возможности](#возможности) • [Установка](#установка) • [Использование](#использование) • [Документация](#документация) • [FAQ](#faq)
 
@@ -111,17 +118,21 @@
 
 ## Скриншоты
 
-### Дашборд
-![Dashboard](docs/screenshots/dashboard.png)
-*Мониторинг метрик в реальном времени с графиком двойной задержки*
+### Главный экран
+![Main Screen](docs/screenshots/screen_main.png)
+*Настройка параметров теста и выбор пула*
+
+### График задержки
+![Latency Graph](docs/screenshots/screen_graf.png)
+*Мониторинг метрик в реальном времени с графиком двойной задержки (ICMP и Stratum)*
 
 ### Отчёт о тестировании
-![Report](docs/screenshots/report.png)
-*Подробный цветной отчёт о качестве*
+![Test Report](docs/screenshots/report.png)
+*Подробный цветной отчёт о качестве подключения с оценками*
 
-### Сравнение пулов
-![Multi-Pool](docs/screenshots/multi-pool.png)
-*Сравнение до 10 пулов side-by-side*
+### Мультипул-тестирование
+![Multi-Pool Testing](docs/screenshots/screen_multitest.png)
+*Одновременное тестирование нескольких пулов с таблицей сравнения*
 
 ---
 
@@ -449,7 +460,10 @@ npm run tauri build
 
 1. **Шифрование Stratum V2 Noise**: В настоящее время заглушено (режим plaintext). Полное шифрование Noise Protocol запланировано на будущий релиз.
 2. **Пресеты пулов**: Требуется ручной ввод. Встроенный список пулов запланирован на v1.1.
-3. **Платформа**: Официально поддерживается Windows 10/11. macOS и Linux поддерживаются (требуется ручная сборка).
+3. **Платформа**:
+   - Windows 10/11: Полностью поддерживается, готовые сборки доступны в релизах
+   - Linux (Ubuntu 22.04+): Поддерживается, автоматические сборки через GitHub Actions
+   - macOS: Поддерживается, требуется ручная сборка (см. инструкцию в README)
 
 ---
 
