@@ -97,7 +97,9 @@ mod tests {
                         latency.as_secs() < 1,
                         "Localhost latency should be < 1 second"
                     );
-                    assert!(latency.as_millis() > 0, "Latency should be > 0ms");
+                    // On very fast systems (e.g., GitHub Actions), latency may be < 1ms
+                    // Just verify it's a valid non-zero duration at nanosecond precision
+                    assert!(latency.as_nanos() > 0, "Latency should be > 0ns");
                     println!("✓ Localhost TCP ping on port {}: {:?}", port, latency);
                     return; // Success with at least one port
                 }
