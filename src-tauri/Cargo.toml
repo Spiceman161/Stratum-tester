@@ -56,7 +56,7 @@ anyhow = "1"
 dirs = "5"
 
 # Base64 encoding/decoding
-base64 = "0.21"
+base64 = "0.22"
 
 # Multi-pool support (PRD Section 3.8)
 dashmap = "5"
