@@ -59,7 +59,7 @@ dirs = "5"
 base64 = "0.21"
 
 # Multi-pool support (PRD Section 3.8)
-dashmap = "5"
+dashmap = "6"
 parking_lot = "0.12"
 
 [dev-dependencies]
