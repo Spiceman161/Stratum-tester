@@ -334,16 +334,23 @@ fn test_pdf_export_creates_file() {
 
 #[test]
 fn test_pdf_export_file_size_reasonable() {
-    let temp_dir = std::env::temp_dir().join("StratumTester_pdf_tests");
-    let _ = fs::create_dir_all(&temp_dir);
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    let timestamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let temp_dir = std::env::temp_dir().join(format!("StratumTester_pdf_{}", timestamp));
+    fs::create_dir_all(&temp_dir).expect("Failed to create temp dir");
 
     let report = create_sample_report();
     let output_path = temp_dir.join("report_size.pdf");
 
-    let _ = stratum_tester_lib::report::pdf::export_pdf(
+    stratum_tester_lib::report::pdf::export_pdf(
         &report,
         output_path.to_string_lossy().as_ref(),
-    );
+    )
+    .expect("Failed to export PDF");
 
     let metadata = fs::metadata(&output_path).expect("Failed to get file metadata");
     let file_size = metadata.len();

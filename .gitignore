@@ -4,6 +4,9 @@
 # Claude Code configuration and agents (private workflow)
 .claude/
 CLAUDE.md
+*optimization-principles.md
+*TESTING-GUIDE.md
+*WORKFLOW.md
 
 # ===========================
 # Development Tools & Diagnostics

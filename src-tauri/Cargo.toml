@@ -49,24 +49,23 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tracing-appender = "0.2"
 
 # Error handling
-thiserror = "1"
+thiserror = "2"
 anyhow = "1"
 
 # Directory paths
 dirs = "5"
 
 # Base64 encoding/decoding
-base64 = "0.21"
+base64 = "0.22"
 
 # Multi-pool support (PRD Section 3.8)
-dashmap = "5"
+dashmap = "6"
 parking_lot = "0.12"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["full"] }
 tokio-test = "0.4"
 serde_json = "1"
-mockall = "0.12"
 futures = "0.3"
 
 [build-dependencies]
