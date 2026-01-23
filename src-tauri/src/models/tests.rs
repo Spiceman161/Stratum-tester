@@ -238,7 +238,7 @@ mod session_state {
 
         assert_eq!(session.config.pool_address, config.pool_address);
         assert_eq!(session.config.port, config.port);
-        assert_eq!(session.status, SessionStatus::Running);
+        assert_eq!(session.status, SessionStatus::Pending);
         assert!(session.end_time.is_none());
         assert_eq!(session.jobs_received, 0);
         assert!(session.measurements.is_empty());
@@ -961,7 +961,7 @@ mod current_metrics_tests {
         let session = TestSession::new(config);
 
         let metrics = session.get_current_metrics();
-        assert_eq!(metrics.status, SessionStatus::Running);
+        assert_eq!(metrics.status, SessionStatus::Pending);
         assert_eq!(metrics.icmp_current_ms, None);
         assert_eq!(metrics.stratum_current_ms, None);
         assert!(!metrics.connection_active);
@@ -3023,6 +3023,9 @@ mod iteration_5_tests {
     fn test_get_current_metrics_reconnecting_flag() {
         let config = default_config();
         let mut session = TestSession::new(config);
+
+        // Set session to Running status (reconnecting only applies to running sessions)
+        session.status = SessionStatus::Running;
 
         // Initially connected
         let measurement = LatencyMeasurement {

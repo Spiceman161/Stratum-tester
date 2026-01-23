@@ -52,11 +52,7 @@ pub async fn tcp_ping(target: IpAddr, port: u16) -> Result<Duration, String> {
     let start = Instant::now();
 
     // Attempt TCP connection with timeout
-    let result = timeout(
-        Duration::from_secs(5),
-        TcpStream::connect((target, port)),
-    )
-    .await;
+    let result = timeout(Duration::from_secs(5), TcpStream::connect((target, port))).await;
 
     match result {
         Ok(Ok(_stream)) => {
@@ -97,7 +93,10 @@ mod tests {
             match result {
                 Ok(latency) => {
                     // Duration should be reasonable (sub-second for localhost)
-                    assert!(latency.as_secs() < 1, "Localhost latency should be < 1 second");
+                    assert!(
+                        latency.as_secs() < 1,
+                        "Localhost latency should be < 1 second"
+                    );
                     assert!(latency.as_millis() > 0, "Latency should be > 0ms");
                     println!("✓ Localhost TCP ping on port {}: {:?}", port, latency);
                     return; // Success with at least one port
@@ -123,12 +122,18 @@ mod tests {
         let result = tcp_ping(target, 3333).await;
         match result {
             Ok(latency) => {
-                assert!(latency.as_millis() < 100, "Should be very fast for localhost");
+                assert!(
+                    latency.as_millis() < 100,
+                    "Should be very fast for localhost"
+                );
                 println!("✓ TCP ping IPv4 succeeded: {:?}", latency);
             }
             Err(e) => {
                 // Expected if port is closed
-                assert!(e.contains("TCP connect"), "Error should mention TCP connect");
+                assert!(
+                    e.contains("TCP connect"),
+                    "Error should mention TCP connect"
+                );
                 println!("✓ TCP ping IPv4 correctly reported: {}", e);
             }
         }

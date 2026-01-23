@@ -54,11 +54,17 @@ async fn scenario_icmp_blocked_by_firewall() {
     // Verify we can still measure something
     match result {
         Ok(latency) => {
-            println!("✓ Firewall blocked ICMP: TCP fallback works ({:?})", latency);
+            println!(
+                "✓ Firewall blocked ICMP: TCP fallback works ({:?})",
+                latency
+            );
             assert!(latency < Duration::from_secs(1));
         }
         Err(e) => {
-            println!("✓ TCP fallback reported error (expected if port closed): {}", e);
+            println!(
+                "✓ TCP fallback reported error (expected if port closed): {}",
+                e
+            );
         }
     }
 }
@@ -72,7 +78,7 @@ async fn scenario_multiple_pools_concurrent_tcp_ping() {
     // Simulate: Testing 3 pools simultaneously, all using TCP fallback
     // Expected: All TCP pings should run concurrently without interference
 
-    let pools = vec![
+    let pools = [
         ("127.0.0.1", 3333), // Stratum V1 default
         ("127.0.0.1", 3336), // Stratum V2 default
         ("127.0.0.1", 8000), // Custom pool
@@ -115,7 +121,11 @@ async fn scenario_multiple_pools_concurrent_tcp_ping() {
         "✓ Multi-pool scenario: {} successful, {} errors",
         success_count, error_count
     );
-    assert_eq!(success_count + error_count, 3, "All pools should be attempted");
+    assert_eq!(
+        success_count + error_count,
+        3,
+        "All pools should be attempted"
+    );
 }
 
 #[tokio::test]
@@ -134,7 +144,10 @@ async fn scenario_rapid_sequential_pings() {
     }
 
     let elapsed = start.elapsed();
-    println!("✓ {} sequential pings completed in {:?}", ping_count, elapsed);
+    println!(
+        "✓ {} sequential pings completed in {:?}",
+        ping_count, elapsed
+    );
 
     // Should be reasonable (not one 5-second timeout per ping in most cases)
     // Allow up to 30 seconds for all 5 pings (accounting for system load)
@@ -199,7 +212,10 @@ async fn scenario_tcp_ping_measures_consistently() {
 
     if !measurements.is_empty() {
         let avg = measurements.iter().sum::<u32>() / measurements.len() as u32;
-        println!("✓ TCP latency measurements: {:?}ms (avg: {}ms)", measurements, avg);
+        println!(
+            "✓ TCP latency measurements: {:?}ms (avg: {}ms)",
+            measurements, avg
+        );
 
         // All measurements should be reasonable
         for m in &measurements {
@@ -266,7 +282,10 @@ async fn scenario_tcp_fallback_closed_port_error() {
 
     match result {
         Ok(latency) => {
-            println!("✓ Port {} is listening (latency: {:?})", closed_port, latency);
+            println!(
+                "✓ Port {} is listening (latency: {:?})",
+                closed_port, latency
+            );
         }
         Err(e) => {
             println!("✓ Port {} closed - clean error: {}", closed_port, e);
@@ -289,7 +308,10 @@ async fn scenario_tcp_ping_stratum_v1_pool() {
 
     let result = tcp_ping(target, stratum_v1_port).await;
 
-    println!("✓ Stratum V1 pool test (TCP fallback): {:?}", result.is_ok());
+    println!(
+        "✓ Stratum V1 pool test (TCP fallback): {:?}",
+        result.is_ok()
+    );
 }
 
 #[tokio::test]
@@ -302,7 +324,10 @@ async fn scenario_tcp_ping_stratum_v2_pool() {
 
     let result = tcp_ping(target, stratum_v2_port).await;
 
-    println!("✓ Stratum V2 pool test (TCP fallback): {:?}", result.is_ok());
+    println!(
+        "✓ Stratum V2 pool test (TCP fallback): {:?}",
+        result.is_ok()
+    );
 }
 
 #[tokio::test]
@@ -315,7 +340,10 @@ async fn scenario_tcp_ping_custom_pool_port() {
 
     let result = tcp_ping(target, custom_port).await;
 
-    println!("✓ Custom pool port test (TCP fallback): {:?}", result.is_ok());
+    println!(
+        "✓ Custom pool port test (TCP fallback): {:?}",
+        result.is_ok()
+    );
 }
 
 // ============================================================================
@@ -397,7 +425,10 @@ async fn scenario_tcp_fallback_compatible_with_manager_flow() {
         println!("✓ Second {}: latency recorded", second + 1);
     }
 
-    println!("✓ Manager integration test: {} measurements collected", latencies.len());
+    println!(
+        "✓ Manager integration test: {} measurements collected",
+        latencies.len()
+    );
 }
 
 // ============================================================================
@@ -453,9 +484,7 @@ async fn scenario_tcp_ping_performance_characteristics() {
 
     // Unreachable should take longer (up to 5 second timeout)
     if unreachable_time > reachable_time {
-        println!(
-            "✓ Performance characteristic: unreachable is slower (as expected)"
-        );
+        println!("✓ Performance characteristic: unreachable is slower (as expected)");
     }
 }
 

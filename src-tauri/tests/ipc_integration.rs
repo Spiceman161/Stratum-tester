@@ -128,7 +128,7 @@ mod ipc_commands {
         let session = TestSession::new(config);
 
         // Verify session is properly initialized
-        assert_eq!(session.status, SessionStatus::Running);
+        assert_eq!(session.status, SessionStatus::Pending);
         assert!(session.end_time.is_none());
         assert_eq!(session.jobs_received, 0);
         assert!(session.measurements.is_empty());
@@ -156,7 +156,7 @@ mod ipc_commands {
         let session = TestSession::new(config);
 
         let metrics = session.get_current_metrics();
-        assert_eq!(metrics.status, SessionStatus::Running);
+        assert_eq!(metrics.status, SessionStatus::Pending);
         // elapsed_secs is u64, always >= 0, no need to check
     }
 
@@ -247,7 +247,7 @@ mod ipc_commands {
         let config = valid_config();
         let mut session = TestSession::new(config);
 
-        assert_eq!(session.status, SessionStatus::Running);
+        assert_eq!(session.status, SessionStatus::Pending);
         session.stop();
         assert_eq!(session.status, SessionStatus::Stopped);
     }
@@ -418,7 +418,7 @@ mod ipc_commands {
         let metrics = session.get_current_metrics();
         assert_eq!(metrics.session_id, session_id.to_string());
         assert_eq!(metrics.jobs_received, 2);
-        assert_eq!(metrics.status, SessionStatus::Running);
+        assert_eq!(metrics.status, SessionStatus::Pending);
 
         // 4. Stop test (stop_test)
         session.stop();

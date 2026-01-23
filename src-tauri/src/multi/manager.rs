@@ -86,7 +86,10 @@ impl MultiTestManager {
             }
             Err(e) => {
                 tracing::warn!("⚠️ ICMP pinger unavailable, will use TCP fallback: {}", e);
-                eprintln!("⚠️ ICMP ping unavailable (will use TCP connect time as fallback): {}", e);
+                eprintln!(
+                    "⚠️ ICMP ping unavailable (will use TCP connect time as fallback): {}",
+                    e
+                );
                 None
             }
         };

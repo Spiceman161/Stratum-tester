@@ -10,10 +10,58 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
 
 jobs:
+  quality-checks:
+    name: Pre-Release Quality Checks
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo
+        uses: actions/cache@v3
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+          key: ${{ runner.os }}-cargo-release-check-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-release-check-
+
+      - name: Check code formatting
+        run: |
+          cd src-tauri
+          cargo fmt --check
+
+      - name: Run Clippy
+        run: |
+          cd src-tauri
+          cargo clippy --all-targets -- -D warnings
+
+      - name: Run all tests
+        run: |
+          cd src-tauri
+          cargo test --lib --tests --verbose
+
+      - name: Quality check summary
+        run: |
+          echo "✅ All quality checks passed!"
+          echo "- Code formatting: OK"
+          echo "- Clippy lints: OK"
+          echo "- All tests: PASSED"
+
   create-release:
     name: Create Release
+    needs: quality-checks
     runs-on: ubuntu-latest
     outputs:
       upload_url: ${{ steps.create_release.outputs.upload_url }}
@@ -220,12 +268,31 @@ jobs:
 
   notify-release:
     name: Notify Release Complete
-    needs: [create-release, build-windows, build-linux]
+    needs: [quality-checks, create-release, build-windows, build-linux]
     runs-on: ubuntu-latest
+    if: always()
 
     steps:
       - name: Release Summary
         run: |
-          echo "✅ StratumTest v${{ needs.create-release.outputs.version }} released successfully!"
-          echo "📦 Windows executable uploaded"
-          echo "🔗 Release URL: https://github.com/Spiceman161/Stratum-tester/releases/tag/v${{ needs.create-release.outputs.version }}"
+          echo "# 🚀 Release Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "## StratumTest v${{ needs.create-release.outputs.version }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "### Build Status" >> $GITHUB_STEP_SUMMARY
+          echo "- Quality Checks: ${{ needs.quality-checks.result }}" >> $GITHUB_STEP_SUMMARY
+          echo "- Create Release: ${{ needs.create-release.result }}" >> $GITHUB_STEP_SUMMARY
+          echo "- Windows Build: ${{ needs.build-windows.result }}" >> $GITHUB_STEP_SUMMARY
+          echo "- Linux Build: ${{ needs.build-linux.result }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+
+          if [ "${{ needs.quality-checks.result }}" == "success" ] && \
+             [ "${{ needs.build-windows.result }}" == "success" ] && \
+             [ "${{ needs.build-linux.result }}" == "success" ]; then
+            echo "✅ **Release completed successfully!**" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo "📦 Windows and Linux executables uploaded" >> $GITHUB_STEP_SUMMARY
+            echo "🔗 Release URL: https://github.com/Spiceman161/Stratum-tester/releases/tag/v${{ needs.create-release.outputs.version }}" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "❌ **Release failed - check job logs for details**" >> $GITHUB_STEP_SUMMARY
+          fi
