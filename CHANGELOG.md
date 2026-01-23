@@ -7,6 +7,12 @@ and this project adheres to [PolyForm Noncommercial 1.0.0](https://polyformproje
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-01-22
+
+### 🎉 First Public Release
+
+Initial release of StratumTester - professional desktop tool for diagnosing mining pool connection quality.
+
 ### Added
 - **Latency Graph**: Added visual graph to HTML/PDF reports showing ICMP and Stratum latency over time.
 - **Vertical Disconnect Lines**: Latency graph now marks disconnection events with red vertical dashed lines.
