@@ -346,11 +346,8 @@ fn test_pdf_export_file_size_reasonable() {
     let report = create_sample_report();
     let output_path = temp_dir.join("report_size.pdf");
 
-    stratum_tester_lib::report::pdf::export_pdf(
-        &report,
-        output_path.to_string_lossy().as_ref(),
-    )
-    .expect("Failed to export PDF");
+    stratum_tester_lib::report::pdf::export_pdf(&report, output_path.to_string_lossy().as_ref())
+        .expect("Failed to export PDF");
 
     let metadata = fs::metadata(&output_path).expect("Failed to get file metadata");
     let file_size = metadata.len();
