@@ -35,7 +35,7 @@ surge-ping = "0.8"
 noise-protocol = "0.2"
 
 # PDF generation
-printpdf = "0.7"
+printpdf = "0.9"
 
 # Time handling
 chrono = { version = "0.4", features = ["serde"] }
